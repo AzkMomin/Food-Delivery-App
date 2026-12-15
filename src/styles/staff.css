@@ -311,10 +311,10 @@
 }
 .ticket-card.status-ready,
 .ticket-card.status-picked_up {
-  border-top-color: var(--green);
+  border-top-color: var(--accent-text);
 }
 .ticket-card.urgent {
-  border-color: var(--danger);
+  border-color: var(--danger-text);
   box-shadow: 0 0 0 3px var(--danger-soft);
 }
 .ticket-card header {
@@ -385,7 +385,7 @@
   background: var(--surface);
 }
 .online-card.on {
-  border-color: var(--green);
+  border-color: var(--accent-text);
   background: var(--green-soft);
 }
 .online-card > div {
@@ -428,7 +428,7 @@
   align-items: flex-end;
 }
 .job-pay strong {
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-family: var(--font-display);
   font-size: 1.4rem;
   line-height: 1.2;
@@ -459,7 +459,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--green-soft);
-  color: var(--green-strong);
+  color: var(--accent-text);
 }
 .stop.done .stop-icon {
   background: var(--green);
@@ -503,7 +503,7 @@
 }
 .cash-line.paid {
   background: var(--success-soft);
-  color: #12663a;
+  color: var(--success-ink);
 }
 .otp-form {
   display: flex;
@@ -537,7 +537,7 @@
   text-decoration: none;
 }
 .task-list a:hover {
-  color: var(--green-strong);
+  color: var(--accent-text);
 }
 .task-list svg {
   flex: none;
@@ -707,7 +707,7 @@
   fill: var(--danger);
 }
 .bar.negative.active {
-  fill: #8c221a;
+  fill: var(--danger-ink);
 }
 .chart-tip {
   position: absolute;
@@ -717,7 +717,7 @@
   align-items: center;
   padding: 0.3rem 0.6rem;
   border-radius: var(--radius-sm);
-  background: var(--ink);
+  background: var(--inverse-bg);
   color: #fff;
   font-size: 0.8rem;
   line-height: 1.35;

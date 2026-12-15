@@ -8,6 +8,7 @@ import { useConfig } from '../../state/config.tsx';
 import { Brand } from '../Logo.tsx';
 import { PageSpinner } from '../ui/Feedback.tsx';
 import { AccountMenu, useSignOut } from './AccountMenu.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 export interface NavSection {
   title?: string;
@@ -37,11 +38,14 @@ export function PanelLayout({ sections }: { sections: NavSection[] }) {
         Skip to content
       </a>
       <header className="panel-topbar">
-        <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
+        <button type="button" className="icon-btn panel-menu-btn" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
           <Menu size={22} />
         </button>
-        <Brand name={settings.appName} />
+        <span className="panel-topbar-brand">
+          <Brand name={settings.appName} />
+        </span>
         <span className="topbar-spacer" />
+        <ThemeToggle />
         <AccountMenu storeLink />
       </header>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}

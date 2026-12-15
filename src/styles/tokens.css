@@ -22,6 +22,23 @@
   --veg: #15803d;
   --nonveg: #b42318;
 
+  /* Colours that differ between light and dark mode */
+  --accent-text: #0a5e4d; /* green used for text and links */
+  --green-soft-hover: #d9efe8;
+  --hover: #f0f4f3; /* hover and pressed backgrounds */
+  --muted-bg: #eef1f3; /* grey chips, read-only inputs, tracker steps */
+  --skeleton: #e9eeef;
+  --skeleton-hi: #f4f7f7;
+  --inverse-bg: #17212b; /* toasts, tooltips and photo labels */
+  --danger-text: #c2362b;
+  --success-ink: #12663a;
+  --danger-ink: #8c221a;
+  --info-ink: #155487;
+  --shadow-rgb: 23 33 43;
+  --logo-detail: #17212b;
+  --logo-handle: #0a5e4d;
+  --art-dim: none;
+
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 18px;
@@ -35,4 +52,44 @@
   --font-display: 'Baloo 2 Variable', var(--font-body);
 
   color-scheme: light;
+}
+
+/* Dark mode: the same brand, tuned for a dark screen. */
+:root[data-theme='dark'] {
+  --green: #0f8069;
+  --green-strong: #0a6654;
+  --green-soft: #133a32;
+  --green-soft-hover: #18483e;
+  --accent-text: #6fd3b6;
+  --marigold-soft: #382a0d;
+  --marigold-ink: #f5c86c;
+  --ink: #e8eeec;
+  --ink-2: #bac6c2;
+  --ink-3: #97a5a1;
+  --line: #27332f;
+  --line-strong: #3c4a46;
+  --bg: #0d1312;
+  --surface: #161f1d;
+  --hover: #1f2a28;
+  --muted-bg: #212c2a;
+  --skeleton: #1f2927;
+  --skeleton-hi: #2a3633;
+  --inverse-bg: #2c3a37;
+  --danger-text: #ff8b80;
+  --danger-soft: #3b1917;
+  --success: #4cc480;
+  --success-soft: #12301f;
+  --info: #6cb0f2;
+  --info-soft: #132a40;
+  --veg: #3fbf6b;
+  --nonveg: #f26a5c;
+  --success-ink: #86e2ab;
+  --danger-ink: #ffa49b;
+  --info-ink: #9ccbf7;
+  --shadow-rgb: 0 0 0;
+  --logo-detail: #c9d4d1;
+  --logo-handle: #3bbf9a;
+  --art-dim: brightness(0.88) saturate(0.95);
+
+  color-scheme: dark;
 }

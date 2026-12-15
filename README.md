@@ -208,7 +208,9 @@ tests/           Automated tests for sign-in, access, orders and content
 - Name when installed on a phone: `public/manifest.webmanifest`.
 - Icons: `public/favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
   The logo inside the app is `src/components/Logo.tsx`.
-- Colors: `src/styles/tokens.css`.
+- Colors: `src/styles/tokens.css`. The first block is light mode, the `data-theme='dark'` block is
+  dark mode. People switch with the sun/moon button at the top right; it starts from their
+  device setting and is remembered on that device.
 
 ## Maps
 

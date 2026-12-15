@@ -86,11 +86,11 @@
   text-decoration: none;
 }
 .topnav a:not(.btn):hover {
-  background: #f0f4f3;
+  background: var(--hover);
 }
 .topnav a:not(.btn).active {
   background: var(--green-soft);
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-weight: 700;
 }
 .nav-badge {
@@ -154,7 +154,7 @@
   text-decoration: none;
 }
 .tabbar a.active {
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-weight: 750;
 }
 .tabbar .nav-badge {
@@ -251,7 +251,7 @@
   position: fixed;
   inset: 0;
   z-index: 150;
-  background: rgb(23 33 43 / 0.45);
+  background: rgb(var(--shadow-rgb) / 0.45);
 }
 .sidebar {
   position: fixed;
@@ -313,11 +313,11 @@
   text-decoration: none;
 }
 .nav-section a:hover {
-  background: #f0f4f3;
+  background: var(--hover);
 }
 .nav-section a.active {
   background: var(--green-soft);
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-weight: 750;
 }
 .nav-section a .nav-badge {
@@ -366,10 +366,22 @@
   }
 }
 @media (min-width: 1024px) {
-  .panel-topbar,
   .scrim,
-  .sidebar-close {
+  .sidebar-close,
+  .panel-menu-btn,
+  .panel-topbar-brand {
     display: none;
+  }
+  /* On wide screens the sidebar has the menu; the top bar keeps the
+     light/dark switch and account button in the top-right corner. */
+  .panel-topbar {
+    min-height: 60px;
+    margin-left: var(--sidebar-w);
+    padding-right: 1.5rem;
+    padding-left: 1.5rem;
+    border-bottom-color: transparent;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px);
   }
   .sidebar {
     width: var(--sidebar-w);
@@ -408,7 +420,7 @@
 .account-trigger:hover,
 .account-trigger[aria-expanded='true'] {
   border-color: var(--line-strong);
-  background: #f0f4f3;
+  background: var(--hover);
 }
 .avatar {
   display: inline-grid;
@@ -445,7 +457,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 14px 36px rgb(23 33 43 / 0.16);
+  box-shadow: 0 14px 36px rgb(var(--shadow-rgb) / 0.16);
 }
 .account-who {
   display: flex;
@@ -461,7 +473,7 @@
   font-size: 0.88rem;
 }
 .account-who > span:first-of-type {
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-weight: 650;
 }
 .account-pop a,
@@ -484,18 +496,18 @@
 }
 .account-pop a:hover,
 .account-pop button:hover {
-  background: #f0f4f3;
+  background: var(--hover);
   color: var(--ink);
 }
 .account-pop .account-logout {
   margin-top: 0.25rem;
   border-top: 1px solid var(--line);
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .account-pop .account-logout:hover {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 @media (max-width: 767px) {
   .account-trigger {
@@ -523,16 +535,16 @@
   transition: border-color 0.15s, background-color 0.15s;
 }
 .role-option:hover {
-  border-color: var(--green);
-  background: #f6faf9;
+  border-color: var(--accent-text);
+  background: var(--hover);
 }
 .role-option.featured {
   min-height: 76px;
-  border-color: var(--green);
+  border-color: var(--accent-text);
   background: var(--green-soft);
 }
 .role-option.featured:hover {
-  background: #d9efe8;
+  background: var(--green-soft-hover);
 }
 .role-icon {
   display: grid;
@@ -542,7 +554,7 @@
   height: 42px;
   border-radius: 12px;
   background: var(--green-soft);
-  color: var(--green-strong);
+  color: var(--accent-text);
 }
 .role-option.featured .role-icon {
   width: 48px;
@@ -605,4 +617,53 @@
   flex: none;
   margin-left: auto;
   font-weight: 650;
+}
+
+/* Light/dark switch */
+.theme-toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  color: var(--ink);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.auth-page {
+  position: relative;
+}
+.auth-tools {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+}
+
+/* The map in dark mode: soften the bright tiles and theme its buttons. */
+:root[data-theme='dark'] .live-map .leaflet-tile-pane {
+  filter: brightness(0.8) contrast(1.05) saturate(0.85);
+}
+:root[data-theme='dark'] .live-map .leaflet-bar a,
+:root[data-theme='dark'] .live-map .leaflet-control-attribution {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+:root[data-theme='dark'] .live-map .leaflet-control-attribution a {
+  color: var(--accent-text);
+}
+.role-option.featured .role-text span,
+.role-chosen span span {
+  color: var(--ink-2);
 }

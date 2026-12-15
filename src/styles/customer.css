@@ -126,10 +126,10 @@
   border-radius: 50%;
 }
 .cuisine-rail button[aria-pressed='true'] .food-art {
-  border-color: var(--green);
+  border-color: var(--accent-text);
 }
 .cuisine-rail button[aria-pressed='true'] span {
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-weight: 750;
 }
 /* With a mouse, sideways scrolling is awkward: show every cuisine instead. */
@@ -183,7 +183,7 @@
   border: 0;
   border-left: 1.5px dashed #d99a2b;
   background: none;
-  color: var(--green-strong);
+  color: var(--accent-text);
   font-weight: 700;
   cursor: pointer;
 }
@@ -215,7 +215,7 @@
   text-decoration: none;
 }
 .dish-hits a:hover {
-  border-color: var(--green);
+  border-color: var(--accent-text);
 }
 .dish-hits .food-art {
   flex: none;
@@ -280,7 +280,7 @@
   padding: 0.15rem 0.7rem 0.15rem 0.8rem;
   overflow: hidden;
   border-radius: 0 6px 6px 0;
-  background: var(--ink);
+  background: var(--inverse-bg);
   color: #fff;
   font-size: 0.82rem;
   font-weight: 650;
@@ -293,7 +293,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(23 33 43 / 0.5);
+  background: rgb(var(--shadow-rgb) / 0.5);
   color: #fff;
   font-weight: 750;
 }
@@ -524,13 +524,13 @@
 .dish-action > .btn {
   min-width: 92px;
   background: var(--surface);
-  box-shadow: 0 2px 10px rgb(23 33 43 / 0.14);
+  box-shadow: 0 2px 10px rgb(var(--shadow-rgb) / 0.14);
 }
 .dish-action > .btn:hover:not(:disabled) {
   background: var(--green-soft);
 }
 .dish-action > .stepper {
-  box-shadow: 0 2px 10px rgb(23 33 43 / 0.14);
+  box-shadow: 0 2px 10px rgb(var(--shadow-rgb) / 0.14);
 }
 .sold-out {
   padding: 0.2rem 0.75rem;
@@ -680,7 +680,7 @@
   flex: none;
   width: 19px;
   height: 19px;
-  accent-color: var(--green);
+  accent-color: var(--accent-text);
 }
 .option span:first-of-type {
   flex: 1;
@@ -830,7 +830,7 @@
   cursor: pointer;
 }
 .address-option.selected {
-  border-color: var(--green);
+  border-color: var(--accent-text);
   background: var(--green-soft);
 }
 .address-option.disabled {
@@ -842,7 +842,7 @@
   width: 18px;
   height: 18px;
   margin-top: 0.2rem;
-  accent-color: var(--green);
+  accent-color: var(--accent-text);
 }
 .address-option > div {
   display: flex;
@@ -940,7 +940,7 @@
   bottom: 4px;
   width: 7px;
   border-radius: 4px;
-  background: var(--ink);
+  background: var(--inverse-bg);
   opacity: 0.72;
 }
 .tiffin::before {
@@ -976,7 +976,7 @@
   padding: 0.4rem 0.8rem;
   border: 1.5px solid var(--line-strong);
   border-radius: 8px;
-  background: #f1f4f5;
+  background: var(--muted-bg);
   color: var(--ink-3);
   font-weight: 650;
 }
@@ -989,7 +989,7 @@
   white-space: nowrap;
 }
 .tier-done {
-  border-color: var(--green-strong);
+  border-color: var(--accent-text);
   background: var(--green);
   color: #fff;
 }
@@ -1011,7 +1011,7 @@
 .otp-card {
   padding: 0.8rem 1rem;
   border-radius: var(--radius);
-  background: var(--ink);
+  background: var(--inverse-bg);
   color: #fff;
 }
 .otp-card strong {
@@ -1077,7 +1077,7 @@
   color: #3d2700;
 }
 .map-pin-home {
-  background: var(--ink);
+  background: var(--inverse-bg);
 }
 .map-pin-rider {
   background: var(--green);
@@ -1111,4 +1111,9 @@
 .policy p {
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* Food pictures are a touch softer in dark mode, so they do not glare. */
+.food-art {
+  filter: var(--art-dim);
 }

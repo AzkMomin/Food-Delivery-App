@@ -44,7 +44,7 @@ p {
   margin: 0;
 }
 a {
-  color: var(--green-strong);
+  color: var(--accent-text);
   text-underline-offset: 3px;
 }
 img,
@@ -110,7 +110,7 @@ legend {
   padding: 0.6rem 1rem;
   border-radius: var(--radius-sm);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgb(23 33 43 / 0.2);
+  box-shadow: 0 4px 16px rgb(var(--shadow-rgb) / 0.2);
 }
 .muted {
   color: var(--ink-3);

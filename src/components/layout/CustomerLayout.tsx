@@ -7,6 +7,7 @@ import { useCart } from '../../state/cart.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { Brand } from '../Logo.tsx';
 import { AccountMenu, loginPath } from './AccountMenu.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 import { buttonClass } from '../ui/Button.tsx';
 import { PageSpinner } from '../ui/Feedback.tsx';
 
@@ -52,6 +53,7 @@ export function CustomerLayout() {
               <span>Dashboard</span>
             </Link>
           )}
+          <ThemeToggle />
           <AccountMenu />
         </div>
       </header>

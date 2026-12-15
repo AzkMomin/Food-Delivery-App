@@ -2,6 +2,7 @@ import { Bike, History, IndianRupee, User } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
 import { AccountMenu } from '../../components/layout/AccountMenu.tsx';
+import { ThemeToggle } from '../../components/layout/ThemeToggle.tsx';
 import { Brand } from '../../components/Logo.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { EmptyState, PageSpinner } from '../../components/ui/Feedback.tsx';
@@ -42,6 +43,7 @@ export default function RiderLayout() {
               </NavLink>
             ))}
           </nav>
+          <ThemeToggle />
           <AccountMenu storeLink />
         </div>
       </header>

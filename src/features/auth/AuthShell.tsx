@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { homePathFor, type Role } from '../../../shared/constants.ts';
+import { ThemeToggle } from '../../components/layout/ThemeToggle.tsx';
 import { Brand } from '../../components/Logo.tsx';
 import { useConfig } from '../../state/config.tsx';
 
@@ -8,6 +9,9 @@ export function AuthShell({ title, intro, children, wide = false }: { title: str
   const { settings } = useConfig();
   return (
     <div className="auth-page">
+      <div className="auth-tools">
+        <ThemeToggle />
+      </div>
       <Link to="/" className="brand-link">
         <Brand name={settings.appName} />
       </Link>
