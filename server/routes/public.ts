@@ -22,7 +22,8 @@ publicRoutes.get('/health', async (c) => {
 publicRoutes.get('/config', async (c) => {
   const settings = await getSettings(c.var.db);
   const policies = POLICIES.filter((p) => settings[p.field]).map((p) => p.slug);
-  return c.json({ settings: toPublicSettings(settings), demoAccounts: c.var.env.demoAccounts, policies });
+  const { demoAccounts, isProduction } = c.var.env;
+  return c.json({ settings: toPublicSettings(settings), demoAccounts, demoOnLiveSite: Boolean(demoAccounts && isProduction), policies });
 });
 
 publicRoutes.get('/policies/:slug', async (c) => {

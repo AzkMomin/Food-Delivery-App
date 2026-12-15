@@ -5,8 +5,14 @@ import pg from 'pg';
 import { createApp } from '../../server/app.ts';
 import { createPgDb, type PgPoolLike } from '../../server/db/pg.ts';
 import { readEnv } from '../../server/env.ts';
+import { DEMO_ACCOUNTS, seedDemoData } from '../../server/seed/demo.ts';
+
+// DEMO_MODE=true adds the demo accounts and restaurants, for trying the app.
+// Never on the site real customers use: see "Demo mode" in README.md.
+const demoMode = process.env.DEMO_MODE === 'true';
 
 let app: ReturnType<typeof createApp> | null = null;
+let demoReady: Promise<unknown> | null = null;
 
 function getApp() {
   if (app) return app;
@@ -14,13 +20,22 @@ function getApp() {
   const pool = process.env.DATABASE_URL
     ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3 })
     : getDatabase().pool;
-  app = createApp({ db: createPgDb(pool as unknown as PgPoolLike), env: readEnv(process.env, { isProduction: true }) });
+  const db = createPgDb(pool as unknown as PgPoolLike);
+  if (demoMode) {
+    demoReady = seedDemoData(db, { besideRealData: true }).catch((error) => {
+      app = null; // try again on the next request
+      throw error;
+    });
+  }
+  app = createApp({ db, env: readEnv(process.env, { isProduction: true, demoAccounts: demoMode ? DEMO_ACCOUNTS : null }) });
   return app;
 }
 
 export default async (request: Request, context: Context) => {
   try {
-    return await getApp().fetch(request, { ip: context.ip });
+    const current = getApp();
+    await demoReady;
+    return await current.fetch(request, { ip: context.ip });
   } catch (error) {
     console.error('[api] could not start:', error);
     return Response.json(

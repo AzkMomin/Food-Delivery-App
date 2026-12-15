@@ -9,7 +9,7 @@ import { runMigrations } from '../server/db/migrate.ts';
 import { createPgDb } from '../server/db/pg.ts';
 import { createPgliteDb } from '../server/db/pglite.ts';
 import type { Db } from '../server/db/types.ts';
-import { seedDemoData } from '../server/seed/demo.ts';
+import { DEMO_ACCOUNTS, seedDemoData } from '../server/seed/demo.ts';
 
 async function createTestDatabase(): Promise<Db> {
   const serverUrl = process.env.TEST_DATABASE_URL;
@@ -24,13 +24,19 @@ async function createTestDatabase(): Promise<Db> {
   return createPgDb(new pg.Pool({ connectionString: url.href }));
 }
 
+export async function createMigratedDatabase(): Promise<Db> {
+  const db = await createTestDatabase();
+  await runMigrations(db);
+  return db;
+}
+
 export async function startTestApp() {
   const db = await createTestDatabase();
   await runMigrations(db);
   await seedDemoData(db);
   const app = createApp({
     db,
-    env: { jwtSecret: 'test-secret-that-is-long-enough', isProduction: false, bootstrapOwner: null, demoAccounts: null },
+    env: { jwtSecret: 'test-secret-that-is-long-enough', isProduction: false, bootstrapOwner: null, demoAccounts: DEMO_ACCOUNTS },
   });
   return { db, app };
 }

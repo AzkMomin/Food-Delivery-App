@@ -48,8 +48,11 @@ if (production && !process.env.JWT_SECRET) {
 const db = await openDatabase();
 await runMigrations(db, (message) => console.log(`[db] ${message}`));
 
-const demo = !production && !databaseUrl && process.env.SEED_DEMO !== 'false';
-if (demo && (await seedDemoData(db))) console.log('[db] Added demo restaurants, orders and accounts.');
+// Demo data: always on your own computer (unless SEED_DEMO=false), and on a
+// server only when DEMO_MODE=true. See "Demo mode" in README.md.
+const demoMode = process.env.DEMO_MODE === 'true';
+const demo = demoMode || (!production && !databaseUrl && process.env.SEED_DEMO !== 'false');
+if (demo && (await seedDemoData(db, { besideRealData: demoMode }))) console.log('[db] Added demo restaurants, orders and accounts.');
 
 const env = readEnv(process.env, {
   isProduction: production,

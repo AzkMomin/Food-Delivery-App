@@ -292,8 +292,15 @@ async function addUser(db: Queryable, hash: string, user: { name: string; email:
   return row!.id;
 }
 
-export async function seedDemoData(db: Db): Promise<boolean> {
-  const [existing] = await db.query('SELECT id FROM users LIMIT 1');
+/**
+ * Adds demo restaurants, orders and accounts. Normally only into an empty
+ * database. With besideRealData (demo mode on a live trial site) it adds them
+ * next to the real accounts, once.
+ */
+export async function seedDemoData(db: Db, options: { besideRealData?: boolean } = {}): Promise<boolean> {
+  const [existing] = options.besideRealData
+    ? await db.query("SELECT id FROM users WHERE lower(email) = 'owner@demo.com'")
+    : await db.query('SELECT id FROM users LIMIT 1');
   if (existing) return false;
   const hash = await hashPassword(PASSWORD);
   const random = randomizer(20261215);
@@ -401,9 +408,10 @@ export async function seedDemoData(db: Db): Promise<boolean> {
       `INSERT INTO coupons (code, description, kind, value, max_discount, min_order, per_user_limit, first_order_only)
        VALUES ('WELCOME50', '50% off your first order, up to ₹100', 'percent', 50, 10000, 19900, 1, true),
               ('FEAST20', '20% off orders above ₹399, up to ₹150', 'percent', 20, 15000, 39900, 5, false),
-              ('FLAT75', '₹75 off orders above ₹499', 'flat', 7500, NULL, 49900, 3, false)`,
+              ('FLAT75', '₹75 off orders above ₹499', 'flat', 7500, NULL, 49900, 3, false)
+       ON CONFLICT (code) DO NOTHING`,
     );
-    await tx.query('INSERT INTO settings (id, data) VALUES (1, $1::jsonb)', [
+    await tx.query('INSERT INTO settings (id, data) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING', [
       JSON.stringify({ ...DEFAULT_SETTINGS, supportPhone: '9800000000', supportEmail: 'help@demo.com' }),
     ]);
 

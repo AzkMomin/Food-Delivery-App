@@ -53,6 +53,8 @@ export interface DemoAccount {
 export interface AppConfig {
   settings: PublicSettings;
   demoAccounts: DemoAccount[] | null;
+  /** Demo mode was switched on for a live site (DEMO_MODE=true). */
+  demoOnLiveSite: boolean;
   /** Policy pages that have text. */
   policies: PolicySlug[];
 }

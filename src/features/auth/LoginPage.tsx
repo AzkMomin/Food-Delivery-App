@@ -13,7 +13,7 @@ import { AuthShell, pathAfterSignIn } from './AuthShell.tsx';
 
 export default function LoginPage() {
   const { user, setUser } = useAuth();
-  const { demoAccounts, settings } = useConfig();
+  const { demoAccounts, demoOnLiveSite, settings } = useConfig();
   const [params] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -55,7 +55,12 @@ export default function LoginPage() {
       {demoAccounts && (
         <section className="demo-box">
           <h2>Demo accounts</h2>
-          <p className="muted small">Shown only on your own computer while developing. Tap one to sign in.</p>
+          <p className="muted small">
+            {demoOnLiveSite
+              ? 'Demo mode is on, so anyone who can open this site can use these. Turn it off before real customers use the site.'
+              : 'Shown only on your own computer while developing.'}{' '}
+            Tap one to sign in.
+          </p>
           <div className="demo-grid">
             {demoAccounts.map((account) => (
               <Button key={account.role} variant="secondary" size="sm" onClick={() => login.mutate({ email: account.email, password: account.password })}>

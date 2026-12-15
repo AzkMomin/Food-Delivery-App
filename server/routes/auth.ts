@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { VEHICLE_TYPES } from '../../shared/constants.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, forbidden, HttpError, unauthorized } from '../lib/errors.ts';
+import { isDemoEmail } from '../lib/demo.ts';
 import { hashPassword, verifyPassword } from '../lib/password.ts';
 import { clearRateLimit, rateLimit } from '../lib/rateLimit.ts';
 import { readJson, zEmail, zFssai, zName, zOptionalText, zPassword, zPhone, zPincode, zText } from '../lib/validate.ts';
@@ -101,7 +102,9 @@ authRoutes.post('/login', async (c) => {
   await rateLimit(c.var.db, `login:${input.email}`, 10, 900);
   if (c.var.ip !== 'unknown') await rateLimit(c.var.db, `login-ip:${c.var.ip}`, 60, 900);
 
-  const user = await findUserByEmail(c.var.db, input.email);
+  const found = await findUserByEmail(c.var.db, input.email);
+  // Demo accounts only work while demo mode is on.
+  const user = found && (c.var.env.demoAccounts || !isDemoEmail(found.email)) ? found : null;
   dummyHash ??= hashPassword('not-a-real-password');
   const passwordOk = await verifyPassword(input.password, user?.password_hash ?? (await dummyHash));
   if (!user || !passwordOk) throw new HttpError(401, 'invalid_login', 'Email or password is incorrect.');

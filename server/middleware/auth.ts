@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { Role } from '../../shared/constants.ts';
 import type { AppContext, AuthUser } from '../context.ts';
+import { isDemoEmail } from '../lib/demo.ts';
 import { forbidden, HttpError, unauthorized } from '../lib/errors.ts';
 import { createSessionToken, readSessionToken, SESSION_COOKIE, SESSION_SECONDS } from '../lib/tokens.ts';
 import { findUserById } from '../services/users.ts';
@@ -28,7 +29,8 @@ export const loadUser = createMiddleware<AppContext>(async (c, next) => {
   if (token) {
     const session = await readSessionToken(token, c.var.env.jwtSecret);
     const user = session ? await findUserById(c.var.db, session.userId) : null;
-    if (user && session && user.tokenVersion === session.tokenVersion && user.status !== 'disabled') {
+    const demoAllowed = !user || c.var.env.demoAccounts || !isDemoEmail(user.email);
+    if (user && session && user.tokenVersion === session.tokenVersion && user.status !== 'disabled' && demoAllowed) {
       c.set('user', user);
     } else {
       endSession(c);

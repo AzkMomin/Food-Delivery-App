@@ -69,6 +69,20 @@ never appear on the live site.
 The owner account is created once, the first time the app runs. Changing these variables
 later does not change the password. Use the Account page for that.
 
+### Demo mode: try every role on a trial site
+
+To click around as a customer, restaurant, rider, admin and owner on a trial site,
+add the environment variable `DEMO_MODE` with the value `true` and deploy again.
+The site then gets the demo restaurants, orders and accounts, and the sign-in page
+shows one button per role (password `demo1234` for all of them). Your own owner
+account keeps working as before.
+
+**Never use demo mode on the site your real customers use.** Anyone who can open
+the site can sign in as the demo owner and see everything. To switch it off, delete
+`DEMO_MODE` and deploy again: the demo accounts then stop working. The demo
+restaurants and orders stay in the database, so for your real launch create a new
+Netlify project, which starts with an empty database.
+
 ### What Netlify costs (checked December 2026)
 
 Netlify charges in credits. Check <https://www.netlify.com/pricing/> before you decide.
