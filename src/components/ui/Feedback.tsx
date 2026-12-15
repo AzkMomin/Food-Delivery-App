@@ -1,0 +1,89 @@
+// Loading, empty and error states, plus status badges.
+import type { UseQueryResult } from '@tanstack/react-query';
+import { LoaderCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { STATUS_LABELS, type OrderStatus } from '../../../shared/constants.ts';
+import { errorMessage } from '../../api/client.ts';
+import { TiffinMark } from '../Logo.tsx';
+import { Button } from './Button.tsx';
+
+export function Spinner({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="spinner" role="status">
+      <LoaderCircle className="spin" size={28} aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+export function PageSpinner() {
+  return (
+    <div className="page-spinner">
+      <Spinner />
+    </div>
+  );
+}
+
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div className={`skeleton ${className}`} aria-hidden="true" />;
+}
+
+export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <TiffinMark className="empty-art" />
+      <h3>{title}</h3>
+      {text && <p>{text}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <div className="error-state" role="alert">
+      <p>{errorMessage(error)}</p>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Shows a spinner or error until the data has arrived. */
+export function Loadable<T>({
+  query,
+  children,
+  skeleton,
+}: {
+  query: UseQueryResult<T>;
+  children: (data: T) => ReactNode;
+  skeleton?: ReactNode;
+}) {
+  if (query.data !== undefined) return <>{children(query.data)}</>;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  return <>{skeleton ?? <PageSpinner />}</>;
+}
+
+export type Tone = 'green' | 'amber' | 'red' | 'blue' | 'grey';
+
+export function Badge({ tone = 'grey', children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+const STATUS_TONES: Record<OrderStatus, Tone> = {
+  placed: 'amber',
+  accepted: 'blue',
+  preparing: 'blue',
+  ready: 'amber',
+  picked_up: 'blue',
+  delivered: 'green',
+  cancelled: 'red',
+  rejected: 'red',
+};
+
+export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+  return <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>;
+}

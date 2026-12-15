@@ -1,0 +1,412 @@
+// The shape of the data that travels between the server and the website.
+
+import type { OrderStatus, PolicySlug, RestaurantStatus, Role, UserStatus, VehicleType } from './constants.ts';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  role: Role;
+  status: UserStatus;
+  createdAt: string;
+}
+
+export interface SessionUser extends User {
+  restaurantId: number | null;
+}
+
+export interface PublicSettings {
+  appName: string;
+  tagline: string;
+  supportPhone: string;
+  supportEmail: string;
+  currency: string;
+  locale: string;
+  deliveryFee: number;
+  freeDeliveryAbove: number;
+  platformFee: number;
+  taxPercent: number;
+  acceptingOrders: boolean;
+}
+
+/** Full settings. Only owners can read or change these. */
+export interface Settings extends PublicSettings {
+  timezone: string;
+  defaultCommissionPercent: number;
+  riderPayoutPerDelivery: number;
+  maxDeliveryKm: number;
+  serviceablePincodes: string[];
+  /** Tax on the delivery and platform fees (food has its own taxPercent). */
+  feeTaxPercent: number;
+  termsText: string;
+  privacyText: string;
+  refundText: string;
+}
+
+export interface DemoAccount {
+  role: Role;
+  email: string;
+  password: string;
+}
+
+export interface AppConfig {
+  settings: PublicSettings;
+  demoAccounts: DemoAccount[] | null;
+  /** Policy pages that have text. */
+  policies: PolicySlug[];
+}
+
+export interface OptionChoice {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export interface OptionGroup {
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  choices: OptionChoice[];
+}
+
+export interface MenuItem {
+  id: number;
+  categoryId: number;
+  name: string;
+  description: string;
+  price: number;
+  isVeg: boolean;
+  isAvailable: boolean;
+  isBestseller: boolean;
+  imageUrl: string;
+  optionGroups: OptionGroup[];
+}
+
+export interface MenuCategory {
+  id: number;
+  name: string;
+  position: number;
+  items: MenuItem[];
+}
+
+export interface RestaurantSummary {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  cuisines: string[];
+  address: string;
+  city: string;
+  imageUrl: string;
+  offerText: string;
+  ratingAvg: number;
+  ratingCount: number;
+  deliveryMinutes: number;
+  costForTwo: number;
+  minOrder: number;
+  isOpen: boolean;
+  isPureVeg: boolean;
+}
+
+export interface RestaurantDetail extends RestaurantSummary {
+  phone: string;
+  pincode: string;
+  fssaiNumber: string;
+  lat: number | null;
+  lng: number | null;
+  categories: MenuCategory[];
+}
+
+export interface DishHit {
+  itemId: number;
+  name: string;
+  price: number;
+  isVeg: boolean;
+  restaurantSlug: string;
+  restaurantName: string;
+  imageUrl: string;
+  /** Menu section and cuisines, used to pick the drawing when the dish has no photo. */
+  artHints: string[];
+}
+
+export interface ManagedRestaurant extends RestaurantSummary {
+  phone: string;
+  pincode: string;
+  fssaiNumber: string;
+  lat: number | null;
+  lng: number | null;
+  status: RestaurantStatus;
+  /** Only present for owners. */
+  commissionPercent?: number | null;
+  partner: { id: number; name: string; email: string; phone: string; status: UserStatus } | null;
+  createdAt: string;
+}
+
+export interface Address {
+  id: number;
+  label: string;
+  recipientName: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  landmark: string;
+  city: string;
+  pincode: string;
+  lat: number | null;
+  lng: number | null;
+}
+
+export type DeliveryAddress = Omit<Address, 'id'>;
+
+export interface CartSelection {
+  groupId: string;
+  choiceIds: string[];
+}
+
+export interface CartLineInput {
+  menuItemId: number;
+  quantity: number;
+  selections: CartSelection[];
+}
+
+export interface OrderLine {
+  menuItemId: number | null;
+  name: string;
+  isVeg: boolean;
+  unitPrice: number;
+  quantity: number;
+  options: string[];
+  lineTotal: number;
+}
+
+export interface Bill {
+  subtotal: number;
+  discount: number;
+  deliveryFee: number;
+  platformFee: number;
+  tax: number;
+  total: number;
+}
+
+export interface Quote extends Bill {
+  lines: OrderLine[];
+  couponCode: string | null;
+  couponMessage: string | null;
+  minOrder: number;
+  restaurantOpen: boolean;
+  acceptingOrders: boolean;
+  deliveryProblem: string | null;
+}
+
+export interface Coupon {
+  id: number;
+  code: string;
+  description: string;
+  kind: 'percent' | 'flat';
+  value: number;
+  maxDiscount: number | null;
+  minOrder: number;
+  perUserLimit: number;
+  totalLimit: number | null;
+  firstOrderOnly: boolean;
+  restaurantId: number | null;
+  startsAt: string;
+  endsAt: string | null;
+  isActive: boolean;
+  timesUsed?: number;
+}
+
+export interface OrderEvent {
+  status: OrderStatus;
+  note: string;
+  at: string;
+}
+
+export interface Review {
+  id: number;
+  orderId: number;
+  rating: number;
+  riderRating: number | null;
+  comment: string;
+  customerName: string;
+  restaurantName?: string;
+  isHidden?: boolean;
+  createdAt: string;
+}
+
+export interface OrderListItem {
+  id: number;
+  status: OrderStatus;
+  placedAt: string;
+  restaurantId: number;
+  restaurantName: string;
+  restaurantSlug: string;
+  restaurantImageUrl: string;
+  /** Used to pick the drawing when the restaurant has no photo. */
+  restaurantCuisines: string[];
+  itemsSummary: string;
+  itemCount: number;
+  customerName: string;
+  riderId: number | null;
+  riderName: string | null;
+  paymentMethod: string;
+  paymentStatus: string;
+  hasReview: boolean;
+  /** Hidden from admins (sales figures are for owners and the restaurant). */
+  total: number | null;
+}
+
+export interface OrderDetail {
+  id: number;
+  status: OrderStatus;
+  placedAt: string;
+  etaMinutes: number;
+  cancelReason: string;
+  cancelledByRole: Role | null;
+  restaurant: {
+    id: number;
+    slug: string;
+    name: string;
+    phone: string;
+    address: string;
+    city: string;
+    lat: number | null;
+    lng: number | null;
+    imageUrl: string;
+  };
+  customer: { name: string; phone: string };
+  rider: {
+    id: number;
+    name: string;
+    phone: string;
+    vehicleNumber: string;
+    lat: number | null;
+    lng: number | null;
+    locationUpdatedAt: string | null;
+  } | null;
+  address: DeliveryAddress;
+  instructions: string;
+  items: OrderLine[];
+  bill: Bill;
+  couponCode: string | null;
+  paymentMethod: string;
+  paymentStatus: string;
+  /** Only the customer who placed the order sees this. */
+  deliveryOtp: string | null;
+  events: OrderEvent[];
+  review: Review | null;
+}
+
+export interface RiderProfile {
+  isOnline: boolean;
+  vehicleType: VehicleType;
+  vehicleNumber: string;
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface RiderJob {
+  id: number;
+  status: OrderStatus;
+  restaurantName: string;
+  restaurantAddress: string;
+  dropArea: string;
+  distanceKm: number | null;
+  itemCount: number;
+  total: number;
+  paymentMethod: string;
+  payout: number;
+  placedAt: string;
+}
+
+export interface PeriodEarnings {
+  deliveries: number;
+  earnings: number;
+}
+
+export interface RiderEarnings {
+  today: PeriodEarnings;
+  week: PeriodEarnings;
+  month: PeriodEarnings;
+  allTime: PeriodEarnings;
+  paidOut: number;
+  unpaid: number;
+  cashInHand: number;
+}
+
+export interface SalesTotals {
+  orders: number;
+  delivered: number;
+  cancelled: number;
+  grossValue: number;
+  itemSales: number;
+  discounts: number;
+  deliveryFees: number;
+  platformFees: number;
+  tax: number;
+  commission: number;
+  riderPayouts: number;
+  netRevenue: number;
+  averageOrderValue: number;
+}
+
+export interface SalesReport {
+  from: string;
+  to: string;
+  totals: SalesTotals;
+  daily: { date: string; orders: number; grossValue: number; netRevenue: number }[];
+  byRestaurant: { restaurantId: number; name: string; orders: number; itemSales: number; commission: number; partnerEarnings: number }[];
+  topItems: { name: string; restaurantName: string; quantity: number; sales: number }[];
+}
+
+export interface PartnerSalesReport {
+  from: string;
+  to: string;
+  totals: { orders: number; itemSales: number; commission: number; netEarnings: number; averageOrderValue: number };
+  daily: { date: string; orders: number; itemSales: number; netEarnings: number }[];
+  topItems: { name: string; quantity: number; sales: number }[];
+  balance: { earned: number; paid: number; outstanding: number };
+}
+
+export interface PayoutsSummary {
+  restaurants: { restaurantId: number; name: string; earned: number; paid: number; outstanding: number }[];
+  riders: { riderId: number; name: string; earned: number; paid: number; outstanding: number; cashInHand: number }[];
+}
+
+export type LedgerType = 'restaurant_payout' | 'rider_payout' | 'cash_deposit';
+
+export interface LedgerEntry {
+  id: number;
+  type: LedgerType;
+  partyName: string;
+  amount: number;
+  note: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  ordersToday: number;
+  deliveredToday: number;
+  cancelledToday: number;
+  activeOrders: number;
+  awaitingAcceptance: number;
+  unassignedOrders: number;
+  ridersOnline: number;
+  activeRestaurants: number;
+  customers: number;
+  pendingRestaurants: number;
+  pendingRiders: number;
+}
+
+export interface AdminUser extends User {
+  restaurantName: string | null;
+  rider: (RiderProfile & { activeDeliveries: number }) | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+}

@@ -1,0 +1,94 @@
+// Each test file gets a fresh database with the demo data. By default this is an
+// in-memory Postgres (nothing to install). To run the same tests against a real
+// server, set TEST_DATABASE_URL to a user that may create databases.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import pg from 'pg';
+import { createApp } from '../server/app.ts';
+import { runMigrations } from '../server/db/migrate.ts';
+import { createPgDb } from '../server/db/pg.ts';
+import { createPgliteDb } from '../server/db/pglite.ts';
+import type { Db } from '../server/db/types.ts';
+import { seedDemoData } from '../server/seed/demo.ts';
+
+async function createTestDatabase(): Promise<Db> {
+  const serverUrl = process.env.TEST_DATABASE_URL;
+  if (!serverUrl) return createPgliteDb();
+  const name = `test_${randomBytes(6).toString('hex')}`;
+  const admin = new pg.Client({ connectionString: serverUrl });
+  await admin.connect();
+  await admin.query(`CREATE DATABASE ${name}`);
+  await admin.end();
+  const url = new URL(serverUrl);
+  url.pathname = `/${name}`;
+  return createPgDb(new pg.Pool({ connectionString: url.href }));
+}
+
+export async function startTestApp() {
+  const db = await createTestDatabase();
+  await runMigrations(db);
+  await seedDemoData(db);
+  const app = createApp({
+    db,
+    env: { jwtSecret: 'test-secret-that-is-long-enough', isProduction: false, bootstrapOwner: null, demoAccounts: null },
+  });
+  return { db, app };
+}
+
+export type TestApp = Awaited<ReturnType<typeof startTestApp>>['app'];
+
+export function client(app: TestApp, ip = '10.0.0.1') {
+  let cookie = '';
+  async function send(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}) {
+    const isRaw = body instanceof Uint8Array;
+    const response = await app.request(
+      `/api${path}`,
+      {
+        method,
+        headers: {
+          'x-requested-with': 'test',
+          ...(body !== undefined && !isRaw ? { 'content-type': 'application/json' } : {}),
+          ...(cookie ? { cookie } : {}),
+          ...extraHeaders,
+        },
+        body: body === undefined ? undefined : isRaw ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body),
+      },
+      { ip },
+    );
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0]!;
+    const type = response.headers.get('content-type') ?? '';
+    const data: any = type.includes('json') ? await response.json() : await response.text();
+    return { status: response.status, data, headers: response.headers };
+  }
+
+  const api = {
+    send,
+    get: (path: string) => send('GET', path),
+    post: (path: string, body: unknown = {}) => send('POST', path, body),
+    put: (path: string, body: unknown = {}) => send('PUT', path, body),
+    patch: (path: string, body: unknown = {}) => send('PATCH', path, body),
+    del: (path: string) => send('DELETE', path),
+    cookie: () => cookie,
+    setCookie: (value: string) => {
+      cookie = value;
+    },
+    async login(email: string, password = 'demo1234') {
+      const res = await send('POST', '/auth/login', { email, password });
+      assert.equal(res.status, 200, `login ${email}: ${JSON.stringify(res.data)}`);
+      return api;
+    },
+  };
+  return api;
+}
+
+export function ok(res: { status: number; data: any }, status = 200) {
+  assert.equal(res.status, status, JSON.stringify(res.data));
+  return res.data;
+}
+
+export function fails(res: { status: number; data: any }, status: number, code?: string) {
+  assert.equal(res.status, status, JSON.stringify(res.data));
+  if (code) assert.equal(res.data.error.code, code, JSON.stringify(res.data));
+  return res.data.error;
+}

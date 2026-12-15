@@ -1,0 +1,326 @@
+// Live order board for the kitchen.
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, BellOff, Phone } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { OrderStatus } from '../../../shared/constants.ts';
+import type { OrderDetail, OrderListItem, Page } from '../../../shared/types.ts';
+import { api, errorMessage } from '../../api/client.ts';
+import { VegMark } from '../../components/food/VegMark.tsx';
+import { Button } from '../../components/ui/Button.tsx';
+import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
+import { Switch } from '../../components/ui/Form.tsx';
+import { ConfirmDialog } from '../../components/ui/Modal.tsx';
+import { PageHeader, Pagination, Segmented } from '../../components/ui/Misc.tsx';
+import { formatDateTime, minutesSince, timeAgo } from '../../lib/format.ts';
+import { useNow, usePageTitle } from '../../lib/hooks.ts';
+import { playChime, unlockSound } from '../../lib/sound.ts';
+import { readStored, writeStored } from '../../lib/storage.ts';
+import { useAuth } from '../../state/auth.tsx';
+import { useConfig, useMoney } from '../../state/config.tsx';
+import { useToast } from '../../state/toast.tsx';
+import { PartnerPending } from './PendingNotice.tsx';
+import { PARTNER_KEY, usePartnerRestaurant, type PartnerRestaurant } from './usePartnerRestaurant.ts';
+
+type Board = Page<OrderListItem> & { details: OrderDetail[] };
+
+// `tab` is the shorter name used by the tabs on small screens.
+const COLUMNS: { key: 'new' | 'cooking' | 'ready'; title: string; tab: string; statuses: OrderStatus[] }[] = [
+  { key: 'new', title: 'New', tab: 'New', statuses: ['placed'] },
+  { key: 'cooking', title: 'In the kitchen', tab: 'Cooking', statuses: ['accepted', 'preparing'] },
+  { key: 'ready', title: 'Ready and on the way', tab: 'Ready', statuses: ['ready', 'picked_up'] },
+];
+
+export default function PartnerOrdersPage() {
+  const { user } = useAuth();
+  const { settings } = useConfig();
+  usePageTitle('Orders', settings.appName);
+  if (user?.status === 'pending') return <PartnerPending />;
+  return <Orders />;
+}
+
+function Orders() {
+  const [view, setView] = useState<'live' | 'past'>('live');
+  const client = useQueryClient();
+  const toast = useToast();
+  const restaurant = usePartnerRestaurant();
+  const open = useMutation({
+    mutationFn: (isOpen: boolean) => api.patch<PartnerRestaurant>('/partner/restaurant/open', { isOpen }),
+    onSuccess: (data) => {
+      client.setQueryData(PARTNER_KEY, data);
+      toast.success(data.restaurant.isOpen ? 'You are open for orders' : 'You are closed. No new orders will come in.');
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  return (
+    <div>
+      <PageHeader
+        title="Orders"
+        subtitle={restaurant.data?.restaurant.name}
+        actions={
+          restaurant.data && (
+            <Switch
+              label={restaurant.data.restaurant.isOpen ? 'Open for orders' : 'Closed'}
+              checked={restaurant.data.restaurant.isOpen}
+              disabled={open.isPending}
+              onChange={(isOpen) => open.mutate(isOpen)}
+            />
+          )
+        }
+      />
+      <div className="toolbar">
+        <Segmented
+          label="Orders shown"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'live', label: 'Live' },
+            { value: 'past', label: 'Past' },
+          ]}
+        />
+      </div>
+      {view === 'live' ? <LiveBoard /> : <PastOrders />}
+    </div>
+  );
+}
+
+/** Chimes when a new order arrives. */
+function useNewOrderAlert(orders: OrderDetail[] | undefined) {
+  const toast = useToast();
+  const known = useRef<Set<number> | null>(null);
+  const [soundOn, setSoundOn] = useState(() => readStored('partner.sound', true));
+
+  useEffect(() => {
+    if (!orders) return;
+    const placed = orders.filter((o) => o.status === 'placed').map((o) => o.id);
+    if (known.current && placed.some((id) => !known.current!.has(id))) {
+      if (soundOn) playChime();
+      toast.info('New order received');
+    }
+    known.current = new Set([...(known.current ?? []), ...placed]);
+  }, [orders]);
+
+  // Browsers allow sound only after the first tap on the page.
+  useEffect(() => {
+    const unlock = () => unlockSound();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
+  function toggle() {
+    const next = !soundOn;
+    setSoundOn(next);
+    writeStored('partner.sound', next);
+    if (next) {
+      unlockSound();
+      setTimeout(playChime, 100);
+    }
+  }
+  return { soundOn, toggle };
+}
+
+function LiveBoard() {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [tab, setTab] = useState<(typeof COLUMNS)[number]['key']>('new');
+  const [asking, setAsking] = useState<{ order: OrderDetail; status: 'rejected' | 'cancelled' } | null>(null);
+  const now = useNow(30_000);
+  const query = useQuery({
+    queryKey: ['partner-orders', 'active'],
+    queryFn: () => api.get<Board>('/partner/orders?scope=active'),
+    refetchInterval: 8000,
+    refetchIntervalInBackground: true, // keep chiming even when another tab is in front
+  });
+  const alerts = useNewOrderAlert(query.data?.details);
+
+  const refresh = () => client.invalidateQueries({ queryKey: ['partner-orders'] });
+  const change = useMutation({
+    mutationFn: ({ id, status, reason }: { id: number; status: OrderStatus; reason?: string }) => api.post(`/partner/orders/${id}/status`, { status, reason }),
+    onError: (error) => toast.error(errorMessage(error)),
+    onSettled: refresh,
+  });
+  const busy = (id: number) => change.isPending && change.variables?.id === id;
+
+  function actions(order: OrderDetail) {
+    const set = (status: OrderStatus) => change.mutate({ id: order.id, status });
+    switch (order.status) {
+      case 'placed':
+        return (
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setAsking({ order, status: 'rejected' })}>
+              Reject
+            </Button>
+            <Button onClick={() => set('accepted')} loading={busy(order.id)}>
+              Accept order
+            </Button>
+          </>
+        );
+      case 'accepted':
+      case 'preparing':
+        return (
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setAsking({ order, status: 'cancelled' })}>
+              Cancel
+            </Button>
+            {order.status === 'accepted' && (
+              <Button variant="secondary" size="sm" onClick={() => set('preparing')} loading={busy(order.id)}>
+                Start cooking
+              </Button>
+            )}
+            <Button onClick={() => set('ready')} loading={busy(order.id)}>
+              Food is ready
+            </Button>
+          </>
+        );
+      default:
+        return null;
+    }
+  }
+
+  return (
+    <Loadable query={query}>
+      {({ details }) => {
+        const inColumn = (statuses: OrderStatus[]) => details.filter((o) => statuses.includes(o.status)).sort((a, b) => a.id - b.id);
+        return (
+          <>
+            <div className="board-tools">
+              <Segmented
+                label="Order stage"
+                value={tab}
+                onChange={setTab}
+                options={COLUMNS.map((c) => ({ value: c.key, label: c.tab, count: inColumn(c.statuses).length }))}
+              />
+              <Button variant="ghost" size="sm" icon={alerts.soundOn ? <Bell size={16} /> : <BellOff size={16} />} onClick={alerts.toggle}>
+                {alerts.soundOn ? 'Sound on' : 'Sound off'}
+              </Button>
+            </div>
+            <div className="board">
+              {COLUMNS.map((column) => {
+                const orders = inColumn(column.statuses);
+                return (
+                  <section key={column.key} className={`board-column ${column.key === tab ? 'current' : ''}`} aria-label={column.title}>
+                    <h2>
+                      {column.title} <span className="count">{orders.length}</span>
+                    </h2>
+                    {!orders.length && <p className="muted board-empty">Nothing here.</p>}
+                    {orders.map((order) => (
+                      <Ticket key={order.id} order={order} now={now}>
+                        {actions(order)}
+                      </Ticket>
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
+            {asking && (
+              <ConfirmDialog
+                title={asking.status === 'rejected' ? `Reject order #${asking.order.id}?` : `Cancel order #${asking.order.id}?`}
+                message="The customer will see your reason."
+                reasonLabel="Reason"
+                confirmLabel={asking.status === 'rejected' ? 'Reject order' : 'Cancel order'}
+                danger
+                onClose={() => setAsking(null)}
+                onConfirm={async (reason) => {
+                  await api.post(`/partner/orders/${asking.order.id}/status`, { status: asking.status, reason });
+                  await refresh();
+                }}
+              />
+            )}
+          </>
+        );
+      }}
+    </Loadable>
+  );
+}
+
+function Ticket({ order, now, children }: { order: OrderDetail; now: number; children: ReactNode }) {
+  const money = useMoney();
+  const waiting = minutesSince(order.placedAt, now);
+  return (
+    <article className={`ticket-card status-${order.status} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}>
+      <header>
+        <strong>#{order.id}</strong>
+        <OrderStatusBadge status={order.status} />
+        <span className="muted small">{timeAgo(order.placedAt, now)}</span>
+      </header>
+      <ul className="ticket-items">
+        {order.items.map((item, index) => (
+          <li key={index}>
+            <span className="qty">{item.quantity} ×</span>
+            <span>
+              <VegMark veg={item.isVeg} /> {item.name}
+              {item.options.length > 0 && <span className="muted small block">{item.options.join(', ')}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {order.instructions && <p className="ticket-note">{order.instructions}</p>}
+      <p className="ticket-meta">
+        <span>{order.customer.name}</span>
+        <strong>{money(order.bill.total)}</strong>
+      </p>
+      {order.rider ? (
+        <p className="ticket-rider small">
+          Rider: {order.rider.name}
+          {order.rider.phone && (
+            <a href={`tel:${order.rider.phone}`} aria-label={`Call rider ${order.rider.name}`}>
+              <Phone size={14} aria-hidden="true" /> Call
+            </a>
+          )}
+        </p>
+      ) : (
+        order.status !== 'placed' && <p className="muted small">Waiting for a rider to accept</p>
+      )}
+      {children && <footer>{children}</footer>}
+    </article>
+  );
+}
+
+function PastOrders() {
+  const money = useMoney();
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: ['partner-orders', 'history', page],
+    queryFn: () => api.get<Board>(`/partner/orders?scope=history&page=${page}`),
+    placeholderData: keepPreviousData,
+  });
+  return (
+    <Loadable query={query}>
+      {({ items, total }) =>
+        items.length ? (
+          <div className="panel">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Date</th>
+                  <th>Items</th>
+                  <th>Status</th>
+                  <th className="num">Food total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((order) => (
+                  <tr key={order.id}>
+                    <td data-label="Order">#{order.id}</td>
+                    <td data-label="Date" className="nowrap">{formatDateTime(order.placedAt)}</td>
+                    <td data-label="Items">{order.itemsSummary}</td>
+                    <td data-label="Status">
+                      <OrderStatusBadge status={order.status} />
+                    </td>
+                    <td data-label="Food total" className="num">
+                      {money(order.total ?? 0)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination page={page} pageSize={30} total={total} onChange={setPage} />
+          </div>
+        ) : (
+          <EmptyState title="No past orders yet" />
+        )
+      }
+    </Loadable>
+  );
+}

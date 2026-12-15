@@ -1,0 +1,102 @@
+// Owner-only: sales figures, payouts, staff accounts and business settings.
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import type { User } from '../../shared/types.ts';
+import type { AppContext } from '../context.ts';
+import { conflict, notFound } from '../lib/errors.ts';
+import { idParam, rangeQuery, readJson, readQuery, zAmount, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
+import { currentUser, requireRole } from '../middleware/auth.ts';
+import { addLedgerEntry, listLedger, payoutsSummary, resolveRange, salesCsv, salesReport } from '../services/reports.ts';
+import { getSettings, saveSettings, settingsSchema } from '../services/settings.ts';
+import { createUser, findUserById, setPassword, toUser, type UserRow } from '../services/users.ts';
+
+export const ownerRoutes = new Hono<AppContext>();
+ownerRoutes.use('*', requireRole('owner'));
+
+ownerRoutes.get('/sales', async (c) => {
+  const period = readQuery(c, rangeQuery);
+  const settings = await getSettings(c.var.db);
+  const range = await resolveRange(c.var.db, settings.timezone, period);
+  return c.json({ report: await salesReport(c.var.db, settings, range) });
+});
+
+ownerRoutes.get('/sales.csv', async (c) => {
+  const period = readQuery(c, rangeQuery);
+  const settings = await getSettings(c.var.db);
+  const range = await resolveRange(c.var.db, settings.timezone, period);
+  const csv = await salesCsv(c.var.db, settings, range);
+  return c.body(csv, 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="orders-${range.from}-to-${range.to}.csv"`,
+  });
+});
+
+ownerRoutes.get('/payouts', async (c) => c.json({ summary: await payoutsSummary(c.var.db), entries: await listLedger(c.var.db) }));
+
+ownerRoutes.post('/ledger', async (c) => {
+  const input = await readJson(
+    c,
+    z.object({
+      type: z.enum(['restaurant_payout', 'rider_payout', 'cash_deposit']),
+      partyId: zId,
+      amount: zAmount.min(1, 'Enter an amount'),
+      note: zOptionalText('Note', 200),
+    }),
+  );
+  await addLedgerEntry(c.var.db, { ...input, createdBy: currentUser(c).id });
+  return c.json({ ok: true }, 201);
+});
+
+// ---------- Staff (admins and owners) ----------
+
+ownerRoutes.get('/staff', async (c) => {
+  const rows = await c.var.db.query<UserRow>("SELECT * FROM users WHERE role IN ('admin', 'owner') ORDER BY role DESC, name");
+  const staff: User[] = rows.map(toUser);
+  return c.json({ staff });
+});
+
+ownerRoutes.post('/staff', async (c) => {
+  const input = await readJson(
+    c,
+    z.object({ role: z.enum(['admin', 'owner']), name: zName, email: zEmail, phone: zPhone, password: zPassword }),
+  );
+  const user = await createUser(c.var.db, input);
+  return c.json({ id: user.id }, 201);
+});
+
+async function staffMember(c: Context<AppContext>) {
+  const user = await findUserById(c.var.db, idParam(c));
+  if (!user || (user.role !== 'admin' && user.role !== 'owner')) throw notFound('Staff member');
+  return user;
+}
+
+ownerRoutes.patch('/staff/:id/status', async (c) => {
+  const user = await staffMember(c);
+  const { status } = await readJson(c, z.object({ status: z.enum(['active', 'disabled']) }));
+  if (user.id === currentUser(c).id) throw conflict('You cannot disable your own account.');
+  await c.var.db.transaction(async (tx) => {
+    await tx.query('UPDATE users SET status = $2 WHERE id = $1', [user.id, status]);
+    const [owners] = await tx.query<{ count: number }>(
+      "SELECT COUNT(*)::int AS count FROM users WHERE role = 'owner' AND status = 'active'",
+    );
+    if (!owners!.count) throw conflict('There must be at least one active owner.');
+  });
+  return c.json({ ok: true });
+});
+
+ownerRoutes.post('/staff/:id/password', async (c) => {
+  const user = await staffMember(c);
+  if (user.id === currentUser(c).id) throw conflict('Change your own password from the Account page.');
+  const { password } = await readJson(c, z.object({ password: zPassword }));
+  await setPassword(c.var.db, user.id, password);
+  return c.json({ ok: true });
+});
+
+// ---------- Settings ----------
+
+ownerRoutes.get('/settings', async (c) => c.json({ settings: await getSettings(c.var.db) }));
+
+ownerRoutes.put('/settings', async (c) => {
+  const settings = await saveSettings(c.var.db, await readJson(c, settingsSchema));
+  return c.json({ settings });
+});

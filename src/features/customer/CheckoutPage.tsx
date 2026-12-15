@@ -1,0 +1,173 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router';
+import type { Address, OrderDetail } from '../../../shared/types.ts';
+import { api, ApiError, errorMessage } from '../../api/client.ts';
+import { BillSummary } from '../../components/food/BillSummary.tsx';
+import { Button } from '../../components/ui/Button.tsx';
+import { Badge, ErrorState, Loadable, PageSpinner, Spinner } from '../../components/ui/Feedback.tsx';
+import { FormError } from '../../components/ui/Form.tsx';
+import { PageHeader } from '../../components/ui/Misc.tsx';
+import { randomId } from '../../lib/id.ts';
+import { usePageTitle } from '../../lib/hooks.ts';
+import { toLineInputs, useCart } from '../../state/cart.tsx';
+import { useConfig, useMoney } from '../../state/config.tsx';
+import { useToast } from '../../state/toast.tsx';
+import { addressText, AddressDialog } from './AddressDialog.tsx';
+import { orderBlocker, useQuote } from './useQuote.ts';
+
+export default function CheckoutPage() {
+  const { cart, clear, removeItems } = useCart();
+  const { settings } = useConfig();
+  const money = useMoney();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const addresses = useQuery({ queryKey: ['addresses'], queryFn: () => api.get<{ addresses: Address[] }>('/me/addresses') });
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [placed, setPlaced] = useState(false);
+  const list = addresses.data?.addresses ?? [];
+  const addressId = chosen && list.some((a) => a.id === chosen) ? chosen : (list[0]?.id ?? null);
+  const quoteQuery = useQuote(addressId);
+  const quote = quoteQuery.data?.quote;
+  usePageTitle('Checkout', settings.appName);
+
+  // The same order sent twice (double tap, weak network) must be created only once.
+  const request = useRef({ signature: '', id: '' });
+
+  const place = useMutation({
+    mutationFn: () => {
+      const order = {
+        restaurantId: cart!.restaurant.id,
+        lines: toLineInputs(cart!),
+        addressId,
+        couponCode: cart!.couponCode,
+        instructions: cart!.instructions,
+        paymentMethod: 'cod',
+        expectedTotal: quote!.total,
+      };
+      const signature = JSON.stringify(order);
+      if (request.current.signature !== signature) request.current = { signature, id: randomId() };
+      return api.post<{ order: OrderDetail }>('/me/orders', { ...order, clientRequestId: request.current.id });
+    },
+    onSuccess: ({ order }) => {
+      setPlaced(true);
+      client.setQueryData(['order', order.id], { order });
+      void client.invalidateQueries({ queryKey: ['orders'] });
+      clear();
+      toast.success('Order placed');
+      navigate(`/orders/${order.id}`, { replace: true });
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError)) return;
+      if (error.code === 'items_unavailable') {
+        removeItems((error.details as { menuItemIds: number[] }).menuItemIds);
+        toast.error(error.message);
+        navigate('/cart');
+      } else {
+        void quoteQuery.refetch();
+      }
+    },
+  });
+
+  if (placed) return <PageSpinner />;
+  if (!cart) return <Navigate to="/cart" replace />;
+
+  const blocker = orderBlocker(quote, money);
+  const ready = addressId !== null && quote && !quoteQuery.isFetching && !quoteQuery.isPlaceholderData && !blocker;
+
+  return (
+    <div>
+      <PageHeader title="Checkout" subtitle={`From ${cart.restaurant.name}`} />
+      <div className="checkout-columns">
+        <div className="stack">
+          <section className="panel stack">
+            <div className="section-head">
+              <h2>Deliver to</h2>
+              <Button variant="ghost" size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>
+                New address
+              </Button>
+            </div>
+            <Loadable query={addresses}>
+              {() =>
+                list.length ? (
+                  <div className="address-list" role="radiogroup" aria-label="Delivery address">
+                    {list.map((a) => (
+                      <label key={a.id} className={`address-option ${a.id === addressId ? 'selected' : ''}`}>
+                        <input type="radio" name="address" checked={a.id === addressId} onChange={() => setChosen(a.id)} />
+                        <div>
+                          <strong>{a.label}</strong>
+                          <span>{addressText(a)}</span>
+                          <span className="muted small">
+                            {a.recipientName}, {a.phone}
+                          </span>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <Button variant="secondary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>
+                    Add your delivery address
+                  </Button>
+                )
+              }
+            </Loadable>
+          </section>
+
+          <section className="panel stack">
+            <h2>Payment</h2>
+            <label className="address-option selected">
+              <input type="radio" name="payment" defaultChecked />
+              <div>
+                <strong>Cash on delivery</strong>
+                <span className="muted small">Pay the rider when your food arrives.</span>
+              </div>
+            </label>
+            <label className="address-option disabled">
+              <input type="radio" name="payment" disabled />
+              <div>
+                <strong>
+                  Pay online <Badge>Coming soon</Badge>
+                </strong>
+                <span className="muted small">Cards, UPI and wallets.</span>
+              </div>
+            </label>
+          </section>
+        </div>
+
+        <aside className="panel summary stack">
+          <h2>Bill</h2>
+          <ul className="summary-lines">
+            {cart.lines.map((line) => (
+              <li key={line.key}>
+                <span>
+                  {line.quantity} × {line.name}
+                </span>
+                <span>{money(line.unitPrice * line.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          {quote ? (
+            <BillSummary bill={quote} couponCode={quote.couponCode} />
+          ) : quoteQuery.isError ? (
+            <ErrorState error={quoteQuery.error} onRetry={() => void quoteQuery.refetch()} />
+          ) : (
+            <Spinner label="Calculating your bill" />
+          )}
+          {blocker && (
+            <p className="notice notice-amber">
+              {blocker} {blocker !== quote?.deliveryProblem && <Link to="/cart">Edit cart</Link>}
+            </p>
+          )}
+          <FormError message={place.isError ? errorMessage(place.error) : null} />
+          <Button size="lg" block disabled={!ready} loading={place.isPending} onClick={() => place.mutate()}>
+            {addressId === null ? 'Add an address to continue' : quote ? `Place order, ${money(quote.total)}` : 'Place order'}
+          </Button>
+        </aside>
+      </div>
+      {adding && <AddressDialog onClose={() => setAdding(false)} onSaved={(a) => setChosen(a.id)} />}
+    </div>
+  );
+}

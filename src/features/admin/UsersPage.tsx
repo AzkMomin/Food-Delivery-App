@@ -1,0 +1,134 @@
+// Riders and customers: approve, pause, add and reset passwords.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Search } from 'lucide-react';
+import { useState } from 'react';
+import type { AdminUser } from '../../../shared/types.ts';
+import { api } from '../../api/client.ts';
+import { Button } from '../../components/ui/Button.tsx';
+import { Badge, EmptyState, Loadable } from '../../components/ui/Feedback.tsx';
+import { ConfirmDialog } from '../../components/ui/Modal.tsx';
+import { PageHeader } from '../../components/ui/Misc.tsx';
+import { formatDate } from '../../lib/format.ts';
+import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
+import { useConfig } from '../../state/config.tsx';
+import { useToast } from '../../state/toast.tsx';
+import { AddPersonDialog, ResetPasswordDialog } from '../shared/PersonDialogs.tsx';
+
+export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' }) {
+  const { settings } = useConfig();
+  const client = useQueryClient();
+  const toast = useToast();
+  const title = role === 'rider' ? 'Riders' : 'Customers';
+  usePageTitle(title, settings.appName);
+
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim());
+  const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [disabling, setDisabling] = useState<AdminUser | null>(null);
+  const query = useQuery({
+    queryKey: ['admin-users', role, q],
+    queryFn: () => api.get<{ users: AdminUser[] }>(`/admin/users?${new URLSearchParams({ role, q })}`),
+  });
+  const refresh = () =>
+    Promise.all([client.invalidateQueries({ queryKey: ['admin-users'] }), client.invalidateQueries({ queryKey: ['admin-overview'] })]);
+  const activate = useMutation({
+    mutationFn: (user: AdminUser) => api.patch(`/admin/users/${user.id}/status`, { status: 'active' }),
+    onSuccess: (_, user) => toast.success(`${user.name} can sign in and ${role === 'rider' ? 'deliver' : 'order'}.`),
+    onSettled: refresh,
+  });
+
+  return (
+    <div>
+      <PageHeader
+        title={title}
+        actions={
+          <Button icon={<Plus size={16} />} onClick={() => setAdding(true)}>
+            Add {role}
+          </Button>
+        }
+      />
+      <div className="toolbar">
+        <label className="search-box">
+          <Search size={18} aria-hidden="true" />
+          <span className="sr-only">Search {title.toLowerCase()}</span>
+          <input type="search" placeholder="Name, email or phone" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+      </div>
+
+      <Loadable query={query}>
+        {({ users }) =>
+          users.length ? (
+            <ul className="manage-list panel">
+              {users.map((user) => (
+                <li key={user.id}>
+                  <div className="manage-main">
+                    <strong>{user.name}</strong>
+                    <span className="muted">
+                      {[user.phone, user.email].filter(Boolean).join(', ')}
+                    </span>
+                    <span className="muted small">
+                      {user.rider
+                        ? `${user.rider.vehicleType} ${user.rider.vehicleNumber}. ${user.rider.isOnline ? 'Online' : 'Offline'}, ${user.rider.activeDeliveries} active`
+                        : `Joined ${formatDate(user.createdAt)}`}
+                    </span>
+                  </div>
+                  <Badge tone={user.status === 'active' ? 'green' : user.status === 'pending' ? 'amber' : 'red'}>
+                    {user.status === 'active' ? 'Active' : user.status === 'pending' ? 'Waiting for approval' : 'Disabled'}
+                  </Badge>
+                  <div className="row-actions">
+                    {user.status !== 'active' && (
+                      <Button size="sm" onClick={() => activate.mutate(user)} loading={activate.isPending && activate.variables?.id === user.id}>
+                        {user.status === 'pending' ? 'Approve' : 'Enable'}
+                      </Button>
+                    )}
+                    {user.status !== 'disabled' && (
+                      <Button size="sm" variant="ghost" onClick={() => setDisabling(user)}>
+                        {user.status === 'pending' ? 'Reject' : 'Disable'}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="secondary" onClick={() => setResetting(user)}>
+                      Reset password
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title={q ? 'No one matches' : `No ${title.toLowerCase()} yet`} />
+          )
+        }
+      </Loadable>
+
+      {adding && (
+        <AddPersonDialog
+          title={`Add ${role}`}
+          vehicle={role === 'rider'}
+          onClose={() => setAdding(false)}
+          onSave={async (values) => {
+            await api.post('/admin/users', { ...values, role });
+            await refresh();
+          }}
+        />
+      )}
+      {resetting && <ResetPasswordDialog name={resetting.name} path={`/admin/users/${resetting.id}/password`} onClose={() => setResetting(null)} />}
+      {disabling && (
+        <ConfirmDialog
+          title={`Disable ${disabling.name}?`}
+          message={
+            role === 'rider'
+              ? 'They are signed out and waiting orders go back to the queue.'
+              : 'They are signed out and cannot order until enabled again.'
+          }
+          confirmLabel="Disable account"
+          danger
+          onClose={() => setDisabling(null)}
+          onConfirm={async () => {
+            await api.patch(`/admin/users/${disabling.id}/status`, { status: 'disabled' });
+            await refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}

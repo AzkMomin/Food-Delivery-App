@@ -1,0 +1,163 @@
+// Delivery riders: going online, taking orders and completing deliveries.
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import { RIDER_CLAIMABLE_STATUSES, type VehicleType } from '../../shared/constants.ts';
+import type { DeliveryAddress, RiderJob, RiderProfile } from '../../shared/types.ts';
+import type { AppContext } from '../context.ts';
+import { conflict } from '../lib/errors.ts';
+import { distanceBetween } from '../lib/geo.ts';
+import { idParam, readJson } from '../lib/validate.ts';
+import { currentUser, requireRole } from '../middleware/auth.ts';
+import {
+  changeOrderStatus,
+  claimOrder,
+  getOrderDetail,
+  listOrders,
+  releaseOrder,
+  RIDER_ACTIVE_STATUSES,
+  type Viewer,
+} from '../services/orders.ts';
+import { riderEarnings } from '../services/reports.ts';
+import { getSettings } from '../services/settings.ts';
+import { iso } from '../services/util.ts';
+
+export const riderRoutes = new Hono<AppContext>();
+riderRoutes.use('*', requireRole('rider'));
+
+async function profileOf(c: Context<AppContext>): Promise<RiderProfile> {
+  const userId = currentUser(c).id;
+  const [row] = await c.var.db.query<{ is_online: boolean; vehicle_type: VehicleType; vehicle_number: string; lat: number | null; lng: number | null }>(
+    `INSERT INTO rider_profiles (user_id) VALUES ($1)
+     ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
+     RETURNING is_online, vehicle_type, vehicle_number, lat, lng`,
+    [userId],
+  );
+  return { isOnline: row!.is_online, vehicleType: row!.vehicle_type, vehicleNumber: row!.vehicle_number, lat: row!.lat, lng: row!.lng };
+}
+
+const viewer = (c: Context<AppContext>): Viewer => ({ id: currentUser(c).id, role: 'rider', restaurantId: null });
+
+riderRoutes.get('/me', async (c) => c.json({ profile: await profileOf(c) }));
+
+riderRoutes.patch('/status', async (c) => {
+  const { isOnline } = await readJson(c, z.object({ isOnline: z.boolean() }));
+  await profileOf(c);
+  if (!isOnline) {
+    const [busy] = await c.var.db.query<{ count: number }>(
+      'SELECT COUNT(*)::int AS count FROM orders WHERE rider_id = $1 AND status = ANY($2::text[])',
+      [currentUser(c).id, RIDER_ACTIVE_STATUSES],
+    );
+    if (busy!.count > 0) throw conflict('Finish your current delivery before going offline.');
+  }
+  await c.var.db.query('UPDATE rider_profiles SET is_online = $2 WHERE user_id = $1', [currentUser(c).id, isOnline]);
+  return c.json({ profile: await profileOf(c) });
+});
+
+riderRoutes.post('/location', async (c) => {
+  const { lat, lng } = await readJson(c, z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }));
+  await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [
+    currentUser(c).id,
+    lat,
+    lng,
+  ]);
+  return c.json({ ok: true });
+});
+
+riderRoutes.get('/orders/available', async (c) => {
+  const profile = await profileOf(c);
+  if (!profile.isOnline) return c.json({ jobs: [] });
+  const settings = await getSettings(c.var.db);
+  const rows = await c.var.db.query<{
+    id: number;
+    status: RiderJob['status'];
+    total: number;
+    payment_method: string;
+    placed_at: Date;
+    address: DeliveryAddress;
+    name: string;
+    r_address: string;
+    r_city: string;
+    lat: number | null;
+    lng: number | null;
+    item_count: number;
+  }>(
+    `SELECT o.id, o.status, o.total, o.payment_method, o.placed_at, o.address, r.name, r.address AS r_address, r.city AS r_city,
+       r.lat, r.lng, (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) AS item_count
+     FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+     WHERE o.rider_id IS NULL AND o.status = ANY($1::text[])
+     ORDER BY o.placed_at LIMIT 50`,
+    [RIDER_CLAIMABLE_STATUSES],
+  );
+
+  // Hide restaurants far away from the rider, when both locations are known.
+  const farLimit = Math.max(settings.maxDeliveryKm * 2, 15);
+  const jobs: RiderJob[] = rows
+    .map((row) => ({
+      id: row.id,
+      status: row.status,
+      restaurantName: row.name,
+      restaurantAddress: `${row.r_address}, ${row.r_city}`,
+      // The full address is shown only after the rider takes the order.
+      dropArea: [row.address.line2 || row.address.landmark, row.address.city, row.address.pincode].filter(Boolean).join(', '),
+      distanceKm: distanceBetween(profile, row),
+      itemCount: row.item_count,
+      total: row.total,
+      paymentMethod: row.payment_method,
+      payout: settings.riderPayoutPerDelivery,
+      placedAt: iso(row.placed_at)!,
+    }))
+    .filter((job) => job.distanceKm === null || job.distanceKm <= farLimit)
+    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+  return c.json({ jobs });
+});
+
+riderRoutes.get('/orders/active', async (c) => {
+  const me = viewer(c);
+  const rows = await c.var.db.query<{ id: number }>(
+    'SELECT id FROM orders WHERE rider_id = $1 AND status = ANY($2::text[]) ORDER BY placed_at',
+    [me.id, RIDER_ACTIVE_STATUSES],
+  );
+  const orders = await Promise.all(rows.map((row) => getOrderDetail(c.var.db, row.id, me)));
+  return c.json({ orders });
+});
+
+riderRoutes.get('/orders/history', async (c) => {
+  const result = await listOrders(c.var.db, {
+    where: "o.rider_id = $1 AND o.status IN ('delivered', 'cancelled', 'rejected')",
+    params: [currentUser(c).id],
+    limit: 50,
+    offset: 0,
+    amount: 'total',
+  });
+  return c.json(result);
+});
+
+riderRoutes.post('/orders/:id/claim', async (c) => {
+  const orderId = idParam(c);
+  await profileOf(c);
+  await claimOrder(c.var.db, currentUser(c).id, orderId);
+  return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
+});
+
+riderRoutes.post('/orders/:id/release', async (c) => {
+  await releaseOrder(c.var.db, currentUser(c).id, idParam(c));
+  return c.json({ ok: true });
+});
+
+riderRoutes.post('/orders/:id/pickup', async (c) => {
+  const orderId = idParam(c);
+  await changeOrderStatus(c.var.db, { orderId, to: 'picked_up', viewer: viewer(c) });
+  return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
+});
+
+riderRoutes.post('/orders/:id/deliver', async (c) => {
+  const orderId = idParam(c);
+  const { otp } = await readJson(c, z.object({ otp: z.string().regex(/^\d{4}$/, 'Enter the 4-digit delivery code') }));
+  await changeOrderStatus(c.var.db, { orderId, to: 'delivered', viewer: viewer(c), otp });
+  return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
+});
+
+riderRoutes.get('/earnings', async (c) => {
+  const settings = await getSettings(c.var.db);
+  return c.json({ earnings: await riderEarnings(c.var.db, currentUser(c).id, settings) });
+});

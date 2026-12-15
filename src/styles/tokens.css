@@ -1,0 +1,38 @@
+/* Change the brand look here. */
+:root {
+  --green: #0e7c66;
+  --green-strong: #0a5e4d;
+  --green-soft: #e6f4f0;
+  --marigold: #f2a007;
+  --marigold-soft: #fff4db;
+  --marigold-ink: #6b4300;
+  --ink: #17212b;
+  --ink-2: #4a5763;
+  --ink-3: #64717d;
+  --line: #e3e8ec;
+  --line-strong: #cbd4da;
+  --bg: #f6f8f7;
+  --surface: #ffffff;
+  --danger: #c2362b;
+  --danger-soft: #fdecea;
+  --success: #1e8e4e;
+  --success-soft: #e8f6ee;
+  --info: #1d6fb8;
+  --info-soft: #e8f1fb;
+  --veg: #15803d;
+  --nonveg: #b42318;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+
+  --header-h: 64px;
+  --tabbar-h: 62px;
+  --sidebar-w: 240px;
+  --content-max: 1160px;
+
+  --font-body: 'Anek Latin Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Baloo 2 Variable', var(--font-body);
+
+  color-scheme: light;
+}
