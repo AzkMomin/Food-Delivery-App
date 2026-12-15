@@ -60,4 +60,26 @@ describe('demo mode on a live site', () => {
     fails(await client(app, '10.9.0.7').send('GET', '/owner/sales', undefined, { cookie }), 401);
     await client(app, '10.9.0.8').login('real.owner@shop.com', 'real-owner-pass');
   });
+
+  test('demo staff cannot change or create real accounts', async () => {
+    const app = createApp({ db, env: liveEnv });
+    const realOwner = (await db.query<{ id: number }>("SELECT id FROM users WHERE email = 'real.owner@shop.com'"))[0]!.id;
+    const demoAdmin = (await db.query<{ id: number }>("SELECT id FROM users WHERE email = 'admin@demo.com'"))[0]!.id;
+    const realCustomer = ok(await client(app, '10.9.1.1').post('/auth/register', { name: 'Real Person', email: 'real@person.com', phone: '9876500000', password: 'real-pass-123' }), 201).user.id;
+
+    const demoOwner = client(app, '10.9.1.2');
+    await demoOwner.login('owner@demo.com');
+    fails(await demoOwner.post(`/owner/staff/${realOwner}/password`, { password: 'taken-over-1' }), 403, 'forbidden');
+    fails(await demoOwner.patch(`/owner/staff/${realOwner}/status`, { status: 'disabled' }), 403, 'forbidden');
+    fails(await demoOwner.post('/owner/staff', { role: 'owner', name: 'Sneaky', email: 'sneaky@x.com', phone: '9876500001', password: 'sneaky-pass' }), 403, 'forbidden');
+    fails(await demoOwner.post(`/admin/users/${realCustomer}/password`, { password: 'taken-over-1' }), 403, 'forbidden');
+    fails(await demoOwner.patch(`/admin/users/${realCustomer}/status`, { status: 'disabled' }), 403, 'forbidden');
+    fails(await demoOwner.post('/admin/users', { role: 'customer', name: 'Sneaky', email: 'sneaky2@x.com', phone: '9876500002', password: 'sneaky-pass' }), 403, 'forbidden');
+    // Demo accounts can still manage each other, so every demo screen works.
+    ok(await demoOwner.post(`/owner/staff/${demoAdmin}/password`, { password: 'demo1234' }));
+
+    await client(app, '10.9.1.3').login('real.owner@shop.com', 'real-owner-pass');
+    await client(app, '10.9.1.4').login('real@person.com', 'real-pass-123');
+  });
 });
+

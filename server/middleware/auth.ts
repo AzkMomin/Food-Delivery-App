@@ -60,3 +60,19 @@ export function requireRole(roles: Role | Role[], options: { allowPending?: bool
     await next();
   });
 }
+
+/**
+ * Demo mode guard for live sites. Anyone can log in with the demo accounts, so
+ * there they may only change other demo accounts, never a real person's account.
+ * (On your own computer demo staff can do everything, for testing.)
+ */
+export function assertMayChangeAccount(c: Context<AppContext>, target: { email: string }) {
+  if (c.var.env.isProduction && isDemoEmail(currentUser(c).email) && !isDemoEmail(target.email)) {
+    throw forbidden('Demo accounts can only change demo accounts.');
+  }
+}
+
+/** Demo accounts cannot create accounts, so nothing they make outlives demo mode. */
+export function assertMayCreateAccounts(c: Context<AppContext>) {
+  if (c.var.env.isProduction && isDemoEmail(currentUser(c).email)) throw forbidden('Demo accounts cannot create new accounts.');
+}

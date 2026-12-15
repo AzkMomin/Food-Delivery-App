@@ -12,7 +12,7 @@ import type { AdminOverview, AdminUser, Review } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import { conflict, forbidden, notFound } from '../lib/errors.ts';
 import { idParam, readJson, readQuery, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
-import { currentUser, requireRole } from '../middleware/auth.ts';
+import { assertMayChangeAccount, assertMayCreateAccounts, currentUser, requireRole } from '../middleware/auth.ts';
 import { couponSchema, saveCoupon, toCoupon, type CouponRow } from '../services/coupons.ts';
 import {
   assignRider,
@@ -172,6 +172,7 @@ adminRoutes.get('/users', async (c) => {
 });
 
 adminRoutes.post('/users', async (c) => {
+  assertMayCreateAccounts(c);
   const input = await readJson(
     c,
     z
@@ -208,6 +209,7 @@ async function managedUser(c: Context<AppContext>) {
   const user = await findUserById(c.var.db, idParam(c));
   if (!user) throw notFound('User');
   if (user.role === 'admin' || user.role === 'owner') throw forbidden('Only an owner can change staff accounts.');
+  assertMayChangeAccount(c, user);
   return user;
 }
 
@@ -253,6 +255,7 @@ adminRoutes.get('/restaurants', async (c) => {
 
 adminRoutes.post('/restaurants', async (c) => {
   const input = await readJson(c, z.object({ restaurant: restaurantSchema, partner: partnerAccount.nullable().default(null), commissionPercent: commission }));
+  if (input.partner) assertMayCreateAccounts(c);
   const id = await c.var.db.transaction(async (tx) => {
     const partner = input.partner ? await createUser(tx, { ...input.partner, role: 'restaurant' }) : null;
     const restaurant = await createRestaurant(tx, input.restaurant, { ownerUserId: partner?.id ?? null, status: 'active' });
@@ -293,6 +296,7 @@ adminRoutes.patch('/restaurants/:id/status', async (c) => {
 
 /** Gives a restaurant without a login its own partner account. */
 adminRoutes.post('/restaurants/:id/partner', async (c) => {
+  assertMayCreateAccounts(c);
   const id = idParam(c);
   const input = await readJson(c, partnerAccount);
   await c.var.db.transaction(async (tx) => {

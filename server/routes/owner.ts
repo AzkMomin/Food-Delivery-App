@@ -5,7 +5,7 @@ import type { User } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import { conflict, notFound } from '../lib/errors.ts';
 import { idParam, rangeQuery, readJson, readQuery, zAmount, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
-import { currentUser, requireRole } from '../middleware/auth.ts';
+import { assertMayChangeAccount, assertMayCreateAccounts, currentUser, requireRole } from '../middleware/auth.ts';
 import { addLedgerEntry, listLedger, payoutsSummary, resolveRange, salesCsv, salesReport } from '../services/reports.ts';
 import { getSettings, saveSettings, settingsSchema } from '../services/settings.ts';
 import { createUser, findUserById, setPassword, toUser, type UserRow } from '../services/users.ts';
@@ -56,6 +56,7 @@ ownerRoutes.get('/staff', async (c) => {
 });
 
 ownerRoutes.post('/staff', async (c) => {
+  assertMayCreateAccounts(c);
   const input = await readJson(
     c,
     z.object({ role: z.enum(['admin', 'owner']), name: zName, email: zEmail, phone: zPhone, password: zPassword }),
@@ -67,6 +68,7 @@ ownerRoutes.post('/staff', async (c) => {
 async function staffMember(c: Context<AppContext>) {
   const user = await findUserById(c.var.db, idParam(c));
   if (!user || (user.role !== 'admin' && user.role !== 'owner')) throw notFound('Staff member');
+  assertMayChangeAccount(c, user);
   return user;
 }
 
