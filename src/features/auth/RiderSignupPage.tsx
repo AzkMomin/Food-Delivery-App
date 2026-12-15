@@ -44,7 +44,7 @@ export default function RiderSignupPage() {
         </Button>
       </form>
       <p>
-        Already registered? <Link to="/login">Sign in</Link>
+        Already registered? <Link to="/login?role=rider">Log in</Link>
       </p>
     </AuthShell>
   );

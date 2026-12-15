@@ -4,7 +4,7 @@ import { LogOut } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { SessionUser } from '../../../shared/types.ts';
 import { api, errorMessage, fieldErrors } from '../../api/client.ts';
-import { useSignOut } from '../../components/layout/PanelLayout.tsx';
+import { useSignOut } from '../../components/layout/AccountMenu.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { FormError, PasswordField, TextField } from '../../components/ui/Form.tsx';
 import { useAuth } from '../../state/auth.tsx';
@@ -82,7 +82,7 @@ export function AccountSettings() {
         <PasswordForm />
       </div>
       <Button variant="secondary" onClick={signOut} icon={<LogOut size={16} />}>
-        Sign out
+        Log out
       </Button>
     </div>
   );

@@ -148,7 +148,7 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
       </header>
 
       {!restaurant.isOpen && <p className="notice notice-amber">Closed right now. You can look at the menu and order when it opens.</p>}
-      {!canOrder && <p className="notice">You are signed in with a staff account. Ordering needs a customer account.</p>}
+      {!canOrder && <p className="notice">You are logged in as staff. Log in with a customer account to order.</p>}
 
       <div className="rest-columns">
         <div className="rest-menu">

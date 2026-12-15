@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { VEHICLE_TYPES } from '../../shared/constants.ts';
+import { ROLE_LABELS, ROLES, VEHICLE_TYPES } from '../../shared/constants.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, forbidden, HttpError, unauthorized } from '../lib/errors.ts';
 import { isDemoEmail } from '../lib/demo.ts';
@@ -98,7 +98,15 @@ authRoutes.post('/register/restaurant', async (c) => {
 let dummyHash: Promise<string> | null = null;
 
 authRoutes.post('/login', async (c) => {
-  const input = await readJson(c, z.object({ email: zEmail, password: z.string().min(1, 'Enter your password').max(200) }));
+  const input = await readJson(
+    c,
+    z.object({
+      email: zEmail,
+      password: z.string().min(1, 'Enter your password').max(200),
+      /** The role chosen on the login page. Optional, so older apps keep working. */
+      role: z.enum(ROLES).optional(),
+    }),
+  );
   await rateLimit(c.var.db, `login:${input.email}`, 10, 900);
   if (c.var.ip !== 'unknown') await rateLimit(c.var.db, `login-ip:${c.var.ip}`, 60, 900);
 
@@ -109,6 +117,13 @@ authRoutes.post('/login', async (c) => {
   const passwordOk = await verifyPassword(input.password, user?.password_hash ?? (await dummyHash));
   if (!user || !passwordOk) throw new HttpError(401, 'invalid_login', 'Email or password is incorrect.');
   if (user.status === 'disabled') throw forbidden('This account has been disabled. Please contact support.');
+  // Checked only after the password, so it never tells strangers what an email is used for.
+  if (input.role && input.role !== user.role) {
+    const label = ROLE_LABELS[user.role];
+    throw new HttpError(403, 'wrong_role', `This is ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label.toLowerCase()} account. Choose ${label} to log in.`, {
+      role: user.role,
+    });
+  }
 
   await clearRateLimit(c.var.db, `login:${input.email}`);
   await startSession(c, user.id, user.token_version);

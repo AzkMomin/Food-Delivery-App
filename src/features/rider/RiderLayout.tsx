@@ -1,6 +1,7 @@
 import { Bike, History, IndianRupee, User } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
+import { AccountMenu } from '../../components/layout/AccountMenu.tsx';
 import { Brand } from '../../components/Logo.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { EmptyState, PageSpinner } from '../../components/ui/Feedback.tsx';
@@ -33,6 +34,7 @@ export default function RiderLayout() {
           <Link to="/rider" className="brand-link">
             <Brand name={settings.appName} />
           </Link>
+          <span className="topbar-spacer" />
           <nav className="topnav" aria-label="Main">
             {LINKS.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end}>
@@ -40,6 +42,7 @@ export default function RiderLayout() {
               </NavLink>
             ))}
           </nav>
+          <AccountMenu storeLink />
         </div>
       </header>
       <main id="main" className="container narrow page">

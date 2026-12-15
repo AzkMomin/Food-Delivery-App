@@ -163,7 +163,7 @@ function PartnerPanel({ restaurant }: { restaurant: ManagedRestaurant }) {
         </>
       ) : (
         <form className="stack" onSubmit={submit} noValidate>
-          <p className="muted">This restaurant cannot sign in yet.</p>
+          <p className="muted">This restaurant cannot log in yet.</p>
           <div className="form-grid">
             <TextField label="Partner name" value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} error={errors.name} />
             <TextField label="Partner mobile" type="tel" value={values.phone} onChange={(e) => setValues({ ...values, phone: e.target.value })} error={errors.phone} />

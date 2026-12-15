@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation } from 'react-router';
 import { homePathFor, ROLE_LABELS, type Role } from '../../../shared/constants.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { buttonClass } from '../ui/Button.tsx';
+import { loginPath } from './AccountMenu.tsx';
 import { EmptyState, PageSpinner } from '../ui/Feedback.tsx';
 
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
@@ -12,18 +13,23 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   const location = useLocation();
 
   if (loading) return <PageSpinner />;
-  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (!user) return <Navigate to={loginPath({ next: location.pathname + location.search })} replace />;
   if (!roles.includes(user.role)) {
     const withArticle = (role: Role) => `${/^[aeiou]/i.test(ROLE_LABELS[role]) ? 'an' : 'a'} ${ROLE_LABELS[role].toLowerCase()}`;
     return (
       <div className="container page">
         <EmptyState
           title="This page is not for your account"
-          text={`You are signed in as ${withArticle(user.role)}. Sign out and use ${withArticle(roles[0]!)} account to open it.`}
+          text={`You are logged in as ${withArticle(user.role)}. Log in with ${withArticle(roles[0]!)} account to open it.`}
           action={
-            <Link className={buttonClass()} to={homePathFor(user.role)}>
-              Go to my home page
-            </Link>
+            <div className="row-actions">
+              <Link className={buttonClass()} to={homePathFor(user.role)}>
+                Go to my dashboard
+              </Link>
+              <Link className={buttonClass({ variant: 'secondary' })} to={loginPath({ role: roles[0], next: location.pathname + location.search })}>
+                Switch account
+              </Link>
+            </div>
           }
         />
       </div>

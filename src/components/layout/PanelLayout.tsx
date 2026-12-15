@@ -1,32 +1,17 @@
 // Sidebar layout for restaurant, admin and owner screens.
 import { LogOut, Menu, Store, X, type LucideIcon } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { ROLE_LABELS } from '../../../shared/constants.ts';
-import { errorMessage } from '../../api/client.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
-import { useToast } from '../../state/toast.tsx';
 import { Brand } from '../Logo.tsx';
 import { PageSpinner } from '../ui/Feedback.tsx';
+import { AccountMenu, useSignOut } from './AccountMenu.tsx';
 
 export interface NavSection {
   title?: string;
   links: { to: string; label: string; icon: LucideIcon; end?: boolean; badge?: number }[];
-}
-
-export function useSignOut() {
-  const { signOut } = useAuth();
-  const navigate = useNavigate();
-  const toast = useToast();
-  return async () => {
-    try {
-      navigate('/', { replace: true });
-      await signOut();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  };
 }
 
 export function PanelLayout({ sections }: { sections: NavSection[] }) {
@@ -56,6 +41,8 @@ export function PanelLayout({ sections }: { sections: NavSection[] }) {
           <Menu size={22} />
         </button>
         <Brand name={settings.appName} />
+        <span className="topbar-spacer" />
+        <AccountMenu storeLink />
       </header>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`}>
@@ -86,11 +73,11 @@ export function PanelLayout({ sections }: { sections: NavSection[] }) {
           </div>
           <Link to="/" className="sidebar-link">
             <Store size={16} aria-hidden="true" />
-            View store
+            Browse food
           </Link>
           <button type="button" className="sidebar-link" onClick={signOut}>
             <LogOut size={16} aria-hidden="true" />
-            Sign out
+            Log out
           </button>
         </div>
       </aside>

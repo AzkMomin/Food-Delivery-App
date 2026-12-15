@@ -34,7 +34,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
     Promise.all([client.invalidateQueries({ queryKey: ['admin-users'] }), client.invalidateQueries({ queryKey: ['admin-overview'] })]);
   const activate = useMutation({
     mutationFn: (user: AdminUser) => api.patch(`/admin/users/${user.id}/status`, { status: 'active' }),
-    onSuccess: (_, user) => toast.success(`${user.name} can sign in and ${role === 'rider' ? 'deliver' : 'order'}.`),
+    onSuccess: (_, user) => toast.success(`${user.name} can log in and ${role === 'rider' ? 'deliver' : 'order'}.`),
     onSettled: refresh,
   });
 

@@ -117,6 +117,22 @@ describe('accounts', () => {
     assert.equal(res.details[0].field, 'fssaiNumber');
   });
 
+  test('the role chosen on the login page must match the account', async () => {
+    const person = client(app, '10.1.0.30');
+    const signedIn = ok(await person.post('/auth/login', { email: 'rider@demo.com', password: 'demo1234', role: 'rider' }));
+    assert.equal(signedIn.user.role, 'rider');
+    ok(await person.post('/auth/logout'));
+
+    const wrong = fails(await person.post('/auth/login', { email: 'owner@demo.com', password: 'demo1234', role: 'customer' }), 403, 'wrong_role');
+    assert.equal(wrong.details.role, 'owner');
+    assert.match(wrong.message, /owner account/);
+    assert.equal(ok(await person.get('/auth/me')).user, null, 'no session is started for the wrong role');
+
+    // A wrong password never reveals which role an email belongs to.
+    fails(await person.post('/auth/login', { email: 'owner@demo.com', password: 'wrong-password', role: 'customer' }), 401, 'invalid_login');
+    fails(await person.post('/auth/login', { email: 'owner@demo.com', password: 'demo1234', role: 'chef' }), 400, 'validation_failed');
+  });
+
   test('the first owner is created from the environment only once', async () => {
     const env = {
       jwtSecret: 'test-secret-that-is-long-enough',

@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, Spinner } from '../../components/ui/Feedback.ts
 import { TextAreaField, TextField } from '../../components/ui/Form.tsx';
 import { PageHeader, Stepper } from '../../components/ui/Misc.tsx';
 import { usePageTitle } from '../../lib/hooks.ts';
+import { loginPath } from '../../components/layout/AccountMenu.tsx';
 import { useAuth } from '../../state/auth.tsx';
 import { useCart } from '../../state/cart.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
@@ -104,7 +105,7 @@ export default function CartPage() {
                 <div>
                   <strong>{cart.couponCode}</strong>
                   <p className="small">
-                    {quote?.couponMessage ?? (quote?.discount ? `You save ${money(quote.discount)}` : isCustomer ? 'Checking…' : 'We check it when you sign in.')}
+                    {quote?.couponMessage ?? (quote?.discount ? `You save ${money(quote.discount)}` : isCustomer ? 'Checking…' : 'We check it when you log in.')}
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setCoupon(null)}>
@@ -153,16 +154,21 @@ export default function CartPage() {
                   <dd>{money(subtotal)}</dd>
                 </div>
               </dl>
-              <p className="muted small">Delivery fee and taxes are shown after you sign in.</p>
+              <p className="muted small">Delivery fee and taxes are shown after you log in.</p>
             </>
           )}
           {blocker && <p className="notice notice-amber">{blocker}</p>}
           {!user ? (
-            <Link className={buttonClass({ size: 'lg', block: true })} to="/login?next=/checkout">
-              Sign in to order
+            <Link className={buttonClass({ size: 'lg', block: true })} to={loginPath({ role: 'customer', next: '/checkout' })}>
+              Log in to place order
             </Link>
           ) : !isCustomer ? (
-            <p className="notice">Sign in with a customer account to order.</p>
+            <>
+              <p className="notice">You are logged in as staff. Orders need a customer account.</p>
+              <Link className={buttonClass({ variant: 'secondary', block: true })} to={loginPath({ role: 'customer', next: '/checkout' })}>
+                Switch to a customer account
+              </Link>
+            </>
           ) : blocker || !quote ? (
             <Button size="lg" block disabled>
               Choose address

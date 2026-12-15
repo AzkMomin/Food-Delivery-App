@@ -55,7 +55,7 @@ export default function PartnerSignupPage() {
         </Button>
       </form>
       <p>
-        Already registered? <Link to="/login">Sign in</Link>
+        Already registered? <Link to="/login?role=restaurant">Log in</Link>
       </p>
     </AuthShell>
   );

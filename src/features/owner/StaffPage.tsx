@@ -114,7 +114,7 @@ export default function OwnerStaffPage() {
       {disabling && (
         <ConfirmDialog
           title={`Disable ${disabling.name}?`}
-          message="They are signed out and cannot sign in until enabled again."
+          message="They are logged out and cannot log in until enabled again."
           confirmLabel="Disable account"
           danger
           onClose={() => setDisabling(null)}

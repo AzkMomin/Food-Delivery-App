@@ -6,6 +6,7 @@ import { useAuth } from '../../state/auth.tsx';
 import { useCart } from '../../state/cart.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { Brand } from '../Logo.tsx';
+import { AccountMenu, loginPath } from './AccountMenu.tsx';
 import { buttonClass } from '../ui/Button.tsx';
 import { PageSpinner } from '../ui/Feedback.tsx';
 
@@ -15,8 +16,7 @@ export function CustomerLayout() {
   const { settings, policies } = useConfig();
   const location = useLocation();
   const staff = user && user.role !== 'customer';
-  const signInLink = `/login?next=${encodeURIComponent(location.pathname)}`;
-  const accountLink = user ? accountPathFor(user.role) : signInLink;
+  const accountLink = user ? accountPathFor(user.role) : loginPath({ next: location.pathname });
 
   const cartBadge = count > 0 && (
     <span className="nav-badge" aria-label={`${count} items in cart`}>
@@ -34,12 +34,7 @@ export function CustomerLayout() {
           <Link to="/" className="brand-link">
             <Brand name={settings.appName} />
           </Link>
-          {staff && (
-            <Link className={buttonClass({ variant: 'secondary', size: 'sm' })} to={homePathFor(user.role)}>
-              <LayoutDashboard size={16} aria-hidden="true" />
-              <span>Dashboard</span>
-            </Link>
-          )}
+          <span className="topbar-spacer" />
           <nav className="topnav" aria-label="Main">
             <NavLink to="/" end>
               Home
@@ -50,22 +45,14 @@ export function CustomerLayout() {
               Cart
               {cartBadge}
             </NavLink>
-            {user ? (
-              <NavLink to={accountLink} className="topnav-user">
-                <User size={18} aria-hidden="true" />
-                {user.name.split(' ')[0]}
-              </NavLink>
-            ) : (
-              <Link className={buttonClass({ size: 'sm' })} to={signInLink}>
-                Sign in
-              </Link>
-            )}
           </nav>
-          {!user && (
-            <Link className={`${buttonClass({ size: 'sm' })} topbar-signin`} to={signInLink}>
-              Sign in
+          {staff && (
+            <Link className={`${buttonClass({ variant: 'secondary', size: 'sm' })} topbar-dashboard`} to={homePathFor(user.role)}>
+              <LayoutDashboard size={16} aria-hidden="true" />
+              <span>Dashboard</span>
             </Link>
           )}
+          <AccountMenu />
         </div>
       </header>
 
@@ -127,7 +114,7 @@ export function CustomerLayout() {
         </NavLink>
         <NavLink to={accountLink}>
           <User size={22} aria-hidden="true" />
-          {user ? 'Account' : 'Sign in'}
+          {user ? 'Account' : 'Log in'}
         </NavLink>
       </nav>
     </div>

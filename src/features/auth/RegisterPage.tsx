@@ -29,7 +29,7 @@ export default function RegisterPage() {
         </Button>
       </form>
       <p>
-        Already have an account? <Link to={`/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`}>Sign in</Link>
+        Already have an account? <Link to={`/login?role=customer${params.get('next') ? `&next=${encodeURIComponent(params.get('next')!)}` : ''}`}>Log in</Link>
       </p>
     </AuthShell>
   );

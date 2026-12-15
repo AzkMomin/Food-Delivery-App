@@ -18,6 +18,11 @@ your own (see [Change the name and logo](#change-the-name-and-logo)).
 
 These limits are enforced by the server, not only hidden on screen.
 
+Anyone can browse restaurants and menus and fill a cart without an account. Logging
+in is needed to place an order. The login page first asks who you are (customer,
+restaurant partner, rider, admin or owner), and the server checks that the account
+really has that role before opening its dashboard.
+
 - Restaurants and riders sign up on the website and wait until an admin approves them.
 - Only an owner can create admins and other owners (Owner > Staff).
 
@@ -64,7 +69,7 @@ never appear on the live site.
 | `OWNER_NAME` | Your name |
 
 4. Deploy. Netlify creates the database and its tables by itself.
-5. Open your site and sign in with `OWNER_EMAIL` and `OWNER_PASSWORD`.
+5. Open your site, click **Log in**, choose **Owner** and use `OWNER_EMAIL` and `OWNER_PASSWORD`.
 
 The owner account is created once, the first time the app runs. Changing these variables
 later does not change the password. Use the Account page for that.
@@ -73,12 +78,13 @@ later does not change the password. Use the Account page for that.
 
 To click around as a customer, restaurant, rider, admin and owner on a trial site,
 add the environment variable `DEMO_MODE` with the value `true` and deploy again.
-The site then gets the demo restaurants, orders and accounts, and the sign-in page
-shows one button per role (password `demo1234` for all of them). Your own owner
+The site then gets the demo restaurants, orders and accounts. On the login page,
+choose a role and press **Log in with the demo account** (password `demo1234` for all
+of them). Your own owner
 account keeps working as before.
 
 **Never use demo mode on the site your real customers use.** Anyone who can open
-the site can sign in as the demo owner and see everything. To switch it off, delete
+the site can log in as the demo owner and see everything. To switch it off, delete
 `DEMO_MODE` and deploy again: the demo accounts then stop working. The demo
 restaurants and orders stay in the database, so for your real launch create a new
 Netlify project, which starts with an empty database.
