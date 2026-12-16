@@ -46,7 +46,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - name: Android SDK (already on GitHub's Ubuntu machines)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: npm ci
       - name: Build the app pages and copy them into the Android projects
         run: npm run app -- all
@@ -96,10 +99,13 @@ jobs:
       - run: npm ci
       - run: npm run app -- all
       - name: Compile each app for the iPhone simulator
+        # Each app gets its own build folders: the three projects share package names,
+        # and Xcode refuses to mix them in one cache.
         run: |
           for app in customer rider partner; do
             echo "== $app"
-            xcodebuild -project mobile/$app/ios/App/App.xcodeproj -scheme App \
+            (cd mobile/$app/ios/App && xcodebuild -project App.xcodeproj -scheme App \
               -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' \
-              CODE_SIGNING_ALLOWED=NO build -quiet
+              -derivedDataPath "$RUNNER_TEMP/dd-$app" -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-$app" \
+              CODE_SIGNING_ALLOWED=NO build -quiet)
           done
