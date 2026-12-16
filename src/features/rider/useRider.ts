@@ -84,7 +84,7 @@ export function useRiderLocation(online: boolean, enabled = true) {
       if (online) await m.askNotificationPermission();
       const id = await m.BackgroundGeolocation.addWatcher(
         {
-          ...(online ? { backgroundTitle: 'Dabbago Rider is online', backgroundMessage: 'Sharing your location for deliveries. Go offline to stop.' } : {}),
+          ...(online ? { backgroundTitle: 'Wahh! Zaika Rider is online', backgroundMessage: 'Sharing your location for deliveries. Go offline to stop.' } : {}),
           requestPermissions: true,
           stale: false,
           distanceFilter: 0,

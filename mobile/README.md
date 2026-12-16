@@ -5,12 +5,12 @@ to the website reaches the apps the next time they are built.
 
 | App | Who uses it | Website too? | Android id / iPhone bundle id |
 |---|---|---|---|
-| **Dabbago** | customers | yes | `com.dabbago.customer` |
-| **Dabbago Rider** | riders | **no**, riders work only in the app | `com.dabbago.rider` |
-| **Dabbago Partner** | restaurants, admins, owners | yes | `com.dabbago.partner` |
+| **Wahh! Zaika** | customers | yes | `com.wahhzaika.customer` |
+| **Wahh! Zaika Rider** | riders | **no**, riders work only in the app | `com.wahhzaika.rider` |
+| **Wahh! Zaika Partner** | restaurants, admins, owners | yes | `com.wahhzaika.partner` |
 
 Each app only lets in its own people. A customer who opens the Rider app is told to
-use the Dabbago app, and so on. A rider who logs in on the website sees a
+use the Wahh! Zaika app, and so on. A rider who logs in on the website sees a
 "Download the Rider app" page. The owner can let riders use the website again in
 **Owner → Settings → Rider app**, for example if the app has a problem.
 
@@ -24,9 +24,9 @@ notification shows the whole time, because Android requires it.
 
 Every push to `main` builds the three Android apps on GitHub and puts them here:
 
-- Customer: https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago.apk
-- Rider: https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago-Rider.apk
-- Partner: https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago-Partner.apk
+- Customer: https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Wahh-Zaika.apk
+- Rider: https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Wahh-Zaika-Rider.apk
+- Partner: https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Wahh-Zaika-Partner.apk
 
 The website's **Get the app** page (`/apps`, linked in the footer) shows the same links.
 
@@ -53,7 +53,7 @@ you have an Apple Developer account, use Xcode with your free Apple ID:
    `customer` or `partner` for the other two apps.
 4. In Xcode: click **App** in the left list, then **Signing & Capabilities**. Under
    **Team**, choose **Add an account** and sign in with your Apple ID, then pick it.
-   If Xcode says the bundle id is taken, change it slightly, e.g. `com.dabbago.rider.arham`.
+   If Xcode says the bundle id is taken, change it slightly, e.g. `com.wahhzaika.rider.arham`.
 5. Connect the iPhone with a cable, unlock it, and choose it at the top of Xcode.
    Press ▶ (Run).
 6. The first time, the iPhone says the developer is not trusted. Open **Settings →
@@ -113,7 +113,7 @@ can't find a package, close Xcode and run the command again for the app you want
 - The code knows which app it is in from `VITE_APP_KIND` (`src/lib/platform.ts`).
   `src/App.tsx` leaves out the screens an app does not need.
 - Apps keep the login token on the phone (`src/lib/session.ts`) and send it as
-  `Authorization: Bearer`, with an `X-Dabbago-App` header naming the app. The website
+  `Authorization: Bearer`, with an `X-App-Kind` header naming the app. The website
   keeps using its cookie. The server checks the header in `server/routes/auth.ts`
   (login) and `server/routes/rider.ts` (rider screens). The header is a gate, not a
   lock: a determined person can fake it. The real protections (location checks, roles,

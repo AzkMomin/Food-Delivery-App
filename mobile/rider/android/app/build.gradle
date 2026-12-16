@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "com.dabbago.rider"
+    namespace = "com.wahhzaika.rider"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.dabbago.rider"
+        applicationId "com.wahhzaika.rider"
         minSdkVersion rootProject.ext.minSdkVersion
         // CI passes -PversionCode=<build number> so each test build installs over the last one.
         versionCode((project.findProperty('versionCode') ?: '1') as Integer)

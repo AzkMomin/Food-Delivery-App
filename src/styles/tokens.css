@@ -1,21 +1,23 @@
 /* Change the brand look here. */
 :root {
-  --green: #0e7c66;
-  --green-strong: #0a5e4d;
-  --green-soft: #e6f4f0;
+  /* Wahh! Zaika: chilli red and saffron on a warm cream table. */
+  --brand: #c9301f;
+  --brand-strong: #a8271a;
+  --brand-soft: #fdece7;
   --marigold: #f2a007;
-  --marigold-soft: #fff4db;
+  --marigold-soft: #fff1d6;
   --marigold-ink: #6b4300;
-  --ink: #17212b;
-  --ink-2: #4a5763;
-  --ink-3: #64717d;
-  --line: #e3e8ec;
-  --line-strong: #cbd4da;
-  --bg: #f6f8f7;
+  --ink: #2a1a14;
+  --ink-2: #5c4a42;
+  --ink-3: #76655c;
+  --line: #eee5dd;
+  --line-strong: #d9cbc0;
+  --bg: #fbf7f2;
   --surface: #ffffff;
-  --danger: #c2362b;
-  --danger-soft: #fdecea;
+  --danger: #b42335;
+  --danger-soft: #fdeaee;
   --success: #1e8e4e;
+  --success-strong: #15743b; /* white text on it: ratings, "on" switches */
   --success-soft: #e8f6ee;
   --info: #1d6fb8;
   --info-soft: #e8f1fb;
@@ -23,21 +25,23 @@
   --nonveg: #b42318;
 
   /* Colours that differ between light and dark mode */
-  --accent-text: #0a5e4d; /* green used for text and links */
-  --green-soft-hover: #d9efe8;
-  --hover: #f0f4f3; /* hover and pressed backgrounds */
-  --muted-bg: #eef1f3; /* grey chips, read-only inputs, tracker steps */
-  --skeleton: #e9eeef;
-  --skeleton-hi: #f4f7f7;
-  --inverse-bg: #17212b; /* toasts, tooltips and photo labels */
-  --danger-text: #c2362b;
+  --accent-text: #a8271a; /* brand red used for text and links */
+  --brand-soft-hover: #fbdcd2;
+  --hover: #f8f0e9; /* hover and pressed backgrounds */
+  --muted-bg: #f3ece5; /* grey chips, read-only inputs, tracker steps */
+  --skeleton: #f1e8e0;
+  --skeleton-hi: #f9f3ee;
+  --inverse-bg: #2a1a14; /* toasts, tooltips and photo labels */
+  --danger-text: #b42335;
   --success-ink: #12663a;
-  --danger-ink: #8c221a;
+  --danger-ink: #8c1a2a;
   --info-ink: #155487;
-  --shadow-rgb: 23 33 43;
-  --logo-detail: #17212b;
-  --logo-handle: #0a5e4d;
+  --shadow-rgb: 74 38 20;
+  --logo-face: #3b1f14;
   --art-dim: none;
+  --hero-from: #fff3e2;
+  --hero-to: #ffe2c4;
+  --hero-glow: #ffd08a;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -56,40 +60,43 @@
 
 /* Dark mode: the same brand, tuned for a dark screen. */
 :root[data-theme='dark'] {
-  --green: #0f8069;
-  --green-strong: #0a6654;
-  --green-soft: #133a32;
-  --green-soft-hover: #18483e;
-  --accent-text: #6fd3b6;
-  --marigold-soft: #382a0d;
+  --brand: #c0392b;
+  --brand-strong: #a32f22;
+  --brand-soft: #3a1c15;
+  --brand-soft-hover: #4a241b;
+  --accent-text: #ff9b82;
+  --marigold-soft: #3a2a0c;
   --marigold-ink: #f5c86c;
-  --ink: #e8eeec;
-  --ink-2: #bac6c2;
-  --ink-3: #97a5a1;
-  --line: #27332f;
-  --line-strong: #3c4a46;
-  --bg: #0d1312;
-  --surface: #161f1d;
-  --hover: #1f2a28;
-  --muted-bg: #212c2a;
-  --skeleton: #1f2927;
-  --skeleton-hi: #2a3633;
-  --inverse-bg: #2c3a37;
-  --danger-text: #ff8b80;
-  --danger-soft: #3b1917;
+  --ink: #f5ece6;
+  --ink-2: #cdbfb6;
+  --ink-3: #a8988e;
+  --line: #342a25;
+  --line-strong: #4a3d36;
+  --bg: #15110f;
+  --surface: #1f1916;
+  --hover: #2a221e;
+  --muted-bg: #2c2420;
+  --skeleton: #2a221e;
+  --skeleton-hi: #362c27;
+  --inverse-bg: #3a2f2a;
+  --danger-text: #ff8b9a;
+  --danger-soft: #3b1720;
   --success: #4cc480;
+  --success-strong: #1f7d47;
   --success-soft: #12301f;
   --info: #6cb0f2;
   --info-soft: #132a40;
   --veg: #3fbf6b;
   --nonveg: #f26a5c;
   --success-ink: #86e2ab;
-  --danger-ink: #ffa49b;
+  --danger-ink: #ffa4b0;
   --info-ink: #9ccbf7;
   --shadow-rgb: 0 0 0;
-  --logo-detail: #c9d4d1;
-  --logo-handle: #3bbf9a;
-  --art-dim: brightness(0.88) saturate(0.95);
+  --logo-face: #3b1f14;
+  --art-dim: brightness(0.9) saturate(1.02);
+  --hero-from: #2a1812;
+  --hero-to: #1f1916;
+  --hero-glow: #4a2618;
 
   color-scheme: dark;
 }

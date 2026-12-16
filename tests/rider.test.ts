@@ -133,10 +133,10 @@ describe('riders', () => {
     for (const origin of ['capacitor://localhost', 'https://localhost']) {
       const res = await app.request('/api/auth/login', {
         method: 'OPTIONS',
-        headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,x-dabbago-app,content-type,x-requested-with' },
+        headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,x-app-kind,content-type,x-requested-with' },
       });
       assert.equal(res.headers.get('access-control-allow-origin'), origin);
-      assert.match(res.headers.get('access-control-allow-headers') ?? '', /x-dabbago-app/i);
+      assert.match(res.headers.get('access-control-allow-headers') ?? '', /x-app-kind/i);
     }
     const other = await app.request('/api/config', { headers: { origin: 'https://evil.example' } });
     assert.equal(other.headers.get('access-control-allow-origin'), null);

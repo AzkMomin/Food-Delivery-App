@@ -1,4 +1,4 @@
-import { Clock, Heart } from 'lucide-react';
+import { BadgePercent, Clock, Heart } from 'lucide-react';
 import { Link } from 'react-router';
 import type { RestaurantSummary } from '../../../shared/types.ts';
 import { FoodArt } from '../../components/food/FoodArt.tsx';
@@ -22,7 +22,12 @@ export function RestaurantCard({
       <Link to={`/r/${r.slug}`} className="rcard-link">
         <div className="rcard-media">
           <FoodArt src={r.imageUrl} name={r.name} hints={r.cuisines} />
-          {r.offerText && r.isOpen && <span className="rcard-offer">{r.offerText}</span>}
+          {r.offerText && r.isOpen && (
+            <span className="rcard-offer">
+              <BadgePercent size={16} aria-hidden="true" />
+              {r.offerText}
+            </span>
+          )}
           {!r.isOpen && <span className="rcard-closed">Closed right now</span>}
         </div>
         <div className="rcard-title">

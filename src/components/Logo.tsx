@@ -1,23 +1,45 @@
-// The stacked tiffin box ("dabba") that names the brand. Original artwork.
-export function TiffinMark({ className = '', size = 32 }: { className?: string; size?: number }) {
+// The Wahh! Zaika mark: a steaming bowl that smiles and licks its lips. Original artwork.
+// The same drawing is in scripts/make-app-icons.py (favicon and phone app icons).
+
+export function BowlMark({ className = '', size = 32 }: { className?: string; size?: number }) {
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-      <path d="M15 13v-2.5C15 6.4 19 4 24 4s9 2.4 9 6.5V13" fill="none" style={{ stroke: 'var(--logo-handle)' }} strokeWidth="3" strokeLinecap="round" />
-      <rect x="11" y="13" width="26" height="5" rx="2.5" fill="#f2a007" />
-      <rect x="13" y="19.5" width="22" height="7" rx="2.5" fill="#0e7c66" />
-      <rect x="13" y="28" width="22" height="7" rx="2.5" fill="#0e7c66" />
-      <rect x="13" y="36.5" width="22" height="8" rx="3" fill="#0a5e4d" />
-      <rect x="8.5" y="15" width="3" height="27" rx="1.5" style={{ fill: 'var(--logo-detail)' }} opacity="0.75" />
-      <rect x="36.5" y="15" width="3" height="27" rx="1.5" style={{ fill: 'var(--logo-detail)' }} opacity="0.75" />
+    <svg className={className} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path
+        d="M22 9c-5 5 5 7 0 13M32 6c-5 5 5 8 0 15M42 9c-5 5 5 7 0 13"
+        fill="none"
+        stroke="#d62828"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <path d="M8 29h48c0 14-10.7 25-24 25S8 43 8 29z" fill="#f59e0b" />
+      <path d="M12 33h40c-1 3-2 5-3.5 7H15.5C14 38 13 36 12 33z" fill="#fbbf24" opacity="0.55" />
+      <rect x="5" y="25" width="54" height="7" rx="3.5" fill="#d62828" />
+      <path d="M20 39.5q3-3.2 6 0M38 39.5q3-3.2 6 0" fill="none" stroke="var(--logo-face)" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M23 44.5q9 7 18 0" fill="none" stroke="var(--logo-face)" strokeWidth="2.8" strokeLinecap="round" />
+      <path
+        d="M36.5 46.6c1.6 3.6 6.2 3.4 6.6-.6.1-1.4-.6-2.6-1.6-3.2"
+        fill="#e23b3b"
+        stroke="var(--logo-face)"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-export function Brand({ name }: { name: string }) {
+/** The logo with the name. The first word ("Wahh!") is in the brand red. */
+export function Brand({ name, tagline }: { name: string; tagline?: string }) {
+  const [first, ...rest] = name.trim().split(/\s+/);
   return (
     <span className="brand">
-      <TiffinMark size={30} />
-      <span className="brand-name">{name}</span>
+      <BowlMark size={34} />
+      <span className="brand-text">
+        <span className="brand-name">
+          <span className="brand-first">{first}</span>
+          {rest.length > 0 && ` ${rest.join(' ')}`}
+        </span>
+        {tagline && <span className="brand-tagline">{tagline}</span>}
+      </span>
     </span>
   );
 }

@@ -168,7 +168,7 @@ export type RiderStatus = (typeof RIDER_STATUSES)[number];
 export const APP_KINDS = ['customer', 'rider', 'partner'] as const;
 export type AppKind = (typeof APP_KINDS)[number];
 /** Header the phone apps send with every request. */
-export const APP_HEADER = 'X-Dabbago-App';
+export const APP_HEADER = 'X-App-Kind';
 /** Who each app is for. */
 export const APP_ROLES: Record<AppKind, readonly Role[]> = {
   customer: ['customer'],
@@ -176,9 +176,9 @@ export const APP_ROLES: Record<AppKind, readonly Role[]> = {
   partner: ['restaurant', 'admin', 'owner'],
 };
 export const APP_NAMES: Record<AppKind, string> = {
-  customer: 'Dabbago',
-  rider: 'Dabbago Rider',
-  partner: 'Dabbago Partner',
+  customer: 'Wahh! Zaika',
+  rider: 'Wahh! Zaika Rider',
+  partner: 'Wahh! Zaika Partner',
 };
 /** The app a role uses on a phone. */
 export function appForRole(role: Role): AppKind {
@@ -189,7 +189,7 @@ export function appForRole(role: Role): AppKind {
 // and App Store links once the apps are published there.
 export const TEST_APPS_URL = 'https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps';
 export const TEST_APK: Record<AppKind, string> = {
-  customer: `${TEST_APPS_URL}/Dabbago.apk`,
-  rider: `${TEST_APPS_URL}/Dabbago-Rider.apk`,
-  partner: `${TEST_APPS_URL}/Dabbago-Partner.apk`,
+  customer: `${TEST_APPS_URL}/Wahh-Zaika.apk`,
+  rider: `${TEST_APPS_URL}/Wahh-Zaika-Rider.apk`,
+  partner: `${TEST_APPS_URL}/Wahh-Zaika-Partner.apk`,
 };

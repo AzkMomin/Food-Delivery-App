@@ -3,7 +3,7 @@
 (function () {
   var dark = false;
   try {
-    var saved = localStorage.getItem('dabbago-theme');
+    var saved = localStorage.getItem('wahhzaika-theme');
     dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
   } catch (error) {
     // Storage can be blocked; fall back to light.

@@ -6,8 +6,8 @@ import { zAmount, zEmail, zPhone, zText, zPincode } from '../lib/validate.ts';
 
 // Defaults for a new installation. Owners change these from Owner > Settings.
 export const DEFAULT_SETTINGS: Settings = {
-  appName: 'Dabbago',
-  tagline: 'Good food, at your door',
+  appName: 'Wahh! Zaika',
+  tagline: 'Har bite pe wahh!',
   supportPhone: '',
   supportEmail: '',
   currency: 'INR',

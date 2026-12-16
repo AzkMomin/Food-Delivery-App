@@ -20,11 +20,11 @@
   flex: none;
 }
 .btn-primary {
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--green-strong);
+  background: var(--brand-strong);
 }
 .btn-secondary {
   border-color: var(--line-strong);
@@ -40,7 +40,7 @@
   color: var(--accent-text);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 .btn-danger {
   background: var(--danger);
@@ -81,7 +81,7 @@
   cursor: pointer;
 }
 .icon-btn:hover:not(:disabled) {
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
 }
 .icon-btn:disabled {
@@ -129,7 +129,7 @@ textarea.input {
 }
 .input:focus {
   border-color: var(--accent-text);
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--brand);
   outline-offset: -1px;
 }
 .input:disabled,
@@ -147,7 +147,7 @@ textarea.input {
 }
 .input-wrap:focus-within {
   border-color: var(--accent-text);
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--brand);
   outline-offset: -1px;
 }
 .input-wrap .input {
@@ -244,7 +244,7 @@ textarea.input {
   transition: transform 0.15s;
 }
 .switch input:checked + .switch-track {
-  background: var(--green);
+  background: var(--success-strong); /* green means "on" */
 }
 .switch input:checked + .switch-track .switch-thumb {
   transform: translateX(18px);
@@ -282,7 +282,7 @@ textarea.input {
 }
 .chip[aria-pressed='true'] {
   border-color: var(--accent-text);
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
   font-weight: 650;
 }
@@ -607,7 +607,7 @@ textarea.input {
   flex: none;
   align-items: center;
   overflow: hidden;
-  border: 1.5px solid var(--green);
+  border: 1.5px solid var(--brand);
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
@@ -624,7 +624,7 @@ textarea.input {
   cursor: pointer;
 }
 .stepper button:hover:not(:disabled) {
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 .stepper button:disabled {
   color: var(--line-strong);
@@ -652,7 +652,7 @@ textarea.input {
   gap: 0.2rem;
   padding: 0 0.45rem;
   border-radius: 6px;
-  background: var(--green-strong);
+  background: var(--success-strong); /* ratings are green, as people expect */
   color: #fff;
   font-size: 0.82rem;
   font-weight: 700;
@@ -739,7 +739,7 @@ textarea.input {
 }
 .search-box:focus-within {
   border-color: var(--accent-text);
-  box-shadow: 0 0 0 3px var(--green-soft);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .search-box input {
   flex: 1;

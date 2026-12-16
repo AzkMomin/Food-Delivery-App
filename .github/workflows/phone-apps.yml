@@ -1,9 +1,9 @@
 # Builds the three phone apps on GitHub's computers (this needs no Android Studio or Mac of yours).
 #
 # Android: test APKs are published on the "test-apps" release page, with links that stay the same:
-#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago-Rider.apk
-#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago-Partner.apk
-#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago.apk
+#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Wahh-Zaika-Rider.apk
+#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Wahh-Zaika-Partner.apk
+#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Wahh-Zaika.apk
 # iPhone: the apps are compiled to prove they build. Installing on an iPhone is done from a Mac
 # with Xcode (see mobile/README.md), because Apple only lets signed apps onto phones.
 #
@@ -60,9 +60,9 @@ jobs:
           for app in customer rider partner; do
             (cd mobile/$app/android && chmod +x gradlew && ./gradlew assembleDebug -PversionCode=${{ github.run_number }} --no-daemon --stacktrace)
           done
-          cp mobile/customer/android/app/build/outputs/apk/debug/app-debug.apk out/Dabbago.apk
-          cp mobile/rider/android/app/build/outputs/apk/debug/app-debug.apk out/Dabbago-Rider.apk
-          cp mobile/partner/android/app/build/outputs/apk/debug/app-debug.apk out/Dabbago-Partner.apk
+          cp mobile/customer/android/app/build/outputs/apk/debug/app-debug.apk out/Wahh-Zaika.apk
+          cp mobile/rider/android/app/build/outputs/apk/debug/app-debug.apk out/Wahh-Zaika-Rider.apk
+          cp mobile/partner/android/app/build/outputs/apk/debug/app-debug.apk out/Wahh-Zaika-Partner.apk
           ls -la out
       - uses: actions/upload-artifact@v5
         with:
@@ -77,11 +77,11 @@ jobs:
             --prerelease \
             --target "${{ github.sha }}" \
             --title "Test apps (build ${{ github.run_number }})" \
-            --notes "Android test apps for trying Dabbago. Not for the Play Store.
+            --notes "Android test apps for trying Wahh! Zaika. Not for the Play Store.
 
-          - Dabbago.apk: customers
-          - Dabbago-Rider.apk: riders
-          - Dabbago-Partner.apk: restaurants, admins and owners
+          - Wahh-Zaika.apk: customers
+          - Wahh-Zaika-Rider.apk: riders
+          - Wahh-Zaika-Partner.apk: restaurants, admins and owners
 
           Open the link on the Android phone, download, then allow installing from your browser when Android asks. Built from ${{ github.sha }}."
 

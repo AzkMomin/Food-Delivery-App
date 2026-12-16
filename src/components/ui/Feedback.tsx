@@ -4,7 +4,7 @@ import { LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { STATUS_LABELS, type OrderStatus } from '../../../shared/constants.ts';
 import { errorMessage } from '../../api/client.ts';
-import { TiffinMark } from '../Logo.tsx';
+import { BowlMark } from '../Logo.tsx';
 import { Button } from './Button.tsx';
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
@@ -31,7 +31,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      <TiffinMark className="empty-art" />
+      <BowlMark className="empty-art" />
       <h3>{title}</h3>
       {text && <p>{text}</p>}
       {action}

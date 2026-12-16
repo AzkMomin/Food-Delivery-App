@@ -118,7 +118,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
       <section className="panel stack">
         <h2>Rider app</h2>
         <p className="muted">
-          Riders work in the Dabbago Rider app, which keeps sharing their location while the phone is locked. On the website they see these
+          Riders work in the Wahh! Zaika Rider app, which keeps sharing their location while the phone is locked. On the website they see these
           download links instead.
         </p>
         <div className="form-grid">

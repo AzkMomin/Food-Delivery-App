@@ -174,7 +174,7 @@
   cursor: pointer;
 }
 .data-table.clickable tbody tr:hover {
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 @media (max-width: 759px) {
   .data-table thead {
@@ -385,8 +385,8 @@
   background: var(--surface);
 }
 .online-card.on {
-  border-color: var(--accent-text);
-  background: var(--green-soft);
+  border-color: var(--success);
+  background: var(--success-soft); /* online is good news: green */
 }
 .online-card > div {
   min-width: 0;
@@ -412,7 +412,7 @@
   overflow-wrap: anywhere;
 }
 .delivery-card {
-  border-top: 5px solid var(--green);
+  border-top: 5px solid var(--brand);
 }
 .job-card header,
 .delivery-card header {
@@ -458,11 +458,11 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
 }
 .stop.done .stop-icon {
-  background: var(--green);
+  background: var(--success-strong);
   color: #fff;
 }
 .stop.done .stop-text {
@@ -698,10 +698,10 @@
   stroke: var(--line-strong);
 }
 .bar {
-  fill: var(--green);
+  fill: var(--brand);
 }
 .bar.active {
-  fill: var(--green-strong);
+  fill: var(--brand-strong);
 }
 .bar.negative {
   fill: var(--danger);
@@ -828,7 +828,7 @@
   color: var(--danger-text);
 }
 .location-gate.checking .location-gate-icon {
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
 }
 .location-gate-wait {

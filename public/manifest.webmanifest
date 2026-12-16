@@ -1,11 +1,11 @@
 {
-  "name": "Dabbago food delivery",
-  "short_name": "Dabbago",
-  "description": "Order food from restaurants near you.",
+  "name": "Wahh! Zaika food delivery",
+  "short_name": "Wahh! Zaika",
+  "description": "Har bite pe wahh! Order delicious food from restaurants near you.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f8f7",
-  "theme_color": "#0e7c66",
+  "background_color": "#fbf7f2",
+  "theme_color": "#c9301f",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

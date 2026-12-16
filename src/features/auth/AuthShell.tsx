@@ -13,7 +13,7 @@ export function AuthShell({ title, intro, children, wide = false }: { title: str
         <ThemeToggle />
       </div>
       <Link to="/" className="brand-link">
-        <Brand name={settings.appName} />
+        <Brand name={settings.appName} tagline={settings.tagline} />
       </Link>
       <main id="main" className={`auth-card ${wide ? 'wide' : ''}`}>
         <h1>{title}</h1>

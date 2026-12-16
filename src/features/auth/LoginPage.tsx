@@ -120,7 +120,7 @@ export default function LoginPage() {
   if (!role) {
     // The Partner app: restaurants and the team. The website: everyone.
     const team = APP_KIND === 'partner' ? (['restaurant', 'admin', 'owner'] as const) : (['restaurant', 'rider', 'admin', 'owner'] as const);
-    const riderNote = !settings.riderWebAccess ? 'Use the Dabbago Rider app on your phone' : undefined;
+    const riderNote = !settings.riderWebAccess ? 'Use the Wahh! Zaika Rider app on your phone' : undefined;
     return (
       <AuthShell title="Log in" intro="Who is logging in?">
         {!APP_KIND && <RoleOption role="customer" to={choose('customer')} featured />}

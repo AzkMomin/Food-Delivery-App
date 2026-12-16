@@ -2,7 +2,7 @@
 // cookie that page scripts cannot read, so there is nothing to keep there).
 import { APP_KIND } from './platform.ts';
 
-const KEY = 'dabbago-session';
+const KEY = 'wahhzaika-session';
 let token: string | null = null;
 
 // Note: return the module, not the plugin itself. Capacitor plugins answer to any property,

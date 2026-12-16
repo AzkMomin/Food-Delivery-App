@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 
-const KEY = 'dabbago-theme';
-const BAR_COLOURS: Record<Theme, string> = { light: '#0e7c66', dark: '#161f1d' };
+const KEY = 'wahhzaika-theme';
+const BAR_COLOURS: Record<Theme, string> = { light: '#c9301f', dark: '#1f1916' };
 const listeners = new Set<() => void>();
 
 function current(): Theme {

@@ -14,3 +14,5 @@ mobile/*/www
 *.keystore
 *.jks
 !mobile/test-signing.keystore
+
+__pycache__/

@@ -127,7 +127,7 @@ authRoutes.post('/login', async (c) => {
     throw new HttpError(403, 'wrong_app', `This is ${articleFor(ROLE_LABELS[user.role])} ${ROLE_LABELS[user.role].toLowerCase()} account. Please use the ${APP_NAMES[right]} app${right === 'rider' ? '' : ' or the website'}.`, { app: right });
   }
   if (!app && user.role === 'rider' && !(await getSettings(c.var.db)).riderWebAccess) {
-    throw new HttpError(403, 'use_rider_app', 'Riders work in the Dabbago Rider app. Download it on your phone and log in there.');
+    throw new HttpError(403, 'use_rider_app', 'Riders work in the Wahh! Zaika Rider app. Download it on your phone and log in there.');
   }
   if (input.role && input.role !== user.role) {
     const label = ROLE_LABELS[user.role];

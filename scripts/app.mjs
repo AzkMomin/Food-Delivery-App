@@ -5,7 +5,7 @@
 //   npm run app -- rider android    ...then open the Android project in Android Studio
 //   npm run app -- rider ios        ...then open the iOS project in Xcode (Mac only)
 //
-// Apps: customer (Dabbago), rider (Dabbago Rider), partner (Dabbago Partner).
+// Apps: customer (Wahh! Zaika), rider (Wahh! Zaika Rider), partner (Wahh! Zaika Partner).
 // The apps talk to the server in mobile/app.config.json (or API_ORIGIN=...).
 // Needs Node 24+, like the Capacitor tools.
 import { spawnSync } from 'node:child_process';

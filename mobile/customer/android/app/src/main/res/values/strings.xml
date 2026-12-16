@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Dabbago</string>
-    <string name="title_activity_main">Dabbago</string>
-    <string name="package_name">com.dabbago.customer</string>
-    <string name="custom_url_scheme">com.dabbago.customer</string>
+    <string name="app_name">Wahh! Zaika</string>
+    <string name="title_activity_main">Wahh! Zaika</string>
+    <string name="package_name">com.wahhzaika.customer</string>
+    <string name="custom_url_scheme">com.wahhzaika.customer</string>
 </resources>

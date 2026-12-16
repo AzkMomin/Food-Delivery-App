@@ -1,6 +1,6 @@
 {
-  "appId": "com.dabbago.customer",
-  "appName": "Dabbago",
+  "appId": "com.wahhzaika.customer",
+  "appName": "Wahh! Zaika",
   "webDir": "www",
   "ios": {
     "contentInset": "never"

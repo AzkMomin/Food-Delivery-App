@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Dabbago Rider</string>
+	<string>Zaika Rider</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,9 +23,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Dabbago Rider keeps sharing your location while you are online, even with the app in the background, so customers can track their order. Go offline to stop.</string>
+	<string>Wahh! Zaika Rider keeps sharing your location while you are online, even with the app in the background, so customers can track their order. Go offline to stop.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Dabbago Rider needs your location while you are online, to offer you nearby orders and show customers where their food is.</string>
+	<string>Wahh! Zaika Rider needs your location while you are online, to offer you nearby orders and show customers where their food is.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

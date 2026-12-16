@@ -1,6 +1,6 @@
 {
-  "appId": "com.dabbago.rider",
-  "appName": "Dabbago Rider",
+  "appId": "com.wahhzaika.rider",
+  "appName": "Wahh! Zaika Rider",
   "webDir": "www",
   "android": {
     "useLegacyBridge": true

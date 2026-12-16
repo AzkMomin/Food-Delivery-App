@@ -13,7 +13,7 @@ export default function GetRiderApp() {
   const { riderAppAndroidUrl: android, riderAppIosUrl: ios } = settings;
 
   return (
-    <AuthShell title="Riders use the Dabbago Rider app">
+    <AuthShell title="Riders use the Wahh! Zaika Rider app">
       <div className="get-app">
         <img src="/app-icons/rider.png" alt="" width={52} height={52} className="get-app-icon" />
         <p>

@@ -1,10 +1,11 @@
-# Dabbago food delivery
+# Wahh! Zaika food delivery
 
 A food delivery app for many restaurants, with its own screens for customers, restaurants,
 delivery riders, admins and owners. It works on phones, tablets, laptops and desktops.
 
-"Dabbago" is a placeholder name. Check that it is free to use before you launch, or pick
-your own (see [Change the name and logo](#change-the-name-and-logo)).
+Before you launch, check that "Wahh! Zaika" is free to use as a trademark for food delivery
+(class 43 and 39) on the IP India trademark search, ideally with a trademark lawyer. To change
+it later, see [Change the name and logo](#change-the-name-and-logo).
 
 ## Who sees what
 
@@ -12,14 +13,14 @@ your own (see [Change the name and logo](#change-the-name-and-logo)).
 | --- | --- | --- | --- |
 | Customer | `/` | Browse, search, order, track, rate, reorder | Their own bills |
 | Restaurant partner | `/partner` | Accept orders, manage the menu, open or close | Only their own restaurant's sales |
-| Delivery rider | Dabbago Rider app only | Go online, take orders, deliver with a 4-digit code | Only their own earnings and cash |
+| Delivery rider | Wahh! Zaika Rider app only | Go online, take orders, deliver with a 4-digit code | Only their own earnings and cash |
 | Admin | `/admin` | Orders, restaurants, riders, customers, coupons, reviews | Single order bills, no totals or reports |
 | Owner | `/admin` and `/owner` | Everything an admin does, plus sales, payouts, staff, settings | Everything |
 
 These limits are enforced by the server, not only hidden on screen.
 
-**Phone apps.** There are three Android and iPhone apps: Dabbago (customers), Dabbago
-Rider and Dabbago Partner (restaurants, admins, owners). Customers and partners can use
+**Phone apps.** There are three Android and iPhone apps: Wahh! Zaika (customers), Wahh! Zaika
+Rider and Wahh! Zaika Partner (restaurants, admins, owners). Customers and partners can use
 the app or the website. Riders use only the Rider app, because it keeps sharing location
 while the phone is locked. How to test and publish them: [mobile/README.md](mobile/README.md).
 
@@ -219,9 +220,11 @@ tests/           Automated tests for sign-in, access, orders and content
 ## Change the name and logo
 
 - Name shown in the app: Owner > Settings.
-- Name when installed on a phone: `public/manifest.webmanifest`.
-- Icons: `public/favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
-  The logo inside the app is `src/components/Logo.tsx`.
+- Name when installed on a phone: `public/manifest.webmanifest`, and for the phone apps
+  `mobile/<app>/capacitor.config.json` plus `APP_NAMES` in `shared/constants.ts`.
+- Logo: the smiling, lip-licking bowl is drawn in `src/components/Logo.tsx` (the website) and
+  `scripts/make-app-icons.py` (favicon, website icons, phone app icons and splash screens).
+  After changing it, run `python3 scripts/make-app-icons.py`.
 - Colors: `src/styles/tokens.css`. The first block is light mode, the `data-theme='dark'` block is
   dark mode. People switch with the sun/moon button at the top right; it starts from their
   device setting and is remembered on that device.

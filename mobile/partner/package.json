@@ -1,7 +1,7 @@
 {
-  "name": "dabbago-partner-app",
+  "name": "wahhzaika-partner-app",
   "private": true,
-  "description": "Dabbago Partner phone app. Its pages are built from the website code: run \"npm run app -- partner\" in the main folder. Packages are installed there, not here.",
+  "description": "Wahh! Zaika Partner phone app. Its pages are built from the website code: run \"npm run app -- partner\" in the main folder. Packages are installed there, not here.",
   "dependencies": {
     "@capacitor/core": "^9.2.0",
     "@capacitor/android": "^9.2.0",

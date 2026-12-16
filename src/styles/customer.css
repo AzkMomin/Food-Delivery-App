@@ -51,10 +51,90 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+  padding: clamp(1.1rem, 0.7rem + 2vw, 2rem);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--hero-glow) 0%, transparent 55%),
+    linear-gradient(135deg, var(--hero-from), var(--hero-to));
+}
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.hero-copy {
+  min-width: 0;
+}
+.hero-tagline {
+  color: var(--accent-text);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 .home-hero h1 {
-  font-size: clamp(1.7rem, 1.2rem + 2.2vw, 2.6rem);
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.9rem);
   font-weight: 800;
+  line-height: 1.1;
+}
+.hero-sub {
+  max-width: 46ch;
+  margin-top: 0.35rem;
+  color: var(--ink-2);
+}
+/* Three plates of food beside the heading, from a tablet up. */
+.hero-plates {
+  position: relative;
+  display: none;
+  flex: none;
+  width: 300px;
+  height: 170px;
+}
+.hero-plates .food-art {
+  position: absolute;
+  border: 4px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 10px 24px rgb(var(--shadow-rgb) / 0.25);
+}
+.hero-plates .plate-1 {
+  top: 0;
+  left: 0;
+  width: 150px;
+  height: 150px;
+}
+.hero-plates .plate-2 {
+  top: 34px;
+  left: 120px;
+  width: 136px;
+  height: 136px;
+}
+.hero-plates .plate-3 {
+  top: -6px;
+  right: 0;
+  width: 92px;
+  height: 92px;
+}
+@media (min-width: 720px) {
+  .hero-plates {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-plates .food-art {
+    animation: plate-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .hero-plates .plate-2 {
+    animation-delay: 0.08s;
+  }
+  .hero-plates .plate-3 {
+    animation-delay: 0.16s;
+  }
+}
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
 }
 .home-hero .search-box {
   max-width: 720px;
@@ -124,6 +204,7 @@
   height: 80px;
   border: 3px solid transparent;
   border-radius: 50%;
+  box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.18);
 }
 .cuisine-rail button[aria-pressed='true'] .food-art {
   border-color: var(--accent-text);
@@ -258,6 +339,7 @@
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-lg);
   background: var(--line);
+  box-shadow: 0 6px 18px rgb(var(--shadow-rgb) / 0.14);
 }
 @media (max-width: 559px) {
   .rcard-media {
@@ -274,18 +356,25 @@
 }
 .rcard-offer {
   position: absolute;
-  bottom: 12px;
+  right: 0;
+  bottom: 0;
   left: 0;
-  max-width: 90%;
-  padding: 0.15rem 0.7rem 0.15rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.6rem 0.8rem 0.55rem;
   overflow: hidden;
-  border-radius: 0 6px 6px 0;
-  background: var(--inverse-bg);
+  background: linear-gradient(transparent, rgb(20 8 3 / 0.82));
   color: #fff;
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.rcard-offer svg {
+  flex: none;
+  color: #ffc94d;
 }
 .rcard-closed {
   position: absolute;
@@ -513,6 +602,7 @@
   width: 128px;
   height: 100px;
   border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.16);
 }
 .dish-action {
   position: relative;
@@ -527,7 +617,7 @@
   box-shadow: 0 2px 10px rgb(var(--shadow-rgb) / 0.14);
 }
 .dish-action > .btn:hover:not(:disabled) {
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 .dish-action > .stepper {
   box-shadow: 0 2px 10px rgb(var(--shadow-rgb) / 0.14);
@@ -588,7 +678,7 @@
   gap: 1rem;
   padding: 0.8rem 1.1rem;
   border-radius: var(--radius);
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
   font-weight: 650;
   text-decoration: none;
@@ -831,7 +921,7 @@
 }
 .address-option.selected {
   border-color: var(--accent-text);
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 .address-option.disabled {
   cursor: not-allowed;
@@ -953,7 +1043,7 @@
   width: 44%;
   height: 26px;
   margin: 0 auto;
-  border: 6px solid var(--green-strong);
+  border: 6px solid var(--brand-strong);
   border-bottom: 0;
   border-radius: 40px 40px 0 0;
 }
@@ -989,8 +1079,8 @@
   white-space: nowrap;
 }
 .tier-done {
-  border-color: var(--accent-text);
-  background: var(--green);
+  border-color: var(--success-strong);
+  background: var(--success-strong); /* finished steps are green, like a tick */
   color: #fff;
 }
 .tier-current {
@@ -1080,7 +1170,7 @@
   background: var(--inverse-bg);
 }
 .map-pin-rider {
-  background: var(--green);
+  background: var(--brand);
 }
 
 .account-settings {

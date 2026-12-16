@@ -53,6 +53,11 @@
 .brand > svg {
   flex: none;
 }
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .brand-name {
   overflow: hidden;
   color: var(--ink);
@@ -62,6 +67,15 @@
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.brand-first {
+  color: var(--accent-text);
+}
+.brand-tagline {
+  margin-top: -0.2rem;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .brand-link {
   min-width: 0;
@@ -89,7 +103,7 @@
   background: var(--hover);
 }
 .topnav a:not(.btn).active {
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
   font-weight: 700;
 }
@@ -247,7 +261,7 @@
   width: 52px;
   height: 52px;
   border-radius: 14px;
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
 }
 .app-list {
@@ -384,7 +398,7 @@ img.get-app-icon {
   background: var(--hover);
 }
 .nav-section a.active {
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
   font-weight: 750;
 }
@@ -497,7 +511,7 @@ img.get-app-icon {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
   font-family: var(--font-display);
   font-size: 1rem;
@@ -609,10 +623,10 @@ img.get-app-icon {
 .role-option.featured {
   min-height: 76px;
   border-color: var(--accent-text);
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 .role-option.featured:hover {
-  background: var(--green-soft-hover);
+  background: var(--brand-soft-hover);
 }
 .role-icon {
   display: grid;
@@ -621,13 +635,13 @@ img.get-app-icon {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: var(--green-soft);
+  background: var(--brand-soft);
   color: var(--accent-text);
 }
 .role-option.featured .role-icon {
   width: 48px;
   height: 48px;
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
 }
 .role-text {
@@ -670,10 +684,10 @@ img.get-app-icon {
   gap: 0.75rem;
   padding: 0.65rem 0.8rem;
   border-radius: var(--radius);
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 .role-chosen .role-icon {
-  background: var(--green);
+  background: var(--brand);
   color: #fff;
 }
 .role-chosen > span:nth-child(2) {
@@ -706,7 +720,7 @@ img.get-app-icon {
   color: var(--ink);
 }
 .theme-toggle:focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .auth-page {

@@ -58,7 +58,7 @@ export function client(app: TestApp, ip = '10.0.0.1') {
           'x-requested-with': 'test',
           ...(body !== undefined && !isRaw ? { 'content-type': 'application/json' } : {}),
           ...(cookie ? { cookie } : {}),
-          ...(appKind ? { 'x-dabbago-app': appKind } : {}),
+          ...(appKind ? { 'x-app-kind': appKind } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...extraHeaders,
         },

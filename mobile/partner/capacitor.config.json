@@ -1,6 +1,6 @@
 {
-  "appId": "com.dabbago.partner",
-  "appName": "Dabbago Partner",
+  "appId": "com.wahhzaika.partner",
+  "appName": "Wahh! Zaika Partner",
   "webDir": "www",
   "ios": {
     "contentInset": "never"

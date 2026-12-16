@@ -1,7 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Dabbago Partner</string>
-    <string name="title_activity_main">Dabbago Partner</string>
-    <string name="package_name">com.dabbago.partner</string>
-    <string name="custom_url_scheme">com.dabbago.partner</string>
+    <!-- Short, so it fits under the icon on the home screen. The store listing uses the full name. -->
+    <string name="app_name">Zaika Partner</string>
+    <string name="title_activity_main">Zaika Partner</string>
+    <string name="package_name">com.wahhzaika.partner</string>
+    <string name="custom_url_scheme">com.wahhzaika.partner</string>
 </resources>

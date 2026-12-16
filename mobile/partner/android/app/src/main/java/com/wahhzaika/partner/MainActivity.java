@@ -1,4 +1,4 @@
-package com.dabbago.partner;
+package com.wahhzaika.partner;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
