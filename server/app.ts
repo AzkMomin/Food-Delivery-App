@@ -1,6 +1,8 @@
 // The API. It does not care where it runs: netlify/functions/api.mts runs it
 // on Netlify, server/node.ts runs it on your computer or any other server.
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { APP_HEADER } from '../shared/constants.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import type { AppContext } from './context.ts';
@@ -33,6 +35,17 @@ export function createApp({ db, env }: { db: Db; env: AppEnv }) {
   const app = new Hono<AppContext>().basePath('/api');
   let ownerReady: Promise<void> | null = null;
 
+  // The phone apps run from their own address (capacitor://localhost on iPhone,
+  // https://localhost on Android) and sign in with a token, not a cookie.
+  app.use(
+    '*',
+    cors({
+      origin: ['capacitor://localhost', 'https://localhost', 'http://localhost'],
+      allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', APP_HEADER],
+      allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      maxAge: 86400,
+    }),
+  );
   app.use('*', noStore);
   app.use('*', async (c, next) => {
     c.set('db', db);

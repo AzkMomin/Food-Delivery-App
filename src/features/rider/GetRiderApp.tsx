@@ -1,0 +1,47 @@
+// On the website, riders are sent to the Rider app: it keeps sharing their
+// location while the phone is locked, which a website cannot do.
+import { Button, buttonClass } from '../../components/ui/Button.tsx';
+import { useSignOut } from '../../components/layout/AccountMenu.tsx';
+import { useAuth } from '../../state/auth.tsx';
+import { useConfig } from '../../state/config.tsx';
+import { AuthShell } from '../auth/AuthShell.tsx';
+
+export default function GetRiderApp() {
+  const { user } = useAuth();
+  const { settings } = useConfig();
+  const signOut = useSignOut();
+  const { riderAppAndroidUrl: android, riderAppIosUrl: ios } = settings;
+
+  return (
+    <AuthShell title="Riders use the Dabbago Rider app">
+      <div className="get-app">
+        <img src="/app-icons/rider.png" alt="" width={52} height={52} className="get-app-icon" />
+        <p>
+          The app keeps sharing your location while your phone is locked, so customers can follow their food. Install it and log in
+          with the same email and password.
+        </p>
+      </div>
+      <div className="stack tight">
+        {android ? (
+          <a className={buttonClass({ size: 'lg', block: true })} href={android} rel="noreferrer">
+            Download for Android
+          </a>
+        ) : (
+          <p className="notice">Android: ask your manager for the download link.</p>
+        )}
+        {ios ? (
+          <a className={buttonClass({ variant: 'secondary', size: 'lg', block: true })} href={ios} rel="noreferrer">
+            Get it for iPhone
+          </a>
+        ) : (
+          <p className="notice">iPhone: ask your manager how to install the app.</p>
+        )}
+      </div>
+      {user?.role === 'rider' && (
+        <Button variant="ghost" onClick={() => void signOut()}>
+          Log out
+        </Button>
+      )}
+    </AuthShell>
+  );
+}

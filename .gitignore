@@ -7,3 +7,10 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# Phone apps: built pages and native build output (the projects themselves are kept)
+mobile/*/www
+# Real signing keys must never be committed. Only the public test key is allowed.
+*.keystore
+*.jks
+!mobile/test-signing.keystore

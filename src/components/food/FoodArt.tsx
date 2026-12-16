@@ -1,5 +1,6 @@
 // Original, simple food drawings used when a restaurant or dish has no photo,
 // so the app never shows broken images or borrowed pictures.
+import { mediaUrl } from '../../lib/platform.ts';
 import { useState } from 'react';
 
 type Kind = 'biryani' | 'pizza' | 'burger' | 'dosa' | 'idli' | 'noodles' | 'thali' | 'curry' | 'salad' | 'dessert' | 'drink' | 'chai' | 'snack' | 'fries' | 'bread';
@@ -324,7 +325,8 @@ function Drawing({ kind }: { kind: Kind }) {
 export function FoodArt({ src, name, hints = [], className = '' }: { src?: string; name: string; hints?: string[]; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (src && failed !== src) {
-    return <img className={`food-art ${className}`} src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />;
+    // Uploaded photos live on the server; the phone apps need its full address.
+    return <img className={`food-art ${className}`} src={mediaUrl(src)!} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />;
   }
   return (
     <svg className={`food-art ${className}`} viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">

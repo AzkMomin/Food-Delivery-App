@@ -73,7 +73,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
     },
   });
   const errors = fieldErrors(save.error);
-  const bind = (key: Exclude<keyof typeof v, 'acceptingOrders'>) => ({
+  const bind = (key: Exclude<keyof typeof v, 'acceptingOrders' | 'riderWebAccess'>) => ({
     value: v[key] as string,
     error: errors[key],
     onChange: (e: { target: { value: string } }) => set(key, e.target.value),
@@ -113,6 +113,23 @@ function SettingsForm({ initial }: { initial: Settings }) {
           <TextField label="Default commission (%)" inputMode="decimal" hint="Applies to orders placed from now on." {...bind('defaultCommissionPercent')} />
           <TextField label="Rider pay per delivery" prefix="₹" inputMode="decimal" {...bind('riderPayoutPerDelivery')} />
         </div>
+      </section>
+
+      <section className="panel stack">
+        <h2>Rider app</h2>
+        <p className="muted">
+          Riders work in the Dabbago Rider app, which keeps sharing their location while the phone is locked. On the website they see these
+          download links instead.
+        </p>
+        <div className="form-grid">
+          <TextField label="Android download link" optional type="url" placeholder="https://" {...bind('riderAppAndroidUrl')} />
+          <TextField label="iPhone download link" optional type="url" placeholder="https://" hint="An App Store or TestFlight link, once you have one." {...bind('riderAppIosUrl')} />
+        </div>
+        <Switch
+          label={v.riderWebAccess ? 'Riders may also use the website (no background location)' : 'Riders must use the app'}
+          checked={v.riderWebAccess}
+          onChange={(x) => set('riderWebAccess', x)}
+        />
       </section>
 
       <section className="panel stack">

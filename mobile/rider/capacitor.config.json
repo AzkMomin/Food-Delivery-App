@@ -1,0 +1,17 @@
+{
+  "appId": "com.dabbago.rider",
+  "appName": "Dabbago Rider",
+  "webDir": "www",
+  "android": {
+    "useLegacyBridge": true
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

@@ -1,27 +1,40 @@
-import { House, LayoutDashboard, ReceiptText, ShoppingBag, User } from 'lucide-react';
-import { Suspense } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { accountPathFor, homePathFor, POLICIES } from '../../../shared/constants.ts';
-import { useAuth } from '../../state/auth.tsx';
-import { useCart } from '../../state/cart.tsx';
-import { useConfig } from '../../state/config.tsx';
-import { Brand } from '../Logo.tsx';
-import { AccountMenu, loginPath } from './AccountMenu.tsx';
-import { ThemeToggle } from './ThemeToggle.tsx';
-import { buttonClass } from '../ui/Button.tsx';
-import { PageSpinner } from '../ui/Feedback.tsx';
+import {
+  House,
+  LayoutDashboard,
+  ReceiptText,
+  ShoppingBag,
+  User,
+} from "lucide-react";
+import { Suspense } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import {
+  accountPathFor,
+  homePathFor,
+  POLICIES,
+} from "../../../shared/constants.ts";
+import { useAuth } from "../../state/auth.tsx";
+import { useCart } from "../../state/cart.tsx";
+import { useConfig } from "../../state/config.tsx";
+import { Brand } from "../Logo.tsx";
+import { APP_KIND, websiteUrl } from "../../lib/platform.ts";
+import { AccountMenu, loginPath } from "./AccountMenu.tsx";
+import { ThemeToggle } from "./ThemeToggle.tsx";
+import { buttonClass } from "../ui/Button.tsx";
+import { PageSpinner } from "../ui/Feedback.tsx";
 
 export function CustomerLayout() {
   const { user } = useAuth();
   const { count } = useCart();
   const { settings, policies } = useConfig();
   const location = useLocation();
-  const staff = user && user.role !== 'customer';
-  const accountLink = user ? accountPathFor(user.role) : loginPath({ next: location.pathname });
+  const staff = user && user.role !== "customer";
+  const accountLink = user
+    ? accountPathFor(user.role)
+    : loginPath({ next: location.pathname });
 
   const cartBadge = count > 0 && (
     <span className="nav-badge" aria-label={`${count} items in cart`}>
-      {count > 99 ? '99+' : count}
+      {count > 99 ? "99+" : count}
     </span>
   );
 
@@ -48,7 +61,10 @@ export function CustomerLayout() {
             </NavLink>
           </nav>
           {staff && (
-            <Link className={`${buttonClass({ variant: 'secondary', size: 'sm' })} topbar-dashboard`} to={homePathFor(user.role)}>
+            <Link
+              className={`${buttonClass({ variant: "secondary", size: "sm" })} topbar-dashboard`}
+              to={homePathFor(user.role)}
+            >
               <LayoutDashboard size={16} aria-hidden="true" />
               <span>Dashboard</span>
             </Link>
@@ -71,8 +87,30 @@ export function CustomerLayout() {
             <p>{settings.tagline}</p>
           </div>
           <nav aria-label="Join us">
-            <Link to="/partner-signup">List your restaurant</Link>
-            <Link to="/rider-signup">Deliver with us</Link>
+            {APP_KIND ? (
+              <>
+                <a
+                  href={websiteUrl("/partner-signup")}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  List your restaurant
+                </a>
+                <a
+                  href={websiteUrl("/rider-signup")}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Deliver with us
+                </a>
+              </>
+            ) : (
+              <>
+                <Link to="/apps">Get the app</Link>
+                <Link to="/partner-signup">List your restaurant</Link>
+                <Link to="/rider-signup">Deliver with us</Link>
+              </>
+            )}
           </nav>
           {policies.length > 0 && (
             <nav aria-label="Policies">
@@ -86,8 +124,16 @@ export function CustomerLayout() {
           {(settings.supportPhone || settings.supportEmail) && (
             <div>
               <strong>Help</strong>
-              {settings.supportPhone && <a href={`tel:${settings.supportPhone}`}>{settings.supportPhone}</a>}
-              {settings.supportEmail && <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>}
+              {settings.supportPhone && (
+                <a href={`tel:${settings.supportPhone}`}>
+                  {settings.supportPhone}
+                </a>
+              )}
+              {settings.supportEmail && (
+                <a href={`mailto:${settings.supportEmail}`}>
+                  {settings.supportEmail}
+                </a>
+              )}
             </div>
           )}
         </div>
@@ -116,7 +162,7 @@ export function CustomerLayout() {
         </NavLink>
         <NavLink to={accountLink}>
           <User size={22} aria-hidden="true" />
-          {user ? 'Account' : 'Log in'}
+          {user ? "Account" : "Log in"}
         </NavLink>
       </nav>
     </div>

@@ -1,14 +1,17 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ROLE_LABELS, ROLES, VEHICLE_TYPES } from '../../shared/constants.ts';
+import { APP_NAMES, APP_ROLES, appForRole, ROLE_LABELS, ROLES, VEHICLE_TYPES } from '../../shared/constants.ts';
+
+const articleFor = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 import type { AppContext } from '../context.ts';
 import { badRequest, forbidden, HttpError, unauthorized } from '../lib/errors.ts';
 import { isDemoEmail } from '../lib/demo.ts';
 import { hashPassword, verifyPassword } from '../lib/password.ts';
 import { clearRateLimit, rateLimit } from '../lib/rateLimit.ts';
 import { readJson, zEmail, zFssai, zName, zOptionalText, zPassword, zPhone, zPincode, zText } from '../lib/validate.ts';
-import { currentUser, endSession, startSession } from '../middleware/auth.ts';
+import { appKind, currentUser, endSession, startSession } from '../middleware/auth.ts';
 import { createRestaurant } from '../services/restaurants.ts';
+import { getSettings } from '../services/settings.ts';
 import { createUser, findUserByEmail, findUserById, setPassword, toSessionUser, toUser } from '../services/users.ts';
 
 export const authRoutes = new Hono<AppContext>();
@@ -41,8 +44,8 @@ authRoutes.post('/register', async (c) => {
   const input = await readJson(c, z.object(account));
   await limitSignups(c);
   const user = await createUser(c.var.db, { ...input, role: 'customer' });
-  await startSession(c, user.id, user.token_version);
-  return c.json({ user: await toSessionUser(c.var.db, toUser(user)) }, 201);
+  const session = await startSession(c, user.id, user.token_version);
+  return c.json({ user: await toSessionUser(c.var.db, toUser(user)), ...session }, 201);
 });
 
 authRoutes.post('/register/rider', async (c) => {
@@ -57,8 +60,8 @@ authRoutes.post('/register/rider', async (c) => {
     ]);
     return created;
   });
-  await startSession(c, user.id, user.token_version);
-  return c.json({ user: await toSessionUser(c.var.db, toUser(user)) }, 201);
+  const session = await startSession(c, user.id, user.token_version);
+  return c.json({ user: await toSessionUser(c.var.db, toUser(user)), ...session }, 201);
 });
 
 authRoutes.post('/register/restaurant', async (c) => {
@@ -90,8 +93,8 @@ authRoutes.post('/register/restaurant', async (c) => {
     );
     return created;
   });
-  await startSession(c, user.id, user.token_version);
-  return c.json({ user: await toSessionUser(c.var.db, toUser(user)) }, 201);
+  const session = await startSession(c, user.id, user.token_version);
+  return c.json({ user: await toSessionUser(c.var.db, toUser(user)), ...session }, 201);
 });
 
 // Used to spend the same time on unknown emails as on wrong passwords.
@@ -118,16 +121,24 @@ authRoutes.post('/login', async (c) => {
   if (!user || !passwordOk) throw new HttpError(401, 'invalid_login', 'Email or password is incorrect.');
   if (user.status === 'disabled') throw forbidden('This account has been disabled. Please contact support.');
   // Checked only after the password, so it never tells strangers what an email is used for.
+  const app = appKind(c);
+  if (app && !APP_ROLES[app].includes(user.role)) {
+    const right = appForRole(user.role);
+    throw new HttpError(403, 'wrong_app', `This is ${articleFor(ROLE_LABELS[user.role])} ${ROLE_LABELS[user.role].toLowerCase()} account. Please use the ${APP_NAMES[right]} app${right === 'rider' ? '' : ' or the website'}.`, { app: right });
+  }
+  if (!app && user.role === 'rider' && !(await getSettings(c.var.db)).riderWebAccess) {
+    throw new HttpError(403, 'use_rider_app', 'Riders work in the Dabbago Rider app. Download it on your phone and log in there.');
+  }
   if (input.role && input.role !== user.role) {
     const label = ROLE_LABELS[user.role];
-    throw new HttpError(403, 'wrong_role', `This is ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label.toLowerCase()} account. Choose ${label} to log in.`, {
+    throw new HttpError(403, 'wrong_role', `This is ${articleFor(label)} ${label.toLowerCase()} account. Choose ${label} to log in.`, {
       role: user.role,
     });
   }
 
   await clearRateLimit(c.var.db, `login:${input.email}`);
-  await startSession(c, user.id, user.token_version);
-  return c.json({ user: await toSessionUser(c.var.db, toUser(user)) });
+  const session = await startSession(c, user.id, user.token_version);
+  return c.json({ user: await toSessionUser(c.var.db, toUser(user)), ...session });
 });
 
 authRoutes.post('/logout', (c) => {
@@ -156,6 +167,6 @@ authRoutes.post('/password', async (c) => {
   if (!row) throw unauthorized();
   if (!(await verifyPassword(input.currentPassword, row.password_hash))) throw badRequest('Your current password is not correct.');
   const tokenVersion = await setPassword(c.var.db, user.id, input.newPassword);
-  await startSession(c, user.id, tokenVersion);
-  return c.json({ ok: true });
+  const session = await startSession(c, user.id, tokenVersion);
+  return c.json({ ok: true, ...session });
 });

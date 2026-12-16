@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PublicSettings, Settings } from '../../shared/types.ts';
+import { TEST_APK } from '../../shared/constants.ts';
 import type { Queryable } from '../db/types.ts';
 import { zAmount, zEmail, zPhone, zText, zPincode } from '../lib/validate.ts';
 
@@ -25,6 +26,9 @@ export const DEFAULT_SETTINGS: Settings = {
   termsText: '',
   privacyText: '',
   refundText: '',
+  riderWebAccess: false,
+  riderAppAndroidUrl: TEST_APK.rider,
+  riderAppIosUrl: '',
 };
 
 function isTimeZone(value: string): boolean {
@@ -57,6 +61,9 @@ export const settingsSchema = z.object({
   maxDeliveryKm: z.number().min(0).max(100),
   serviceablePincodes: z.array(zPincode).max(500),
   termsText: zPolicy,
+  riderWebAccess: z.boolean(),
+  riderAppAndroidUrl: z.union([z.literal(''), z.string().trim().url('Enter a full link starting with https://').max(500)]),
+  riderAppIosUrl: z.union([z.literal(''), z.string().trim().url('Enter a full link starting with https://').max(500)]),
   privacyText: zPolicy,
   refundText: zPolicy,
 });
@@ -89,5 +96,8 @@ export function toPublicSettings(s: Settings): PublicSettings {
     platformFee: s.platformFee,
     taxPercent: s.taxPercent,
     acceptingOrders: s.acceptingOrders,
+    riderWebAccess: s.riderWebAccess,
+    riderAppAndroidUrl: s.riderAppAndroidUrl,
+    riderAppIosUrl: s.riderAppIosUrl,
   };
 }

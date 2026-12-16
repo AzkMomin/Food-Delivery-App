@@ -119,8 +119,8 @@ describe('accounts', () => {
 
   test('the role chosen on the login page must match the account', async () => {
     const person = client(app, '10.1.0.30');
-    const signedIn = ok(await person.post('/auth/login', { email: 'rider@demo.com', password: 'demo1234', role: 'rider' }));
-    assert.equal(signedIn.user.role, 'rider');
+    const signedIn = ok(await person.post('/auth/login', { email: 'customer@demo.com', password: 'demo1234', role: 'customer' }));
+    assert.equal(signedIn.user.role, 'customer');
     ok(await person.post('/auth/logout'));
 
     const wrong = fails(await person.post('/auth/login', { email: 'owner@demo.com', password: 'demo1234', role: 'customer' }), 403, 'wrong_role');

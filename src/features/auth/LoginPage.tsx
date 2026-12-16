@@ -11,8 +11,10 @@ import { loginPath, useSignOut } from '../../components/layout/AccountMenu.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { FormError, PasswordField, TextField } from '../../components/ui/Form.tsx';
 import { usePageTitle } from '../../lib/hooks.ts';
+import { APP_KIND, ROLES_HERE } from '../../lib/platform.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
+import GetRiderApp from '../rider/GetRiderApp.tsx';
 import { AuthShell, pathAfterSignIn } from './AuthShell.tsx';
 
 interface RoleInfo {
@@ -66,9 +68,14 @@ function roleForPage(next: string | null): Role | null {
   return byArea[area] ?? null;
 }
 
+/** A role this build can log in, or null. On the website every role can. */
 function asRole(value: string | null): Role | null {
-  return ROLES.includes(value as Role) ? (value as Role) : null;
+  if (!ROLES.includes(value as Role)) return null;
+  return !ROLES_HERE || ROLES_HERE.includes(value as Role) ? (value as Role) : null;
 }
+
+/** The Customer and Rider apps have one role each, so they skip the role picker. */
+const ONLY_ROLE: Role | null = ROLES_HERE?.length === 1 ? ROLES_HERE[0]! : null;
 
 export default function LoginPage() {
   const { user, setUser } = useAuth();
@@ -77,7 +84,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const signOut = useSignOut();
   const next = params.get('next');
-  const role = asRole(params.get('role')) ?? roleForPage(next);
+  const role = ONLY_ROLE ?? asRole(params.get('role')) ?? asRole(roleForPage(next));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [justLoggedIn, setJustLoggedIn] = useState(false);
@@ -111,23 +118,31 @@ export default function LoginPage() {
   const choose = (chosen: Role) => loginPath({ role: chosen, next: next ?? undefined });
 
   if (!role) {
+    // The Partner app: restaurants and the team. The website: everyone.
+    const team = APP_KIND === 'partner' ? (['restaurant', 'admin', 'owner'] as const) : (['restaurant', 'rider', 'admin', 'owner'] as const);
+    const riderNote = !settings.riderWebAccess ? 'Use the Dabbago Rider app on your phone' : undefined;
     return (
       <AuthShell title="Log in" intro="Who is logging in?">
-        <RoleOption role="customer" to={choose('customer')} featured />
-        <h2 className="role-group">Partners and team</h2>
+        {!APP_KIND && <RoleOption role="customer" to={choose('customer')} featured />}
+        {!APP_KIND && <h2 className="role-group">Partners and team</h2>}
         <ul className="role-list">
-          {(['restaurant', 'rider', 'admin', 'owner'] as const).map((r) => (
+          {team.map((r) => (
             <li key={r}>
-              <RoleOption role={r} to={choose(r)} />
+              <RoleOption role={r} to={r === 'rider' && riderNote ? '/rider-app' : choose(r)} does={r === 'rider' ? riderNote : undefined} />
             </li>
           ))}
         </ul>
-        <p className="muted small">
-          Just want to look around? <Link to="/">Browse restaurants</Link>, no login needed.
-        </p>
+        {!APP_KIND && (
+          <p className="muted small">
+            Just want to look around? <Link to="/">Browse restaurants</Link>, no login needed.
+          </p>
+        )}
       </AuthShell>
     );
   }
+
+  // Riders log in from the Rider app, unless the owner allows the website.
+  if (!APP_KIND && role === 'rider' && !settings.riderWebAccess) return <GetRiderApp />;
 
   const info = ROLE_INFO[role];
   const Icon = info.icon;
@@ -154,14 +169,14 @@ export default function LoginPage() {
           <strong>{ROLE_LABELS[role]}</strong>
           <span>{info.does}</span>
         </span>
-        <Link to={loginPath({ next: next ?? undefined })}>Change</Link>
+        {!ONLY_ROLE && <Link to={loginPath({ next: next ?? undefined })}>Change</Link>}
       </div>
 
       <form onSubmit={submit} className="stack" noValidate>
         <TextField label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} required />
         <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} required />
         <FormError message={login.error && !Object.keys(errors).length ? errorMessage(login.error) : null} />
-        {wrongRole && (
+        {wrongRole && (!ROLES_HERE || ROLES_HERE.includes(wrongRole)) && (
           <Button type="button" variant="secondary" block onClick={() => switchTo(wrongRole)} loading={login.isPending}>
             Log in as {ROLE_LABELS[wrongRole].toLowerCase()} instead
           </Button>
@@ -201,8 +216,9 @@ export default function LoginPage() {
   );
 }
 
-function RoleOption({ role, to, featured = false }: { role: Role; to: string; featured?: boolean }) {
-  const { icon: Icon, does } = ROLE_INFO[role];
+function RoleOption({ role, to, featured = false, does: doesOverride }: { role: Role; to: string; featured?: boolean; does?: string }) {
+  const { icon: Icon } = ROLE_INFO[role];
+  const does = doesOverride ?? ROLE_INFO[role].does;
   return (
     <Link to={to} className={`role-option ${featured ? 'featured' : ''}`}>
       <span className="role-icon" aria-hidden="true">

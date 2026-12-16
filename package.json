@@ -18,9 +18,14 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:reset": "node scripts/reset-local-db.mjs",
     "password:reset": "tsx scripts/reset-password.ts",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "app": "node scripts/app.mjs"
   },
   "dependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
     "@fontsource-variable/anek-latin": "^5.3.1",
     "@fontsource-variable/baloo-2": "^5.3.1",
     "@hono/node-server": "^2.1.12",
@@ -38,6 +43,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@electric-sql/pglite": "^0.5.0",
     "@netlify/functions": "^7.0.0",
     "@types/leaflet": "^1.9.23",

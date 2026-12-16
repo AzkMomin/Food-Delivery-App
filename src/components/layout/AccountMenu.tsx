@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { accountPathFor, homePathFor, ROLE_LABELS, type Role } from '../../../shared/constants.ts';
 import { errorMessage } from '../../api/client.ts';
+import { APP_KIND } from '../../lib/platform.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { buttonClass } from '../ui/Button.tsx';
@@ -115,7 +116,7 @@ export function AccountMenu({ storeLink = false }: { storeLink?: boolean }) {
             <User size={18} aria-hidden="true" />
             My account
           </Link>
-          {storeLink && (
+          {storeLink && (!APP_KIND || APP_KIND === 'customer') && (
             <Link to="/">
               <Store size={18} aria-hidden="true" />
               Browse food

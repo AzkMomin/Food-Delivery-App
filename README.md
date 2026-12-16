@@ -12,11 +12,16 @@ your own (see [Change the name and logo](#change-the-name-and-logo)).
 | --- | --- | --- | --- |
 | Customer | `/` | Browse, search, order, track, rate, reorder | Their own bills |
 | Restaurant partner | `/partner` | Accept orders, manage the menu, open or close | Only their own restaurant's sales |
-| Delivery rider | `/rider` | Go online, take orders, deliver with a 4-digit code | Only their own earnings and cash |
+| Delivery rider | Dabbago Rider app only | Go online, take orders, deliver with a 4-digit code | Only their own earnings and cash |
 | Admin | `/admin` | Orders, restaurants, riders, customers, coupons, reviews | Single order bills, no totals or reports |
 | Owner | `/admin` and `/owner` | Everything an admin does, plus sales, payouts, staff, settings | Everything |
 
 These limits are enforced by the server, not only hidden on screen.
+
+**Phone apps.** There are three Android and iPhone apps: Dabbago (customers), Dabbago
+Rider and Dabbago Partner (restaurants, admins, owners). Customers and partners can use
+the app or the website. Riders use only the Rider app, because it keeps sharing location
+while the phone is locked. How to test and publish them: [mobile/README.md](mobile/README.md).
 
 Riders can go online, take a break (new orders pause; only with no delivery in hand) or go
 offline. A rider cannot cancel or give back an order they took: they call support, and an
@@ -145,13 +150,16 @@ This is general information, not legal or tax advice.
 ## What is not included yet
 
 - **Online payment.** Orders are cash on delivery.
-- **SMS, email or push messages.** Restaurant and rider screens refresh by themselves and
+- **SMS or email messages.** Restaurant and rider screens refresh by themselves and
   play a sound for new orders, so they need to stay open.
 - **"Forgot password" by email.** An admin resets passwords for customers, riders and
   restaurants. An owner resets staff passwords.
-- **Live rider location in the background.** The rider's page must stay open. The rider app
-  works only while location is on: without it, the screens lock and the server refuses to
-  go online, take, pick up or deliver orders.
+- **Push notifications for new orders.** The Rider app keeps sharing location with the phone
+  locked, but new orders show up (with a sound) only while an app is open. The rider app works
+  only while location is on: without it, the screens lock and the server refuses to go online,
+  take, pick up or deliver orders.
+- **Apps in Google Play and the App Store.** Test versions are ready (see mobile/README.md);
+  publishing needs your own Google Play and Apple Developer accounts.
 
 ### If an owner is locked out
 

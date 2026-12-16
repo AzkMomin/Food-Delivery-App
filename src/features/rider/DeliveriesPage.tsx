@@ -1,4 +1,5 @@
 // The rider's home screen: go online, take orders, deliver them.
+import { Capacitor } from '@capacitor/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -142,7 +143,14 @@ function StatusLine({ status, breakStartedAt }: { status: RiderStatus; breakStar
       </p>
     );
   }
-  return <p>{status === 'online' ? 'Location on. New orders near you show up below. Keep this page open.' : 'Go online to start getting orders.'}</p>;
+  if (status !== 'online') return <p>Go online to start getting orders.</p>;
+  return (
+    <p>
+      {Capacitor.isNativePlatform()
+        ? 'Location on, even with your phone locked. New orders near you show up below while the app is open.'
+        : 'Location on. New orders near you show up below. Keep this page open.'}
+    </p>
+  );
 }
 
 /** A short chime when a new order shows up. */

@@ -14,7 +14,7 @@ const newClient = () => client(app, `10.2.0.${++ipCounter}`);
 
 /** Riders work only with a fresh location, so a test rider sends one first. */
 async function riderWithLocation(email: string) {
-  const rider = await newClient().login(email);
+  const rider = await newClient().asApp('rider').login(email);
   ok(await rider.post('/rider/location', { lat: 18.53, lng: 73.88 }));
   return rider;
 }
@@ -263,7 +263,7 @@ describe('order life cycle', () => {
   test('an offline rider sees no jobs and cannot claim', async () => {
     const admin = await newClient().login('admin@demo.com');
     ok(await admin.post('/admin/users', { role: 'rider', name: 'Offline Rider', email: 'off@test.com', phone: '9822222222', password: 'password123', vehicleNumber: 'MH12ZZ1111' }), 201);
-    const rider = await newClient().login('off@test.com', 'password123');
+    const rider = await newClient().asApp('rider').login('off@test.com', 'password123');
     ok(await rider.post('/rider/location', { lat: 18.53, lng: 73.88 }));
     assert.deepEqual(ok(await rider.get('/rider/orders/available')).jobs, []);
     fails(await rider.post('/rider/orders/1001/claim'), 409, 'offline');

@@ -191,7 +191,7 @@
   gap: 1.25rem;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 2rem 16px;
+  padding: calc(2rem + env(safe-area-inset-top)) 16px calc(2rem + env(safe-area-inset-bottom));
 }
 .auth-card {
   display: flex;
@@ -210,7 +210,7 @@
 @media (max-width: 479px) {
   .auth-page {
     gap: 0.9rem;
-    padding: 1rem 12px;
+    padding: calc(1rem + env(safe-area-inset-top)) 12px calc(1rem + env(safe-area-inset-bottom));
   }
   .auth-card {
     padding: 1.1rem;
@@ -228,6 +228,74 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 0.5rem;
+}
+
+/* Phone app downloads */
+.get-app {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+.get-app p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.get-app-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--green-soft);
+  color: var(--accent-text);
+}
+.app-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 0.4rem 0.9rem;
+  align-items: center;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.app-row img,
+img.get-app-icon {
+  /* keeps the dark Partner icon visible on dark cards */
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.app-row img {
+  grid-row: span 2;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+.app-row h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.app-row p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.app-row .app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+  align-items: center;
+}
+.app-row .app-actions .muted {
+  font-size: 0.88rem;
 }
 
 /* Restaurant, admin and owner screens: a sidebar that becomes a drawer. */

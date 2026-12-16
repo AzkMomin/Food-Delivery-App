@@ -1,3 +1,4 @@
+import { APP_KIND, websiteUrl } from '../../lib/platform.ts';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -241,6 +242,10 @@ export default function HomePage() {
                     action={
                       filtering ? (
                         <Button onClick={() => { setText(''); clear(); }}>Show all restaurants</Button>
+                      ) : APP_KIND ? (
+                        <a className={buttonClass()} href={websiteUrl('/partner-signup')} target="_blank" rel="noreferrer">
+                          List your restaurant
+                        </a>
                       ) : (
                         <Link className={buttonClass()} to="/partner-signup">
                           List your restaurant

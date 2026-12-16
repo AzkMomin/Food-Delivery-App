@@ -45,6 +45,9 @@ export type TestApp = Awaited<ReturnType<typeof startTestApp>>['app'];
 
 export function client(app: TestApp, ip = '10.0.0.1') {
   let cookie = '';
+  /** Set by asApp(): the client then behaves like that phone app (header + login token). */
+  let appKind = '';
+  let token = '';
   async function send(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}) {
     const isRaw = body instanceof Uint8Array;
     const response = await app.request(
@@ -55,6 +58,8 @@ export function client(app: TestApp, ip = '10.0.0.1') {
           'x-requested-with': 'test',
           ...(body !== undefined && !isRaw ? { 'content-type': 'application/json' } : {}),
           ...(cookie ? { cookie } : {}),
+          ...(appKind ? { 'x-dabbago-app': appKind } : {}),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...extraHeaders,
         },
         body: body === undefined ? undefined : isRaw ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body),
@@ -65,6 +70,7 @@ export function client(app: TestApp, ip = '10.0.0.1') {
     if (setCookie) cookie = setCookie.split(';')[0]!;
     const type = response.headers.get('content-type') ?? '';
     const data: any = type.includes('json') ? await response.json() : await response.text();
+    if (data && typeof data === 'object' && typeof data.token === 'string') token = data.token;
     return { status: response.status, data, headers: response.headers };
   }
 
@@ -76,6 +82,12 @@ export function client(app: TestApp, ip = '10.0.0.1') {
     patch: (path: string, body: unknown = {}) => send('PATCH', path, body),
     del: (path: string) => send('DELETE', path),
     cookie: () => cookie,
+    token: () => token,
+    /** Act like one of the phone apps from now on. */
+    asApp(kind: 'customer' | 'rider' | 'partner') {
+      appKind = kind;
+      return api;
+    },
     setCookie: (value: string) => {
       cookie = value;
     },

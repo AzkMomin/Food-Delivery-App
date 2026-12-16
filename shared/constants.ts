@@ -163,3 +163,33 @@ export const LIMITS = {
 /** Online (taking orders), on a break (orders paused) or offline. */
 export const RIDER_STATUSES = ['online', 'break', 'offline'] as const;
 export type RiderStatus = (typeof RIDER_STATUSES)[number];
+
+/** The three phone apps. The website is used by everyone except riders. */
+export const APP_KINDS = ['customer', 'rider', 'partner'] as const;
+export type AppKind = (typeof APP_KINDS)[number];
+/** Header the phone apps send with every request. */
+export const APP_HEADER = 'X-Dabbago-App';
+/** Who each app is for. */
+export const APP_ROLES: Record<AppKind, readonly Role[]> = {
+  customer: ['customer'],
+  rider: ['rider'],
+  partner: ['restaurant', 'admin', 'owner'],
+};
+export const APP_NAMES: Record<AppKind, string> = {
+  customer: 'Dabbago',
+  rider: 'Dabbago Rider',
+  partner: 'Dabbago Partner',
+};
+/** The app a role uses on a phone. */
+export function appForRole(role: Role): AppKind {
+  return role === 'customer' ? 'customer' : role === 'rider' ? 'rider' : 'partner';
+}
+
+// Android test builds, published by .github/workflows/phone-apps.yml. Replace with Play Store
+// and App Store links once the apps are published there.
+export const TEST_APPS_URL = 'https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps';
+export const TEST_APK: Record<AppKind, string> = {
+  customer: `${TEST_APPS_URL}/Dabbago.apk`,
+  rider: `${TEST_APPS_URL}/Dabbago-Rider.apk`,
+  partner: `${TEST_APPS_URL}/Dabbago-Partner.apk`,
+};

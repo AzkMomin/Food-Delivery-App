@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import type { SessionUser } from '../../shared/types.ts';
 import { api } from '../api/client.ts';
+import { saveSession } from '../lib/session.ts';
 
 interface AuthApi {
   user: SessionUser | null;
@@ -36,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await api.post('/auth/logout');
+    await saveSession(null);
     setUser(null);
   }, [setUser]);
 

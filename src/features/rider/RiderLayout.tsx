@@ -50,7 +50,7 @@ export default function RiderLayout() {
       </header>
       <main id="main" className="container narrow page">
         {!pending && location.state !== 'on' ? (
-          <LocationGate state={location.state} onRetry={location.retry} />
+          <LocationGate state={location.state} onRetry={location.retry} onOpenSettings={location.openSettings} />
         ) : (
           <Suspense fallback={<PageSpinner />}>
             <Outlet context={{ pending: pending ? <PendingRider onCheck={refresh} /> : null, position: location.position } satisfies RiderContext} />

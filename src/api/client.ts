@@ -1,4 +1,7 @@
-// The single place where the website talks to the server.
+// The single place where the website and the phone apps talk to the server.
+import { APP_HEADER } from '../../shared/constants.ts';
+import { API_ORIGIN, APP_KIND } from '../lib/platform.ts';
+import { saveSession, sessionToken } from '../lib/session.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -39,6 +42,12 @@ interface Options {
 export async function request<T>(path: string, { method, body, file, signal }: Options = {}): Promise<T> {
   // The server refuses changes that lack this header (protects against forged requests).
   const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+  // The phone apps say which app they are and sign in with a token instead of a cookie.
+  if (APP_KIND) {
+    headers[APP_HEADER] = APP_KIND;
+    const token = sessionToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
   let payload: BodyInit | undefined;
   if (file) {
     headers['Content-Type'] = file.type || 'application/octet-stream';
@@ -50,11 +59,11 @@ export async function request<T>(path: string, { method, body, file, signal }: O
 
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_ORIGIN}/api${path}`, {
       method: method ?? (payload === undefined ? 'GET' : 'POST'),
       headers,
       body: payload,
-      credentials: 'same-origin',
+      credentials: APP_KIND ? 'omit' : 'same-origin',
       signal,
     });
   } catch (error) {
@@ -65,6 +74,7 @@ export async function request<T>(path: string, { method, body, file, signal }: O
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await response.json().catch(() => null) : null;
   if (!response.ok || data === null) {
+    if (APP_KIND && response.status === 401) await saveSession(null);
     throw new ApiError(
       response.status,
       data?.error?.code ?? 'server_error',
@@ -72,6 +82,8 @@ export async function request<T>(path: string, { method, body, file, signal }: O
       data?.error?.details,
     );
   }
+  // Logging in, signing up and changing the password hand the apps a new token.
+  if (APP_KIND && typeof (data as { token?: unknown }).token === 'string') await saveSession((data as { token: string }).token);
   return data as T;
 }
 

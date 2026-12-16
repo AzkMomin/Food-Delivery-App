@@ -7,7 +7,7 @@ import type { AppContext } from '../context.ts';
 import { conflict, HttpError } from '../lib/errors.ts';
 import { distanceBetween } from '../lib/geo.ts';
 import { idParam, readJson } from '../lib/validate.ts';
-import { currentUser, requireRole } from '../middleware/auth.ts';
+import { appKind, currentUser, requireRole } from '../middleware/auth.ts';
 import {
   changeOrderStatus,
   claimOrder,
@@ -22,6 +22,14 @@ import { iso } from '../services/util.ts';
 
 export const riderRoutes = new Hono<AppContext>();
 riderRoutes.use('*', requireRole('rider'));
+// Riders work in the Rider app, which can share location in the background.
+// The owner can allow the website too (Owner > Settings > Rider app).
+riderRoutes.use('*', async (c, next) => {
+  if (appKind(c) !== 'rider' && !(await getSettings(c.var.db)).riderWebAccess) {
+    throw new HttpError(403, 'use_rider_app', 'Riders work in the Dabbago Rider app. Download it on your phone and log in there.');
+  }
+  await next();
+});
 
 async function profileOf(c: Context<AppContext>): Promise<RiderProfile> {
   const userId = currentUser(c).id;

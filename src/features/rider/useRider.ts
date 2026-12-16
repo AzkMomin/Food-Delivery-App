@@ -4,6 +4,7 @@ import type { RiderStatus } from '../../../shared/constants.ts';
 import type { RiderProfile } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { round } from '../../lib/geo.ts';
+import { APP_KIND } from '../../lib/platform.ts';
 import { useToast } from '../../state/toast.tsx';
 
 export const RIDER_KEY = ['rider-me'];
@@ -37,6 +38,10 @@ export function useSetRiderStatus(position: () => Position | null) {
  */
 export type LocationState = 'checking' | 'on' | 'denied' | 'unavailable' | 'unsupported';
 
+/** Inside the installed Rider app (not the website): use the phone's background location. */
+const NATIVE = APP_KIND === 'rider' && (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
+const native = () => import('./nativeLocation.ts');
+
 const SEND_EVERY_MS = 20_000;
 const RECHECK_EVERY_MS = 30_000;
 /** A short gap in GPS (a lift, a tunnel) does not lock the app straight away. */
@@ -61,13 +66,61 @@ export function useRiderLocation(online: boolean, enabled = true) {
     if (!onlineRef.current || !last.current) return;
     if (!force && Date.now() - lastSentAt.current < SEND_EVERY_MS) return;
     lastSentAt.current = Date.now();
-    api.post('/rider/location', last.current).catch(() => {
+    const sent = NATIVE ? native().then((m) => m.postLocation(last.current!)) : api.post('/rider/location', last.current);
+    sent.catch(() => {
       lastSentAt.current = 0; // try again with the next position
     });
   }, []);
 
+  // Inside the Rider app: the phone's location service, which keeps running
+  // while the phone is locked as long as the rider is online.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !NATIVE) return;
+    let stopped = false;
+    let watcherId: string | null = null;
+    const started = Date.now();
+    void (async () => {
+      const m = await native();
+      if (online) await m.askNotificationPermission();
+      const id = await m.BackgroundGeolocation.addWatcher(
+        {
+          ...(online ? { backgroundTitle: 'Dabbago Rider is online', backgroundMessage: 'Sharing your location for deliveries. Go offline to stop.' } : {}),
+          requestPermissions: true,
+          stale: false,
+          distanceFilter: 0,
+        },
+        (location, error) => {
+          if (stopped) return;
+          if (error) {
+            if (error.code === 'NOT_AUTHORIZED') setState('denied');
+            return;
+          }
+          if (!location) return;
+          last.current = { lat: round(location.latitude), lng: round(location.longitude) };
+          lastFixAt.current = Date.now();
+          setState('on');
+          send();
+        },
+      );
+      if (stopped) void m.BackgroundGeolocation.removeWatcher({ id });
+      else watcherId = id;
+    })();
+    // No position for a while means the phone's location (GPS) is off.
+    const timer = window.setInterval(() => {
+      const since = Math.max(lastFixAt.current, started);
+      if (Date.now() - since > GRACE_MS) setState((s) => (s === 'on' || s === 'checking' ? 'unavailable' : s));
+      else send(); // a phone standing still still counts as sharing
+    }, 15_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      if (watcherId) void native().then((m) => m.BackgroundGeolocation.removeWatcher({ id: watcherId! }));
+    };
+  }, [attempt, enabled, online, send]);
+
+  // On the website: the browser's location, while the page is open.
+  useEffect(() => {
+    if (!enabled || NATIVE) return;
     if (!('geolocation' in navigator) || !window.isSecureContext) {
       setState('unsupported');
       return;
@@ -121,5 +174,7 @@ export function useRiderLocation(online: boolean, enabled = true) {
       setState('checking');
       setAttempt((n) => n + 1);
     },
+    /** Inside the app: opens the phone's settings for this app, to allow location. */
+    openSettings: NATIVE ? () => void native().then((m) => m.openLocationSettings()) : null,
   };
 }

@@ -12,7 +12,16 @@ const TITLES: Record<Exclude<LocationState, 'on'>, string> = {
   unsupported: 'This browser cannot share location',
 };
 
-export function LocationGate({ state, onRetry }: { state: Exclude<LocationState, 'on'>; onRetry: () => void }) {
+export function LocationGate({
+  state,
+  onRetry,
+  onOpenSettings,
+}: {
+  state: Exclude<LocationState, 'on'>;
+  onRetry: () => void;
+  /** Inside the app: jump to the phone's settings for this app. */
+  onOpenSettings: (() => void) | null;
+}) {
   return (
     <section className={`location-gate ${state}`} aria-live="polite">
       <span className="location-gate-icon" aria-hidden="true">
@@ -33,7 +42,25 @@ export function LocationGate({ state, onRetry }: { state: Exclude<LocationState,
         </div>
       )}
 
-      {state === 'denied' && (
+      {state === 'denied' && onOpenSettings && (
+        <>
+          <ol className="location-steps single">
+            <li>
+              Tap <strong>Open settings</strong> below.
+            </li>
+            <li>
+              Under <strong>Location</strong>, choose <strong>Allow all the time</strong> (Android) or <strong>Always</strong> (iPhone), and
+              turn on <strong>Precise location</strong>.
+            </li>
+            <li>Come back to the app. It continues by itself.</li>
+          </ol>
+          <Button size="lg" onClick={onOpenSettings}>
+            Open settings
+          </Button>
+        </>
+      )}
+
+      {state === 'denied' && !onOpenSettings && (
         <div className="location-steps">
           <div>
             <h2>Android (Chrome)</h2>
@@ -71,7 +98,7 @@ export function LocationGate({ state, onRetry }: { state: Exclude<LocationState,
       {state === 'unsupported' && <p>Open this page in Chrome or Safari on your phone.</p>}
 
       {state !== 'checking' && (
-        <Button size="lg" onClick={onRetry}>
+        <Button size="lg" variant={state === 'denied' && onOpenSettings ? 'secondary' : 'primary'} onClick={onRetry}>
           Try again
         </Button>
       )}

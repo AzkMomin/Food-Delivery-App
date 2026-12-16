@@ -37,7 +37,10 @@ describe('demo mode on a live site', () => {
 
     // The demo owner does not stop the real owner from being created.
     await client(app, '10.9.0.2').login('real.owner@shop.com', 'real-owner-pass');
-    for (const account of DEMO_ACCOUNTS) await client(app, '10.9.0.3').login(account.email, account.password);
+    for (const account of DEMO_ACCOUNTS) {
+      const person = client(app, '10.9.0.3');
+      await (account.role === 'rider' ? person.asApp('rider') : person).login(account.email, account.password);
+    }
   });
 
   test('every account the demo data creates is known as a demo account', async () => {

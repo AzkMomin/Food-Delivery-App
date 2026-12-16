@@ -1,0 +1,14 @@
+{
+  "appId": "com.dabbago.partner",
+  "appName": "Dabbago Partner",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

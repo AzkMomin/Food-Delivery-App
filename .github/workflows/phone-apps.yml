@@ -1,0 +1,105 @@
+# Builds the three phone apps on GitHub's computers (this needs no Android Studio or Mac of yours).
+#
+# Android: test APKs are published on the "test-apps" release page, with links that stay the same:
+#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago-Rider.apk
+#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago-Partner.apk
+#   https://github.com/AzkMomin/Food-Delivery-App/releases/download/test-apps/Dabbago.apk
+# iPhone: the apps are compiled to prove they build. Installing on an iPhone is done from a Mac
+# with Xcode (see mobile/README.md), because Apple only lets signed apps onto phones.
+#
+# Runs when app code changes on main, or by hand from the Actions tab ("Run workflow").
+name: Phone apps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'public/**'
+      - 'mobile/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'scripts/app.mjs'
+      - '.github/workflows/phone-apps.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: phone-apps
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android test APKs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Build the app pages and copy them into the Android projects
+        run: npm run app -- all
+      - name: Build the APKs
+        run: |
+          mkdir -p out
+          for app in customer rider partner; do
+            (cd mobile/$app/android && chmod +x gradlew && ./gradlew assembleDebug -PversionCode=${{ github.run_number }} --no-daemon --stacktrace)
+          done
+          cp mobile/customer/android/app/build/outputs/apk/debug/app-debug.apk out/Dabbago.apk
+          cp mobile/rider/android/app/build/outputs/apk/debug/app-debug.apk out/Dabbago-Rider.apk
+          cp mobile/partner/android/app/build/outputs/apk/debug/app-debug.apk out/Dabbago-Partner.apk
+          ls -la out
+      - uses: actions/upload-artifact@v5
+        with:
+          name: android-apks
+          path: out/*.apk
+      - name: Publish on the test-apps release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-apps --yes --cleanup-tag || true
+          gh release create test-apps out/*.apk \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "Test apps (build ${{ github.run_number }})" \
+            --notes "Android test apps for trying Dabbago. Not for the Play Store.
+
+          - Dabbago.apk: customers
+          - Dabbago-Rider.apk: riders
+          - Dabbago-Partner.apk: restaurants, admins and owners
+
+          Open the link on the Android phone, download, then allow installing from your browser when Android asks. Built from ${{ github.sha }}."
+
+  ios:
+    name: iPhone build check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: npm ci
+      - run: npm run app -- all
+      - name: Compile each app for the iPhone simulator
+        run: |
+          for app in customer rider partner; do
+            echo "== $app"
+            xcodebuild -project mobile/$app/ios/App/App.xcodeproj -scheme App \
+              -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' \
+              CODE_SIGNING_ALLOWED=NO build -quiet
+          done

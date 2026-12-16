@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dabbago Rider</string>
+    <string name="title_activity_main">Dabbago Rider</string>
+    <string name="package_name">com.dabbago.rider</string>
+    <string name="custom_url_scheme">com.dabbago.rider</string>
+    <!-- Background location notification (rider is online) -->
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#F2A007</string>
+</resources>

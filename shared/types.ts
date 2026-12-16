@@ -28,6 +28,11 @@ export interface PublicSettings {
   platformFee: number;
   taxPercent: number;
   acceptingOrders: boolean;
+  /** Riders may also work on the website (normally only in the Rider app). */
+  riderWebAccess: boolean;
+  /** Download links for the Rider app, shown to riders on the website. */
+  riderAppAndroidUrl: string;
+  riderAppIosUrl: string;
 }
 
 /** Full settings. Only owners can read or change these. */

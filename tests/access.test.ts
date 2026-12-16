@@ -18,7 +18,10 @@ before(async () => {
     owner: 'owner@demo.com',
   };
   let ip = 0;
-  for (const [role, email] of Object.entries(emails)) users[role] = await client(app, `10.3.0.${++ip}`).login(email);
+  for (const [role, email] of Object.entries(emails)) {
+    const person = client(app, `10.3.0.${++ip}`);
+    users[role] = await (role === 'rider' ? person.asApp('rider') : person).login(email); // riders use the Rider app
+  }
 });
 after(() => db.close());
 
@@ -176,13 +179,13 @@ describe('access control', () => {
   });
 
   test('disabling an account signs it out and frees its orders', async () => {
-    const imran = await client(app, '10.3.3.1').login('rider2@demo.com');
+    const imran = await client(app, '10.3.3.1').asApp('rider').login('rider2@demo.com');
     const before = ok(await imran.get('/rider/orders/active')).orders;
     assert.equal(before.length, 1);
     const { users: riders } = ok(await users.admin!.get('/admin/users?role=rider&q=imran'));
     ok(await users.admin!.patch(`/admin/users/${riders[0].id}/status`, { status: 'disabled' }));
     fails(await imran.get('/rider/orders/active'), 401);
-    fails(await client(app, '10.3.3.2').post('/auth/login', { email: 'rider2@demo.com', password: 'demo1234' }), 403);
+    fails(await client(app, '10.3.3.2').asApp('rider').post('/auth/login', { email: 'rider2@demo.com', password: 'demo1234' }), 403);
     const order = ok(await users.admin!.get(`/admin/orders/${before[0].id}`)).order;
     assert.equal(order.rider, null);
   });
