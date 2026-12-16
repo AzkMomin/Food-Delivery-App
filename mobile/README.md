@@ -106,6 +106,10 @@ npm run app -- partner ios      ... or in Xcode (Mac only)
 
 These commands need Node 24 or newer (the Capacitor tools require it).
 
+On a Mac, work on one iPhone app at a time: `npm run app -- <app> ios` points the shared
+plugin packages at that app. If Xcode says "Conflicting identity for capacitor-ios" or
+can't find a package, close Xcode and run the command again for the app you want.
+
 - The code knows which app it is in from `VITE_APP_KIND` (`src/lib/platform.ts`).
   `src/App.tsx` leaves out the screens an app does not need.
 - Apps keep the login token on the phone (`src/lib/session.ts`) and send it as

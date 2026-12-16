@@ -99,13 +99,13 @@ jobs:
         with:
           xcode-version: latest-stable
       - run: npm ci
-      - run: npm run app -- all
       - name: Compile each app for the iPhone simulator
-        # Each app gets its own build folders: the three projects share package names,
-        # and Xcode refuses to mix them in one cache.
+        # One app at a time: syncing an app points the shared plugin packages at that app,
+        # so each app is synced right before it is compiled, with its own build folders.
         run: |
           for app in customer rider partner; do
             echo "== $app"
+            npm run app -- $app
             (cd mobile/$app/ios/App && xcodebuild -project App.xcodeproj -scheme App \
               -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath "$RUNNER_TEMP/dd-$app" -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-$app" \
