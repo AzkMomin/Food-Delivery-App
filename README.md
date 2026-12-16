@@ -18,6 +18,10 @@ your own (see [Change the name and logo](#change-the-name-and-logo)).
 
 These limits are enforced by the server, not only hidden on screen.
 
+Riders can go online, take a break (new orders pause; only with no delivery in hand) or go
+offline. A rider cannot cancel or give back an order they took: they call support, and an
+admin can change the rider.
+
 Anyone can browse restaurants and menus and fill a cart without an account. Logging
 in is needed to place an order. The login page first asks who you are (customer,
 restaurant partner, rider, admin or owner), and the server checks that the account
@@ -145,7 +149,9 @@ This is general information, not legal or tax advice.
   play a sound for new orders, so they need to stay open.
 - **"Forgot password" by email.** An admin resets passwords for customers, riders and
   restaurants. An owner resets staff passwords.
-- **Live rider location in the background.** The rider's page must stay open.
+- **Live rider location in the background.** The rider's page must stay open. The rider app
+  works only while location is on: without it, the screens lock and the server refuses to
+  go online, take, pick up or deliver orders.
 
 ### If an owner is locked out
 

@@ -184,11 +184,13 @@ function AssignRider({ order, onDone }: { order: OrderDetail; onDone: () => Prom
     onError: (error) => toast.error(errorMessage(error)),
     onSettled: onDone,
   });
-  // Riders who are online come first, least busy at the top.
+  // Riders who are online come first, least busy at the top; riders on a break cannot be chosen.
+  const rank = (u: AdminUser) => ({ online: 0, break: 1, offline: 2 })[u.rider?.status ?? 'offline'];
   const choices = (riders.data?.users.filter((u) => u.status === 'active') ?? []).sort(
-    (a, b) => Number(b.rider?.isOnline ?? false) - Number(a.rider?.isOnline ?? false) || (a.rider?.activeDeliveries ?? 0) - (b.rider?.activeDeliveries ?? 0),
+    (a, b) => rank(a) - rank(b) || (a.rider?.activeDeliveries ?? 0) - (b.rider?.activeDeliveries ?? 0),
   );
-  const workload = (u: AdminUser) => (!u.rider?.isOnline ? 'offline' : u.rider.activeDeliveries ? `${u.rider.activeDeliveries} active` : 'free');
+  const workload = (u: AdminUser) =>
+    u.rider?.status === 'break' ? 'on a break' : u.rider?.status !== 'online' ? 'offline' : u.rider.activeDeliveries ? `${u.rider.activeDeliveries} active` : 'free';
 
   return (
     <>
@@ -203,7 +205,7 @@ function AssignRider({ order, onDone }: { order: OrderDetail; onDone: () => Prom
         </option>
         {order.rider && !choices.some((r) => r.id === order.rider!.id) && <option value={order.rider.id}>{order.rider.name}</option>}
         {choices.map((r) => (
-          <option key={r.id} value={r.id}>
+          <option key={r.id} value={r.id} disabled={r.rider?.status === 'break' && r.id !== order.rider?.id}>
             {r.name}, {workload(r)}
           </option>
         ))}

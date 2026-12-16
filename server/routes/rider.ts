@@ -1,10 +1,10 @@
 // Delivery riders: going online, taking orders and completing deliveries.
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { RIDER_CLAIMABLE_STATUSES, type VehicleType } from '../../shared/constants.ts';
+import { LIMITS, RIDER_CLAIMABLE_STATUSES, RIDER_STATUSES, type VehicleType } from '../../shared/constants.ts';
 import type { DeliveryAddress, RiderJob, RiderProfile } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
-import { conflict } from '../lib/errors.ts';
+import { conflict, HttpError } from '../lib/errors.ts';
 import { distanceBetween } from '../lib/geo.ts';
 import { idParam, readJson } from '../lib/validate.ts';
 import { currentUser, requireRole } from '../middleware/auth.ts';
@@ -13,7 +13,6 @@ import {
   claimOrder,
   getOrderDetail,
   listOrders,
-  releaseOrder,
   RIDER_ACTIVE_STATUSES,
   type Viewer,
 } from '../services/orders.ts';
@@ -26,35 +25,95 @@ riderRoutes.use('*', requireRole('rider'));
 
 async function profileOf(c: Context<AppContext>): Promise<RiderProfile> {
   const userId = currentUser(c).id;
-  const [row] = await c.var.db.query<{ is_online: boolean; vehicle_type: VehicleType; vehicle_number: string; lat: number | null; lng: number | null }>(
+  const [row] = await c.var.db.query<{
+    is_online: boolean;
+    break_started_at: Date | null;
+    vehicle_type: VehicleType;
+    vehicle_number: string;
+    lat: number | null;
+    lng: number | null;
+  }>(
     `INSERT INTO rider_profiles (user_id) VALUES ($1)
      ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
-     RETURNING is_online, vehicle_type, vehicle_number, lat, lng`,
+     RETURNING is_online, break_started_at, vehicle_type, vehicle_number, lat, lng`,
     [userId],
   );
-  return { isOnline: row!.is_online, vehicleType: row!.vehicle_type, vehicleNumber: row!.vehicle_number, lat: row!.lat, lng: row!.lng };
+  return {
+    status: !row!.is_online ? 'offline' : row!.break_started_at ? 'break' : 'online',
+    breakStartedAt: iso(row!.break_started_at),
+    isOnline: row!.is_online,
+    vehicleType: row!.vehicle_type,
+    vehicleNumber: row!.vehicle_number,
+    lat: row!.lat,
+    lng: row!.lng,
+  };
 }
+
+/**
+ * Riders work only with their location on: the app sends it every few seconds,
+ * and going online, taking, picking up and delivering orders need a fresh one.
+ */
+async function requireFreshLocation(c: Context<AppContext>) {
+  const [row] = await c.var.db.query<{ fresh: boolean }>(
+    `SELECT location_updated_at > now() - make_interval(secs => $2) AS fresh FROM rider_profiles WHERE user_id = $1`,
+    [currentUser(c).id, LIMITS.riderLocationMaxAgeSeconds],
+  );
+  if (!row?.fresh) throw new HttpError(409, 'location_required', 'Turn on your location to continue. Riders can only work with location on.');
+}
+
+async function activeDeliveries(c: Context<AppContext>): Promise<number> {
+  const [busy] = await c.var.db.query<{ count: number }>(
+    'SELECT COUNT(*)::int AS count FROM orders WHERE rider_id = $1 AND status = ANY($2::text[])',
+    [currentUser(c).id, RIDER_ACTIVE_STATUSES],
+  );
+  return busy!.count;
+}
+
+const zLat = z.number().min(-90).max(90);
+const zLng = z.number().min(-180).max(180);
 
 const viewer = (c: Context<AppContext>): Viewer => ({ id: currentUser(c).id, role: 'rider', restaurantId: null });
 
 riderRoutes.get('/me', async (c) => c.json({ profile: await profileOf(c) }));
 
 riderRoutes.patch('/status', async (c) => {
-  const { isOnline } = await readJson(c, z.object({ isOnline: z.boolean() }));
-  await profileOf(c);
-  if (!isOnline) {
-    const [busy] = await c.var.db.query<{ count: number }>(
-      'SELECT COUNT(*)::int AS count FROM orders WHERE rider_id = $1 AND status = ANY($2::text[])',
-      [currentUser(c).id, RIDER_ACTIVE_STATUSES],
-    );
-    if (busy!.count > 0) throw conflict('Finish your current delivery before going offline.');
+  const input = await readJson(
+    c,
+    z.object({
+      status: z.enum(RIDER_STATUSES).optional(),
+      /** Older apps send only this. */
+      isOnline: z.boolean().optional(),
+      /** The rider's position right now, sent when going online. */
+      lat: zLat.optional(),
+      lng: zLng.optional(),
+    }),
+  );
+  const status = input.status ?? (input.isOnline ? 'online' : input.isOnline === false ? 'offline' : null);
+  if (!status) throw new HttpError(400, 'validation_failed', 'Choose online, break or offline.');
+  const me = await profileOf(c);
+  const userId = currentUser(c).id;
+
+  if (status === 'online') {
+    if (input.lat !== undefined && input.lng !== undefined) {
+      await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [userId, input.lat, input.lng]);
+    }
+    await requireFreshLocation(c);
+    await c.var.db.query('UPDATE rider_profiles SET is_online = true, break_started_at = NULL WHERE user_id = $1', [userId]);
+  } else if (status === 'break') {
+    if (me.status === 'offline') throw conflict('Go online first. A break is a pause while you are online.');
+    if (me.status !== 'break') {
+      if ((await activeDeliveries(c)) > 0) throw conflict('Finish your current delivery before taking a break.', 'rider_busy');
+      await c.var.db.query('UPDATE rider_profiles SET break_started_at = now() WHERE user_id = $1', [userId]);
+    }
+  } else {
+    if ((await activeDeliveries(c)) > 0) throw conflict('Finish your current delivery before going offline.', 'rider_busy');
+    await c.var.db.query('UPDATE rider_profiles SET is_online = false, break_started_at = NULL WHERE user_id = $1', [userId]);
   }
-  await c.var.db.query('UPDATE rider_profiles SET is_online = $2 WHERE user_id = $1', [currentUser(c).id, isOnline]);
   return c.json({ profile: await profileOf(c) });
 });
 
 riderRoutes.post('/location', async (c) => {
-  const { lat, lng } = await readJson(c, z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }));
+  const { lat, lng } = await readJson(c, z.object({ lat: zLat, lng: zLng }));
   await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [
     currentUser(c).id,
     lat,
@@ -65,7 +124,7 @@ riderRoutes.post('/location', async (c) => {
 
 riderRoutes.get('/orders/available', async (c) => {
   const profile = await profileOf(c);
-  if (!profile.isOnline) return c.json({ jobs: [] });
+  if (profile.status !== 'online') return c.json({ jobs: [] });
   const settings = await getSettings(c.var.db);
   const rows = await c.var.db.query<{
     id: number;
@@ -135,17 +194,16 @@ riderRoutes.get('/orders/history', async (c) => {
 riderRoutes.post('/orders/:id/claim', async (c) => {
   const orderId = idParam(c);
   await profileOf(c);
+  await requireFreshLocation(c);
   await claimOrder(c.var.db, currentUser(c).id, orderId);
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
-riderRoutes.post('/orders/:id/release', async (c) => {
-  await releaseOrder(c.var.db, currentUser(c).id, idParam(c));
-  return c.json({ ok: true });
-});
+// Riders cannot give back or cancel an order they took. An admin can change the rider.
 
 riderRoutes.post('/orders/:id/pickup', async (c) => {
   const orderId = idParam(c);
+  await requireFreshLocation(c);
   await changeOrderStatus(c.var.db, { orderId, to: 'picked_up', viewer: viewer(c) });
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
@@ -153,6 +211,7 @@ riderRoutes.post('/orders/:id/pickup', async (c) => {
 riderRoutes.post('/orders/:id/deliver', async (c) => {
   const orderId = idParam(c);
   const { otp } = await readJson(c, z.object({ otp: z.string().regex(/^\d{4}$/, 'Enter the 4-digit delivery code') }));
+  await requireFreshLocation(c);
   await changeOrderStatus(c.var.db, { orderId, to: 'delivered', viewer: viewer(c), otp });
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });

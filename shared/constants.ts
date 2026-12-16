@@ -156,4 +156,10 @@ export const LIMITS = {
   maxActiveDeliveriesPerRider: 2,
   maxAddresses: 10,
   maxUploadBytes: 1_500_000,
+  /** A rider's location must be this fresh to go online, take, pick up or deliver orders. */
+  riderLocationMaxAgeSeconds: 120,
 } as const;
+
+/** Online (taking orders), on a break (orders paused) or offline. */
+export const RIDER_STATUSES = ['online', 'break', 'offline'] as const;
+export type RiderStatus = (typeof RIDER_STATUSES)[number];

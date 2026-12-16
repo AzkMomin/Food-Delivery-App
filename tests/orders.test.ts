@@ -12,6 +12,13 @@ after(() => db.close());
 let ipCounter = 0;
 const newClient = () => client(app, `10.2.0.${++ipCounter}`);
 
+/** Riders work only with a fresh location, so a test rider sends one first. */
+async function riderWithLocation(email: string) {
+  const rider = await newClient().login(email);
+  ok(await rider.post('/rider/location', { lat: 18.53, lng: 73.88 }));
+  return rider;
+}
+
 async function menuOf(slug: string) {
   const { restaurant } = ok(await newClient().get(`/restaurants/${slug}`));
   const items = restaurant.categories.flatMap((c: any) => c.items);
@@ -150,7 +157,7 @@ describe('order life cycle', () => {
   test('placed → accepted → ready → picked up → delivered → rated', async () => {
     const { customer, addressId } = await newCustomer('life@test.com');
     const partner = await newClient().login('partner@demo.com');
-    const rider = await newClient().login('rider@demo.com');
+    const rider = await riderWithLocation('rider@demo.com');
 
     const { order } = ok(await customer.post('/me/orders', await orderBody(addressId, { instructions: 'Less spicy' })), 201);
     assert.match(order.deliveryOtp, /^\d{4}$/);
@@ -216,7 +223,7 @@ describe('order life cycle', () => {
   test('the delivery code cannot be guessed by trying many times', async () => {
     const { customer, addressId } = await newCustomer('otp@test.com');
     const partner = await newClient().login('partner@demo.com');
-    const rider = await newClient().login('rider@demo.com');
+    const rider = await riderWithLocation('rider@demo.com');
     const { order } = ok(await customer.post('/me/orders', await orderBody(addressId)), 201);
     ok(await partner.post(`/partner/orders/${order.id}/status`, { status: 'accepted' }));
     ok(await rider.post(`/rider/orders/${order.id}/claim`));
@@ -231,8 +238,8 @@ describe('order life cycle', () => {
 
   test('two riders cannot take the same order, and each can carry only two', async () => {
     const partner = await newClient().login('partner@demo.com');
-    const ravi = await newClient().login('rider@demo.com');
-    const imran = await newClient().login('rider2@demo.com');
+    const ravi = await riderWithLocation('rider@demo.com');
+    const imran = await riderWithLocation('rider2@demo.com');
     const ids: number[] = [];
     for (let i = 0; i < 4; i++) {
       const { customer, addressId } = await newCustomer(`many${i}@test.com`);
@@ -248,14 +255,16 @@ describe('order life cycle', () => {
     assert.ok(results.some((r) => r.status === 409 && r.data.error.code === 'rider_busy'), JSON.stringify(results.map((r) => r.data)));
     const active = ok(await ravi.get('/rider/orders/active')).orders;
     assert.equal(active.length, 2);
-    ok(await ravi.post(`/rider/orders/${active[0].id}/release`));
-    assert.equal(ok(await ravi.get('/rider/orders/active')).orders.length, 1);
+    // Riders cannot give an order back; only an admin can change the rider.
+    fails(await ravi.post(`/rider/orders/${active[0].id}/release`), 404);
+    assert.equal(ok(await ravi.get('/rider/orders/active')).orders.length, 2);
   });
 
   test('an offline rider sees no jobs and cannot claim', async () => {
     const admin = await newClient().login('admin@demo.com');
     ok(await admin.post('/admin/users', { role: 'rider', name: 'Offline Rider', email: 'off@test.com', phone: '9822222222', password: 'password123', vehicleNumber: 'MH12ZZ1111' }), 201);
     const rider = await newClient().login('off@test.com', 'password123');
+    ok(await rider.post('/rider/location', { lat: 18.53, lng: 73.88 }));
     assert.deepEqual(ok(await rider.get('/rider/orders/available')).jobs, []);
     fails(await rider.post('/rider/orders/1001/claim'), 409, 'offline');
   });

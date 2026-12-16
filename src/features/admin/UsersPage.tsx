@@ -69,7 +69,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                     </span>
                     <span className="muted small">
                       {user.rider
-                        ? `${user.rider.vehicleType} ${user.rider.vehicleNumber}. ${user.rider.isOnline ? 'Online' : 'Offline'}, ${user.rider.activeDeliveries} active`
+                        ? `${user.rider.vehicleType} ${user.rider.vehicleNumber}. ${{ online: 'Online', break: 'On a break', offline: 'Offline' }[user.rider.status]}, ${user.rider.activeDeliveries} active`
                         : `Joined ${formatDate(user.createdAt)}`}
                     </span>
                   </div>

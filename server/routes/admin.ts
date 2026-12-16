@@ -60,7 +60,7 @@ adminRoutes.get('/overview', async (c) => {
        (SELECT COUNT(*) FROM orders WHERE status = ANY($3::text[]))::int AS "activeOrders",
        (SELECT COUNT(*) FROM orders WHERE status = 'placed')::int AS "awaitingAcceptance",
        (SELECT COUNT(*) FROM orders WHERE status = ANY($3::text[]) AND rider_id IS NULL AND status <> 'placed')::int AS "unassignedOrders",
-       (SELECT COUNT(*) FROM rider_profiles p JOIN users u ON u.id = p.user_id WHERE p.is_online AND u.status = 'active')::int AS "ridersOnline",
+       (SELECT COUNT(*) FROM rider_profiles p JOIN users u ON u.id = p.user_id WHERE p.is_online AND p.break_started_at IS NULL AND u.status = 'active')::int AS "ridersOnline",
        (SELECT COUNT(*) FROM restaurants WHERE status = 'active')::int AS "activeRestaurants",
        (SELECT COUNT(*) FROM users WHERE role = 'customer')::int AS "customers",
        (SELECT COUNT(*) FROM restaurants WHERE status = 'pending')::int AS "pendingRestaurants",
@@ -123,7 +123,7 @@ adminRoutes.post('/orders/:id/assign', async (c) => {
 // ---------- People ----------
 
 const USER_SELECT = `
-  SELECT u.*, r.name AS restaurant_name, p.is_online, p.vehicle_type, p.vehicle_number, p.lat, p.lng,
+  SELECT u.*, r.name AS restaurant_name, p.is_online, p.break_started_at, p.vehicle_type, p.vehicle_number, p.lat, p.lng,
     (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = ANY($1::text[]))::int AS active_deliveries
   FROM users u
   LEFT JOIN restaurants r ON r.owner_user_id = u.id
@@ -132,6 +132,7 @@ const USER_SELECT = `
 type AdminUserRow = UserRow & {
   restaurant_name: string | null;
   is_online: boolean | null;
+  break_started_at: Date | null;
   vehicle_type: (typeof VEHICLE_TYPES)[number] | null;
   vehicle_number: string | null;
   lat: number | null;
@@ -146,7 +147,9 @@ function toAdminUser(row: AdminUserRow): AdminUser {
     rider:
       row.role === 'rider'
         ? {
+            status: !row.is_online ? 'offline' : row.break_started_at ? 'break' : 'online',
             isOnline: row.is_online ?? false,
+            breakStartedAt: iso(row.break_started_at),
             vehicleType: row.vehicle_type ?? 'motorbike',
             vehicleNumber: row.vehicle_number ?? '',
             lat: row.lat,
@@ -164,7 +167,7 @@ adminRoutes.get('/users', async (c) => {
   const rows = await c.var.db.query<AdminUserRow>(
     `${USER_SELECT}
      WHERE u.role = $2 AND ($3 = '' OR u.name ILIKE $4 OR u.email ILIKE $4 OR u.phone LIKE $4)
-     ORDER BY (u.status = 'pending') DESC, p.is_online DESC NULLS LAST, u.id DESC
+     ORDER BY (u.status = 'pending') DESC, (p.is_online AND p.break_started_at IS NULL) DESC NULLS LAST, p.is_online DESC NULLS LAST, u.id DESC
      LIMIT 200`,
     [RIDER_ACTIVE_STATUSES, role, q, likePattern(q)],
   );
@@ -224,7 +227,7 @@ adminRoutes.patch('/users/:id/status', async (c) => {
         user.id,
         ['accepted', 'preparing', 'ready'],
       ]);
-      await tx.query('UPDATE rider_profiles SET is_online = false WHERE user_id = $1', [user.id]);
+      await tx.query('UPDATE rider_profiles SET is_online = false, break_started_at = NULL WHERE user_id = $1', [user.id]);
     }
   });
   return c.json({ ok: true });

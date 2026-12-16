@@ -8,7 +8,8 @@ import { Button } from '../../components/ui/Button.tsx';
 import { EmptyState, PageSpinner } from '../../components/ui/Feedback.tsx';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
-import { useLocationSharing, useRiderProfile, type LocationState } from './useRider.ts';
+import { LocationGate } from './LocationGate.tsx';
+import { useRiderLocation, useRiderProfile } from './useRider.ts';
 
 const LINKS = [
   { to: '/rider', label: 'Deliveries', icon: Bike, end: true },
@@ -22,8 +23,8 @@ export default function RiderLayout() {
   const { settings } = useConfig();
   const pending = user?.status === 'pending';
   const profile = useRiderProfile(!pending);
-  // Kept in the layout so sharing continues while the rider switches tabs.
-  const location = useLocationSharing(Boolean(profile.data?.profile.isOnline));
+  // Kept in the layout so location keeps working while the rider switches tabs.
+  const location = useRiderLocation(Boolean(profile.data?.profile.isOnline), !pending);
 
   return (
     <div className="customer-app rider-app">
@@ -48,9 +49,13 @@ export default function RiderLayout() {
         </div>
       </header>
       <main id="main" className="container narrow page">
-        <Suspense fallback={<PageSpinner />}>
-          <Outlet context={{ pending: pending ? <PendingRider onCheck={refresh} /> : null, location } satisfies RiderContext} />
-        </Suspense>
+        {!pending && location.state !== 'on' ? (
+          <LocationGate state={location.state} onRetry={location.retry} />
+        ) : (
+          <Suspense fallback={<PageSpinner />}>
+            <Outlet context={{ pending: pending ? <PendingRider onCheck={refresh} /> : null, position: location.position } satisfies RiderContext} />
+          </Suspense>
+        )}
       </main>
       <nav className="tabbar" aria-label="Main">
         {LINKS.map(({ to, label, icon: Icon, end }) => (
@@ -81,7 +86,8 @@ function PendingRider({ onCheck }: { onCheck: () => Promise<unknown> }) {
 export interface RiderContext {
   /** Set while the account waits for approval. */
   pending: ReactNode;
-  location: LocationState;
+  /** The rider's latest position, sent along when going online. */
+  position: () => { lat: number; lng: number } | null;
 }
 
 export const useRiderContext = () => useOutletContext<RiderContext>();

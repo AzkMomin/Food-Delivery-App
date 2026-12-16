@@ -753,3 +753,123 @@
   top: 0;
   background: var(--surface);
 }
+
+/* Rider status: online, on a break, offline */
+.online-card {
+  flex-wrap: wrap;
+}
+.online-card.paused {
+  border-color: var(--marigold);
+  background: var(--marigold-soft);
+}
+.online-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.online-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-3) !important;
+}
+@media (max-width: 520px) {
+  .online-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .online-actions > .btn {
+    flex: 1 1 0;
+  }
+}
+.support-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}
+.support-line a {
+  font-weight: 650;
+}
+
+/* Shown instead of the rider app while location is off */
+.location-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  max-width: 34rem;
+  margin: 1.5rem auto 0;
+  padding: 1.75rem 1.25rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+}
+.location-gate:not(.checking) {
+  border-color: var(--danger-text);
+}
+.location-gate h1 {
+  font-size: 1.45rem;
+}
+.location-gate > p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.location-gate-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.location-gate.checking .location-gate-icon {
+  background: var(--green-soft);
+  color: var(--accent-text);
+}
+.location-gate-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.location-steps {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+}
+@media (min-width: 640px) {
+  .location-steps:not(.single) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.location-steps > div {
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--muted-bg);
+}
+.location-steps h2 {
+  margin-bottom: 0.35rem;
+  font-size: 0.98rem;
+}
+.location-steps ol {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+.location-steps li {
+  margin: 0.25rem 0;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+ol.location-steps.single {
+  padding: 0.8rem 0.9rem 0.8rem 2rem;
+  border-radius: var(--radius);
+  background: var(--muted-bg);
+}
+.location-gate > .btn {
+  min-width: 12rem;
+}

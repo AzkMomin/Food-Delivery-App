@@ -273,8 +273,12 @@ export async function changeOrderStatus(
 export async function claimOrder(db: Db, riderId: number, orderId: number): Promise<void> {
   await db.transaction(async (tx) => {
     // Locking the rider's row stops two quick taps from taking more than allowed.
-    const [profile] = await tx.query<{ is_online: boolean }>('SELECT is_online FROM rider_profiles WHERE user_id = $1 FOR UPDATE', [riderId]);
+    const [profile] = await tx.query<{ is_online: boolean; break_started_at: Date | null }>(
+      'SELECT is_online, break_started_at FROM rider_profiles WHERE user_id = $1 FOR UPDATE',
+      [riderId],
+    );
     if (!profile?.is_online) throw conflict('Go online before taking orders.', 'offline');
+    if (profile.break_started_at) throw conflict('You are on a break. End your break to take orders.', 'on_break');
     const [busy] = await tx.query<{ count: number }>(
       'SELECT COUNT(*)::int AS count FROM orders WHERE rider_id = $1 AND status = ANY($2::text[])',
       [riderId, RIDER_ACTIVE_STATUSES],
@@ -292,18 +296,6 @@ export async function claimOrder(db: Db, riderId: number, orderId: number): Prom
   });
 }
 
-export async function releaseOrder(db: Db, riderId: number, orderId: number): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [released] = await tx.query<{ status: OrderStatus }>(
-      `UPDATE orders SET rider_id = NULL, updated_at = now()
-       WHERE id = $1 AND rider_id = $2 AND status = ANY($3::text[]) RETURNING status`,
-      [orderId, riderId, RIDER_CLAIMABLE_STATUSES],
-    );
-    if (!released) throw conflict('This order can no longer be given back.');
-    await addEvent(tx, orderId, released.status, { id: riderId, role: 'rider' }, 'Rider gave the order back');
-  });
-}
-
 export async function assignRider(db: Db, orderId: number, riderId: number | null, actor: Viewer): Promise<void> {
   await db.transaction(async (tx) => {
     const [order] = await tx.query<OrderRow>('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [orderId]);
@@ -312,8 +304,13 @@ export async function assignRider(db: Db, orderId: number, riderId: number | nul
     if (riderId === null) {
       if (order.status === 'picked_up') throw conflict('The food is already with the rider. Assign another rider instead.');
     } else {
-      const [rider] = await tx.query("SELECT id FROM users WHERE id = $1 AND role = 'rider' AND status = 'active'", [riderId]);
+      const [rider] = await tx.query<{ break_started_at: Date | null }>(
+        `SELECT p.break_started_at FROM users u LEFT JOIN rider_profiles p ON p.user_id = u.id
+         WHERE u.id = $1 AND u.role = 'rider' AND u.status = 'active'`,
+        [riderId],
+      );
       if (!rider) throw notFound('Rider');
+      if (rider.break_started_at) throw conflict('This rider is on a break. Choose another rider.', 'on_break');
     }
     await tx.query('UPDATE orders SET rider_id = $2, updated_at = now() WHERE id = $1', [orderId, riderId]);
     await addEvent(tx, orderId, order.status, actor, riderId ? 'Delivery rider assigned' : 'Delivery rider removed');

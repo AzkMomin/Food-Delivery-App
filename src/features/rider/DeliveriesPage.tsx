@@ -1,16 +1,15 @@
 // The rider's home screen: go online, take orders, deliver them.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MapPin, Navigation, Phone, Store } from 'lucide-react';
+import { Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { LIMITS } from '../../../shared/constants.ts';
+import { LIMITS, type RiderStatus } from '../../../shared/constants.ts';
 import type { OrderDetail, RiderJob } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
-import { FormError, Switch, TextField } from '../../components/ui/Form.tsx';
-import { ConfirmDialog } from '../../components/ui/Modal.tsx';
-import { formatDistance, plural, timeAgo } from '../../lib/format.ts';
+import { FormError, TextField } from '../../components/ui/Form.tsx';
+import { formatDistance, formatTime, plural, timeAgo } from '../../lib/format.ts';
 import { directionsUrl } from '../../lib/geo.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
 import { playChime, unlockSound } from '../../lib/sound.ts';
@@ -18,14 +17,7 @@ import { useConfig, useMoney } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
-import { useGoOnline, useRiderProfile, type LocationState } from './useRider.ts';
-
-const LOCATION_TEXT: Record<LocationState, string> = {
-  off: 'Go online to receive orders.',
-  waiting: 'Finding your location…',
-  sharing: 'Sharing your location. Keep this page open while delivering.',
-  blocked: 'Location is off. Allow it in your browser so customers can track you.',
-};
+import { useRiderProfile, useSetRiderStatus } from './useRider.ts';
 
 export default function DeliveriesPage() {
   const { pending } = useRiderContext();
@@ -35,10 +27,11 @@ export default function DeliveriesPage() {
 }
 
 function Deliveries() {
-  const { location } = useRiderContext();
+  const { position } = useRiderContext();
   const profile = useRiderProfile();
-  const goOnline = useGoOnline();
-  const online = Boolean(profile.data?.profile.isOnline);
+  const setStatus = useSetRiderStatus(position);
+  const status = profile.data?.profile.status ?? 'offline';
+  const online = status === 'online';
 
   const active = useQuery({
     queryKey: ['rider-active'],
@@ -54,15 +47,49 @@ function Deliveries() {
   });
   useNewJobAlert(online ? jobs.data?.jobs : undefined);
   const activeCount = active.data?.orders.length ?? 0;
+  const busy = setStatus.isPending || !profile.data;
 
   return (
     <div className="stack">
-      <section className={`online-card ${online ? 'on' : ''}`}>
+      <section className={`online-card ${status === 'online' ? 'on' : status === 'break' ? 'paused' : ''}`}>
         <div>
-          <h1>{online ? 'You are online' : 'You are offline'}</h1>
-          <p>{LOCATION_TEXT[location]}</p>
+          <h1>{status === 'online' ? 'You are online' : status === 'break' ? 'You are on a break' : 'You are offline'}</h1>
+          <StatusLine status={status} breakStartedAt={profile.data?.profile.breakStartedAt ?? null} />
         </div>
-        <Switch label={online ? 'Online' : 'Offline'} checked={online} disabled={goOnline.isPending || !profile.data} onChange={(v) => goOnline.mutate(v)} />
+        <div className="online-actions">
+          {status === 'offline' && (
+            <Button size="lg" onClick={() => setStatus.mutate('online')} loading={busy && setStatus.variables === 'online'} disabled={busy}>
+              Go online
+            </Button>
+          )}
+          {status === 'online' && (
+            <>
+              <Button
+                variant="secondary"
+                icon={<Coffee size={17} aria-hidden="true" />}
+                onClick={() => setStatus.mutate('break')}
+                disabled={busy || activeCount > 0}
+                loading={busy && setStatus.variables === 'break'}
+              >
+                Take a break
+              </Button>
+              <Button variant="ghost" onClick={() => setStatus.mutate('offline')} disabled={busy || activeCount > 0}>
+                Go offline
+              </Button>
+            </>
+          )}
+          {status === 'break' && (
+            <>
+              <Button onClick={() => setStatus.mutate('online')} loading={busy && setStatus.variables === 'online'} disabled={busy}>
+                End break
+              </Button>
+              <Button variant="ghost" onClick={() => setStatus.mutate('offline')} disabled={busy}>
+                Go offline
+              </Button>
+            </>
+          )}
+        </div>
+        {status === 'online' && activeCount > 0 && <p className="online-note">Finish your current delivery to take a break or go offline.</p>}
       </section>
 
       <Loadable query={active}>
@@ -74,6 +101,10 @@ function Deliveries() {
           </>
         )}
       </Loadable>
+
+      {status === 'break' && activeCount === 0 && (
+        <EmptyState title="Enjoy your break" text="New orders are paused. Tap End break when you are ready to deliver again." />
+      )}
 
       {online && (
         <section className="stack">
@@ -99,6 +130,19 @@ function Deliveries() {
       )}
     </div>
   );
+}
+
+function StatusLine({ status, breakStartedAt }: { status: RiderStatus; breakStartedAt: string | null }) {
+  const now = useNow(30_000);
+  if (status === 'break' && breakStartedAt) {
+    const minutes = Math.max(0, Math.floor((now - new Date(breakStartedAt).getTime()) / 60_000));
+    return (
+      <p>
+        Since {formatTime(breakStartedAt)}, {minutes < 1 ? 'just now' : plural(minutes, 'minute')}. New orders are paused.
+      </p>
+    );
+  }
+  return <p>{status === 'online' ? 'Location on. New orders near you show up below. Keep this page open.' : 'Go online to start getting orders.'}</p>;
 }
 
 /** A short chime when a new order shows up. */
@@ -187,7 +231,7 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
   const money = useMoney();
   const toast = useToast();
   const refresh = useRefreshDeliveries();
-  const [releasing, setReleasing] = useState(false);
+  const { settings } = useConfig();
   const [otp, setOtp] = useState('');
   const pickedUp = order.status === 'picked_up';
   const collectCash = order.paymentMethod === 'cod' && order.paymentStatus !== 'paid';
@@ -282,25 +326,19 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
           <Button block size="lg" onClick={() => pickup.mutate()} loading={pickup.isPending} disabled={order.status === 'accepted'}>
             I have picked up the food
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setReleasing(true)}>
-            I can’t do this delivery
-          </Button>
         </div>
       )}
 
-      {releasing && (
-        <ConfirmDialog
-          title={`Give up order #${order.id}?`}
-          message="Another rider will be able to take it."
-          confirmLabel="Give up order"
-          danger
-          onClose={() => setReleasing(false)}
-          onConfirm={async () => {
-            await api.post(`/rider/orders/${order.id}/release`);
-            await refresh();
-          }}
-        />
-      )}
+      <p className="support-line">
+        <LifeBuoy size={16} aria-hidden="true" />
+        {settings.supportPhone ? (
+          <>
+            Problem with this order? <a href={`tel:${settings.supportPhone}`}>Call support</a>
+          </>
+        ) : (
+          'Problem with this order? Contact support.'
+        )}
+      </p>
     </article>
   );
 }

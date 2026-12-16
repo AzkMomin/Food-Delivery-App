@@ -1,6 +1,6 @@
 // The shape of the data that travels between the server and the website.
 
-import type { OrderStatus, PolicySlug, RestaurantStatus, Role, UserStatus, VehicleType } from './constants.ts';
+import type { OrderStatus, PolicySlug, RestaurantStatus, Role, UserStatus, VehicleType, RiderStatus } from './constants.ts';
 
 export interface User {
   id: number;
@@ -302,6 +302,9 @@ export interface OrderDetail {
 }
 
 export interface RiderProfile {
+  status: RiderStatus;
+  /** When the current break started, if on a break. */
+  breakStartedAt: string | null;
   isOnline: boolean;
   vehicleType: VehicleType;
   vehicleNumber: string;
