@@ -1610,3 +1610,6 @@
   margin-top: 0.15rem;
   color: var(--accent-text);
 }
+.order-row[class*='tone-'] {
+  border-left: 5px solid var(--tone);
+}

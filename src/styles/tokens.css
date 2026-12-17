@@ -37,6 +37,26 @@
   --danger-ink: #8c1a2a;
   --info-ink: #155487;
   --shadow-rgb: 74 38 20;
+  /* Order stages (src/lib/orderTone.ts): a strong colour for borders, a soft one for fills,
+     and an ink for text on the soft colour. */
+  --tone-new: #1e8e4e;
+  --tone-new-soft: #e6f6ec;
+  --tone-new-ink: #12663a;
+  --tone-accepted: #e8710a;
+  --tone-accepted-soft: #fff0e0;
+  --tone-accepted-ink: #8a3f00;
+  --tone-assigned: #7c4dda;
+  --tone-assigned-soft: #f1eafe;
+  --tone-assigned-ink: #4f2a9e;
+  --tone-picked: #e0b000;
+  --tone-picked-soft: #fff7cc;
+  --tone-picked-ink: #6b5200;
+  --tone-delivered: #1e8e4e;
+  --tone-delivered-soft: #e6f6ec;
+  --tone-delivered-ink: #12663a;
+  --tone-stopped: #c8283c;
+  --tone-stopped-soft: #fde8eb;
+  --tone-stopped-ink: #8c1a2a;
   --logo-face: #3b1f14;
   --art-dim: none;
   --hero-from: #fff3e2;
@@ -98,5 +118,23 @@
   --hero-to: #1f1916;
   --hero-glow: #4a2618;
 
+  --tone-new: #4cc480;
+  --tone-new-soft: #12301f;
+  --tone-new-ink: #86e2ab;
+  --tone-accepted: #ff9a3d;
+  --tone-accepted-soft: #3a2410;
+  --tone-accepted-ink: #ffc48f;
+  --tone-assigned: #a88bff;
+  --tone-assigned-soft: #2a1f47;
+  --tone-assigned-ink: #cdbdff;
+  --tone-picked: #f5cf3a;
+  --tone-picked-soft: #362d0c;
+  --tone-picked-ink: #f7e08a;
+  --tone-delivered: #4cc480;
+  --tone-delivered-soft: #12301f;
+  --tone-delivered-ink: #86e2ab;
+  --tone-stopped: #ff6b7d;
+  --tone-stopped-soft: #3b1720;
+  --tone-stopped-ink: #ffa4b0;
   color-scheme: dark;
 }

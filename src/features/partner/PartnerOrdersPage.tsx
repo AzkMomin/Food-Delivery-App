@@ -20,6 +20,7 @@ import { useConfig, useMoney } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { PartnerPending } from './PendingNotice.tsx';
 import { PARTNER_KEY, usePartnerRestaurant, type PartnerRestaurant } from './usePartnerRestaurant.ts';
+import { orderTone } from '../../lib/orderTone.ts';
 
 type Board = Page<OrderListItem> & { details: OrderDetail[] };
 
@@ -244,10 +245,10 @@ function Ticket({ order, now, children }: { order: OrderDetail; now: number; chi
   const money = useMoney();
   const waiting = minutesSince(order.placedAt, now);
   return (
-    <article className={`ticket-card status-${order.status} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}>
+    <article className={`ticket-card tone-${orderTone(order.status, Boolean(order.rider))} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}>
       <header>
         <strong>#{order.id}</strong>
-        <OrderStatusBadge status={order.status} />
+        <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
         <span className="muted small">{timeAgo(order.placedAt, now)}</span>
       </header>
       <ul className="ticket-items">
@@ -371,7 +372,7 @@ function PastOrders() {
                     <td data-label="Date" className="nowrap">{formatDateTime(order.placedAt)}</td>
                     <td data-label="Items">{order.itemsSummary}</td>
                     <td data-label="Status">
-                      <OrderStatusBadge status={order.status} />
+                      <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
                     </td>
                     <td data-label="Food total" className="num">
                       {money(order.total ?? 0)}

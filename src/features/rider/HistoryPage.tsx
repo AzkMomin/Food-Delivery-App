@@ -39,7 +39,7 @@ function History() {
                     {formatDateTime(order.placedAt)}, order value {money(order.total ?? 0)}
                   </span>
                 </div>
-                <OrderStatusBadge status={order.status} />
+                <OrderStatusBadge status={order.status} hasRider />
               </li>
             ))}
           </ul>

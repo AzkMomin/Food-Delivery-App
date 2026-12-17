@@ -24,7 +24,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return formatDate(iso);
 }
 
-export const formatDistance = (km: number | null) => (km === null ? '' : km < 1 ? `${Math.round(km * 1000)} m` : `${km} km`);
+export const formatDistance = (km: number | null) => (km === null ? '' : km < 1 ? `${Math.round(km * 1000)} m` : `${Math.round(km * 10) / 10} km`);
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 

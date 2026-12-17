@@ -1,7 +1,7 @@
 // The rider's home screen: go online, take orders, deliver them.
 import { Capacitor } from '@capacitor/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
+import { BellRing, CheckCircle2, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { LIMITS, type RiderStatus } from '../../../shared/constants.ts';
 import type { OrderDetail, RiderJob } from '../../../shared/types.ts';
@@ -14,12 +14,13 @@ import { FormError, TextField } from '../../components/ui/Form.tsx';
 import { formatDistance, formatTime, plural, timeAgo } from '../../lib/format.ts';
 import { distanceKm, routeUrl } from '../../lib/geo.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
-import { playChime, unlockSound } from '../../lib/sound.ts';
+import { playChime, startRing, stopRing, unlockSound } from '../../lib/sound.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
 import { useRiderProfile, useSetRiderStatus } from './useRider.ts';
+import { orderTone } from '../../lib/orderTone.ts';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
 
@@ -53,7 +54,7 @@ function Deliveries() {
     enabled: online && selfAssign,
   });
   useNewJobAlert(online && selfAssign ? jobs.data?.jobs : undefined);
-  useNewAssignmentAlert(active.data?.orders);
+  const [incoming, dismissIncoming] = useNewAssignmentAlert(active.data?.orders);
   const activeCount = active.data?.orders.length ?? 0;
   const busy = setStatus.isPending || !profile.data;
 
@@ -109,6 +110,8 @@ function Deliveries() {
           </>
         )}
       </Loadable>
+
+      {incoming && <IncomingOrder order={incoming} position={position()} onClose={dismissIncoming} />}
 
       {status === 'break' && activeCount === 0 && (
         <EmptyState title="Enjoy your break" text="New orders are paused. Tap End break when you are ready to deliver again." />
@@ -168,19 +171,74 @@ function StatusLine({ status, breakStartedAt }: { status: RiderStatus; breakStar
 }
 
 /** A chime and a message when the admin assigns a new order. */
-function useNewAssignmentAlert(orders: OrderDetail[] | undefined) {
-  const toast = useToast();
+/**
+ * When the admin gives this rider a new order: the phone rings and vibrates, and a
+ * full-screen card shows the order until the rider taps "Got it". If the app is in the
+ * background, the phone also shows a notification (Rider app).
+ */
+function useNewAssignmentAlert(orders: OrderDetail[] | undefined): [OrderDetail | null, () => void] {
   const known = useRef<Set<number> | null>(null);
+  const [incoming, setIncoming] = useState<OrderDetail | null>(null);
   useEffect(() => {
     if (!orders) return;
     const fresh = known.current ? orders.filter((o) => !known.current!.has(o.id)) : [];
     if (fresh.length) {
-      playChime();
-      toast.success(`New order #${fresh[0]!.id} assigned to you. Head to ${fresh[0]!.restaurant.name}.`);
-      if ('vibrate' in navigator) navigator.vibrate?.([200, 100, 200]);
+      setIncoming(fresh[0]!);
+      startRing();
+      if (document.visibilityState === 'hidden') void notifyInBackground(fresh[0]!);
     }
     known.current = new Set(orders.map((o) => o.id));
-  }, [orders, toast]);
+    // The order was taken away again (rider changed): stop ringing.
+    setIncoming((current) => (current && !orders.some((o) => o.id === current.id) ? (stopRing(), null) : current));
+  }, [orders]);
+  useEffect(() => stopRing, []);
+  const dismiss = () => {
+    stopRing();
+    setIncoming(null);
+  };
+  return [incoming, dismiss];
+}
+
+/** A phone notification with sound, for when the Rider app is not on screen. */
+async function notifyInBackground(order: OrderDetail) {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: 7000 + (order.id % 1000),
+          title: `New order #${order.id} for you`,
+          body: `Pick up at ${order.restaurant.name}. Open the app to see the route.`,
+        },
+      ],
+    });
+  } catch {
+    // Notifications not allowed: the ring plays when the app opens.
+  }
+}
+
+function IncomingOrder({ order, position, onClose }: { order: OrderDetail; position: { lat: number; lng: number } | null; onClose: () => void }) {
+  const shop = order.restaurant;
+  const away = position && shop.lat !== null && shop.lng !== null ? distanceKm(position, { lat: shop.lat, lng: shop.lng }) : null;
+  return (
+    <div className="incoming-order" role="alertdialog" aria-modal="true" aria-labelledby="incoming-title" aria-describedby="incoming-text">
+      <div className="incoming-card">
+        <span className="incoming-bell" aria-hidden="true">
+          <BellRing size={40} />
+        </span>
+        <h2 id="incoming-title">New order #{order.id}</h2>
+        <p id="incoming-text">
+          Pick up at <strong>{shop.name}</strong>
+          {away !== null ? `, ${formatDistance(away)} from you` : ''}.
+        </p>
+        <p className="muted small">{shop.address}</p>
+        <Button size="lg" onClick={onClose} autoFocus>
+          Got it
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** A short chime when a new order shows up. */
@@ -188,7 +246,7 @@ function useNewJobAlert(jobs: RiderJob[] | undefined) {
   const known = useRef<Set<number> | null>(null);
   useEffect(() => {
     const unlock = () => unlockSound();
-    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('pointerdown', unlock);
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
   useEffect(() => {
@@ -283,10 +341,10 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
   const away = me && target.lat !== null && target.lng !== null ? distanceKm(me, { lat: target.lat, lng: target.lng }) : null;
 
   return (
-    <article className="delivery-card">
+    <article className={`delivery-card tone-${orderTone(order.status, true)}`}>
       <header>
         <h2>Order #{order.id}</h2>
-        <OrderStatusBadge status={order.status} />
+        <OrderStatusBadge status={order.status} hasRider />
       </header>
 
       {order.riderCode && (

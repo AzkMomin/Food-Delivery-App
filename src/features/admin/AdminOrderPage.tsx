@@ -30,6 +30,7 @@ import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
 import { AssignRiderDialog } from './AssignRiderDialog.tsx';
+import { orderTone } from '../../lib/orderTone.ts';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
 
@@ -159,11 +160,11 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
         </div>
         <span className="row-actions">
           {refreshing && <RefreshCw size={16} className="spin muted" aria-label="Updating" />}
-          <OrderStatusBadge status={order.status} />
+          <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
         </span>
       </header>
 
-      <section className={`now-card status-${order.status}`} aria-live="polite">
+      <section className={`now-card tone-${orderTone(order.status, Boolean(order.rider))}`} aria-live="polite">
         <span className="now-label">Now</span>
         <strong>{STATUS_LABELS[order.status]}</strong>
         <p>{nowLine(order)}</p>
@@ -335,7 +336,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
         </aside>
       </div>
 
-      {assigning && <AssignRiderDialog order={order} onClose={() => setAssigning(false)} onDone={refresh} />}
+      {assigning && <AssignRiderDialog orderId={order.id} currentRiderId={order.rider?.id ?? null} onClose={() => setAssigning(false)} onDone={refresh} />}
       {asking && (
         <ConfirmDialog
           title={`${ACTION_LABELS[asking]} for order #${order.id}?`}

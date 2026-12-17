@@ -1,16 +1,19 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Search, UserRoundCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ORDER_STATUSES, STATUS_LABELS } from '../../../shared/constants.ts';
+import { isActiveStatus, ORDER_STATUSES, STATUS_LABELS } from '../../../shared/constants.ts';
 import type { OrderListItem, Page } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
+import { Button } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
 import { PageHeader, Pagination } from '../../components/ui/Misc.tsx';
 import { formatDateTime } from '../../lib/format.ts';
+import { orderTone } from '../../lib/orderTone.ts';
 import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
+import { AssignRiderDialog } from './AssignRiderDialog.tsx';
 
 export default function AdminOrdersPage() {
   const { settings } = useConfig();
@@ -26,6 +29,8 @@ export default function AdminOrdersPage() {
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = useDebounced(search.trim());
   const navigate = useNavigate();
+  const client = useQueryClient();
+  const [assigning, setAssigning] = useState<{ orderId: number; riderId: number | null } | null>(null);
 
   function update(changes: Record<string, string>) {
     setParams(
@@ -89,7 +94,7 @@ export default function AdminOrdersPage() {
                 </thead>
                 <tbody>
                   {items.map((order) => (
-                    <tr key={order.id} onClick={() => navigate(`/admin/orders/${order.id}`)}>
+                    <tr key={order.id} className={`table-order tone-${orderTone(order.status, Boolean(order.riderId))}`} onClick={() => navigate(`/admin/orders/${order.id}`)}>
                       <td data-label="Order">
                         <Link to={`/admin/orders/${order.id}`} onClick={(e) => e.stopPropagation()}>
                           #{order.id}
@@ -98,9 +103,26 @@ export default function AdminOrdersPage() {
                       <td data-label="Placed" className="nowrap">{formatDateTime(order.placedAt)}</td>
                       <td data-label="Restaurant">{order.restaurantName}</td>
                       <td data-label="Customer">{order.customerName}</td>
-                      <td data-label="Rider">{order.riderName ?? <span className="muted">Not assigned</span>}</td>
+                      <td data-label="Rider">
+                        <span className="rider-cell">
+                          {order.riderName ?? <span className="muted">Not assigned</span>}
+                          {isActiveStatus(order.status) && order.status !== 'picked_up' && (
+                            <Button
+                              size="sm"
+                              variant={order.riderId ? 'ghost' : 'secondary'}
+                              icon={<UserRoundCog size={15} />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAssigning({ orderId: order.id, riderId: order.riderId });
+                              }}
+                            >
+                              {order.riderId ? 'Change' : 'Assign rider'}
+                            </Button>
+                          )}
+                        </span>
+                      </td>
                       <td data-label="Status">
-                        <OrderStatusBadge status={order.status} />
+                        <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
                       </td>
                       {showTotals && (
                         <td data-label="Total" className="num">
@@ -118,6 +140,14 @@ export default function AdminOrdersPage() {
           )
         }
       </Loadable>
+      {assigning && (
+        <AssignRiderDialog
+          orderId={assigning.orderId}
+          currentRiderId={assigning.riderId}
+          onClose={() => setAssigning(null)}
+          onDone={() => Promise.all(['admin-orders', 'admin-order', 'admin-live', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })))}
+        />
+      )}
     </div>
   );
 }

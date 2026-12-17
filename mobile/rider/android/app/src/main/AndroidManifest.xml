@@ -41,4 +41,6 @@
          notification come from the background-geolocation plugin's own manifest. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the phone vibrate when a new order is given to the rider. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

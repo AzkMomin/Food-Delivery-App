@@ -12,6 +12,7 @@ import { EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../componen
 import { formatTime, freshness, plural } from '../../lib/format.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
+import { orderTone } from '../../lib/orderTone.ts';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
 
@@ -163,11 +164,11 @@ function LiveOrderCard({ order, now }: { order: LiveOrder; now: number }) {
   const step = latestStep(order);
   const rider = order.rider;
   return (
-    <li className={`live-order ${order.warning ? 'attention' : ''}`}>
+    <li className={`live-order tone-${orderTone(order.status, Boolean(order.rider))} ${order.warning ? 'attention' : ''}`}>
       <Link to={`/admin/orders/${order.id}`} className="live-order-link">
         <span className="live-order-top">
           <strong>#{order.id}</strong>
-          <OrderStatusBadge status={order.status} />
+          <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
           <span className="muted small">
             {step.label} at {formatTime(step.at)}
           </span>

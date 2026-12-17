@@ -302,17 +302,6 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.ticket-card.status-placed {
-  border-top-color: var(--marigold);
-}
-.ticket-card.status-accepted,
-.ticket-card.status-preparing {
-  border-top-color: var(--info);
-}
-.ticket-card.status-ready,
-.ticket-card.status-picked_up {
-  border-top-color: var(--accent-text);
-}
 .ticket-card.urgent {
   border-color: var(--danger-text);
   box-shadow: 0 0 0 3px var(--danger-soft);
@@ -1211,4 +1200,123 @@ ol.location-steps.single {
 .row-actions.align-end .field {
   flex: 1 1 220px;
   margin: 0;
+}
+
+/* Order cards wear their stage colour: a strong edge and a soft fill. */
+.ticket-card[class*='tone-'] {
+  border-color: var(--tone);
+  border-top-color: var(--tone);
+  background: var(--tone-soft);
+}
+.live-order[class*='tone-'] {
+  border-left-color: var(--tone);
+  background: var(--tone-soft);
+}
+.live-order.attention {
+  box-shadow: 0 0 0 2px var(--danger-text);
+}
+.delivery-card[class*='tone-'] {
+  border-top-color: var(--tone);
+}
+.delivery-card[class*='tone-'] > header {
+  margin: -1rem -1rem 0;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--tone-soft);
+}
+.now-card[class*='tone-'] {
+  border-left: 8px solid var(--tone);
+}
+.data-table tr.table-order td:first-child {
+  box-shadow: inset 4px 0 0 var(--tone);
+  padding-left: 0.9rem;
+}
+.data-table tr.table-order td {
+  background: color-mix(in srgb, var(--tone-soft) 70%, transparent);
+}
+@media (max-width: 759px) {
+  .data-table tr.table-order {
+    margin-bottom: 0.4rem;
+    padding: 0.7rem 0.8rem;
+    border-left: 5px solid var(--tone);
+    border-radius: var(--radius-sm);
+    background: var(--tone-soft);
+  }
+  .data-table tr.table-order td {
+    background: none;
+  }
+  .data-table tr.table-order td:first-child {
+    box-shadow: none;
+    padding-left: 0;
+  }
+}
+.rider-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+.rider-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.rider-filter .search-box {
+  flex: 1 1 240px;
+}
+
+/* Rider: a new order arrives, like an incoming call */
+.incoming-order {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(20 10 30 / 0.72);
+}
+.incoming-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(100%, 380px);
+  padding: 1.6rem 1.25rem 1.25rem;
+  border-top: 8px solid var(--tone-assigned);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+}
+.incoming-card h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.6rem;
+}
+.incoming-card p {
+  margin: 0;
+}
+.incoming-card .btn {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+.incoming-bell {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--tone-assigned-soft);
+  color: var(--tone-assigned);
+  animation: ring-shake 1.25s ease-in-out infinite;
+}
+@keyframes ring-shake {
+  0%, 50%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(-14deg); }
+  20%, 40% { transform: rotate(14deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .incoming-bell {
+    animation: none;
+  }
 }

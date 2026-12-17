@@ -827,3 +827,41 @@ textarea.input {
 .milestone-total {
   margin: 0.25rem 0 0;
 }
+
+/* ---------- Order stage colours (src/lib/orderTone.ts) ---------- */
+.tone-new {
+  --tone: var(--tone-new);
+  --tone-soft: var(--tone-new-soft);
+  --tone-ink: var(--tone-new-ink);
+}
+.tone-accepted {
+  --tone: var(--tone-accepted);
+  --tone-soft: var(--tone-accepted-soft);
+  --tone-ink: var(--tone-accepted-ink);
+}
+.tone-assigned {
+  --tone: var(--tone-assigned);
+  --tone-soft: var(--tone-assigned-soft);
+  --tone-ink: var(--tone-assigned-ink);
+}
+.tone-picked {
+  --tone: var(--tone-picked);
+  --tone-soft: var(--tone-picked-soft);
+  --tone-ink: var(--tone-picked-ink);
+}
+.tone-delivered {
+  --tone: var(--tone-delivered);
+  --tone-soft: var(--tone-delivered-soft);
+  --tone-ink: var(--tone-delivered-ink);
+}
+.tone-stopped {
+  --tone: var(--tone-stopped);
+  --tone-soft: var(--tone-stopped-soft);
+  --tone-ink: var(--tone-stopped-ink);
+}
+.badge-order {
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  box-shadow: inset 0 0 0 1px var(--tone);
+  font-weight: 700;
+}

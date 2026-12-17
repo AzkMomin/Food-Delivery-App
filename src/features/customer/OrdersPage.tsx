@@ -11,6 +11,7 @@ import { PageHeader, Pagination } from '../../components/ui/Misc.tsx';
 import { formatDateTime } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
+import { orderTone } from '../../lib/orderTone.ts';
 
 export default function OrdersPage() {
   const { settings } = useConfig();
@@ -33,12 +34,12 @@ export default function OrdersPage() {
             <>
               <ul className="order-list">
                 {items.map((order) => (
-                  <li key={order.id} className="panel order-row">
+                  <li key={order.id} className={`panel order-row tone-${orderTone(order.status, Boolean(order.riderId))}`}>
                     <FoodArt src={order.restaurantImageUrl} name={order.restaurantName} hints={order.restaurantCuisines} />
                     <div className="order-row-main">
                       <div className="order-row-title">
                         <h2>{order.restaurantName}</h2>
-                        <OrderStatusBadge status={order.status} />
+                        <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
                       </div>
                       <p>{order.itemsSummary}</p>
                       <p className="muted small">

@@ -6,6 +6,7 @@ import { STATUS_LABELS, type OrderStatus } from '../../../shared/constants.ts';
 import { errorMessage } from '../../api/client.ts';
 import { BowlMark } from '../Logo.tsx';
 import { Button } from './Button.tsx';
+import { orderTone, RIDER_ASSIGNED_LABEL } from '../../lib/orderTone.ts';
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
@@ -73,17 +74,9 @@ export function Badge({ tone = 'grey', children }: { tone?: Tone; children: Reac
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-const STATUS_TONES: Record<OrderStatus, Tone> = {
-  placed: 'amber',
-  accepted: 'blue',
-  preparing: 'blue',
-  ready: 'amber',
-  picked_up: 'blue',
-  delivered: 'green',
-  cancelled: 'red',
-  rejected: 'red',
-};
-
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  return <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>;
+/** The order's stage in its colour (see src/lib/orderTone.ts). */
+export function OrderStatusBadge({ status, hasRider = false }: { status: OrderStatus; hasRider?: boolean }) {
+  const tone = orderTone(status, hasRider);
+  const label = tone === 'assigned' && status !== 'ready' ? RIDER_ASSIGNED_LABEL : STATUS_LABELS[status];
+  return <span className={`badge badge-order tone-${tone}`}>{label}</span>;
 }
