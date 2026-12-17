@@ -10,7 +10,7 @@ import { createApp } from './app.ts';
 import { runMigrations } from './db/migrate.ts';
 import { createPgDb } from './db/pg.ts';
 import { readEnv } from './env.ts';
-import { DEMO_ACCOUNTS, seedDemoData } from './seed/demo.ts';
+import { DEMO_ACCOUNTS, removeDemoData, seedDemoData } from './seed/demo.ts';
 
 try {
   process.loadEnvFile('.env');
@@ -53,6 +53,8 @@ await runMigrations(db, (message) => console.log(`[db] ${message}`));
 const demoMode = process.env.DEMO_MODE === 'true';
 const demo = demoMode || (!production && !databaseUrl && process.env.SEED_DEMO !== 'false');
 if (demo && (await seedDemoData(db, { besideRealData: demoMode }))) console.log('[db] Added demo restaurants, orders and accounts.');
+// On a server with demo mode off, no demo accounts or restaurants should be left.
+if (!demo && production && (await removeDemoData(db))) console.log('[db] Removed the demo data (DEMO_MODE is off).');
 
 const env = readEnv(process.env, {
   isProduction: production,

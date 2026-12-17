@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ORDER_STATUSES, STATUS_LABELS } from '../../../shared/constants.ts';
 import type { OrderListItem, Page } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
@@ -11,7 +11,6 @@ import { formatDateTime } from '../../lib/format.ts';
 import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
-import { OrderDialog } from './OrderDialog.tsx';
 
 export default function AdminOrdersPage() {
   const { settings } = useConfig();
@@ -26,7 +25,7 @@ export default function AdminOrdersPage() {
   const page = Number(params.get('page')) || 1;
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = useDebounced(search.trim());
-  const [openId, setOpenId] = useState<number | null>(null);
+  const navigate = useNavigate();
 
   function update(changes: Record<string, string>) {
     setParams(
@@ -90,11 +89,11 @@ export default function AdminOrdersPage() {
                 </thead>
                 <tbody>
                   {items.map((order) => (
-                    <tr key={order.id} onClick={() => setOpenId(order.id)}>
+                    <tr key={order.id} onClick={() => navigate(`/admin/orders/${order.id}`)}>
                       <td data-label="Order">
-                        <button type="button" className="link-button" onClick={() => setOpenId(order.id)}>
+                        <Link to={`/admin/orders/${order.id}`} onClick={(e) => e.stopPropagation()}>
                           #{order.id}
-                        </button>
+                        </Link>
                       </td>
                       <td data-label="Placed" className="nowrap">{formatDateTime(order.placedAt)}</td>
                       <td data-label="Restaurant">{order.restaurantName}</td>
@@ -119,8 +118,6 @@ export default function AdminOrdersPage() {
           )
         }
       </Loadable>
-
-      {openId !== null && <OrderDialog id={openId} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

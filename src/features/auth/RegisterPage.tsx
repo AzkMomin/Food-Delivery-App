@@ -14,6 +14,8 @@ export default function RegisterPage() {
   const form = useSignupForm('/auth/register', { name: '', email: '', phone: '', password: '' });
   usePageTitle('Create account', settings.appName);
 
+  // A new customer is asked about location and tastes first; someone already signed in goes on.
+  if (user && form.done) return <Navigate to={`/welcome${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`} replace />;
   if (user) return <Navigate to={pathAfterSignIn(user.role, params.get('next'))} replace />;
 
   return (

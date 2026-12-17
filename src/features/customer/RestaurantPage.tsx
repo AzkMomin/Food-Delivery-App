@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Clock, Heart, MapPin, Search, ShoppingBag, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { SPICE_LABELS } from '../../../shared/constants.ts';
 import type { MenuItem, RestaurantDetail, Review } from '../../../shared/types.ts';
 import { api, ApiError } from '../../api/client.ts';
 import { FoodArt } from '../../components/food/FoodArt.tsx';
@@ -185,6 +186,7 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
                       <div className="dish-tags">
                         <VegMark veg={item.isVeg} />
                         {item.isBestseller && <Badge tone="amber">Bestseller</Badge>}
+                        {item.spice && <Badge tone={item.spice === 'hot' ? 'red' : 'grey'}>{SPICE_LABELS[item.spice]}</Badge>}
                       </div>
                       <h3>{item.name}</h3>
                       <p className="price">{money(item.price)}</p>

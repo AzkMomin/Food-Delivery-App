@@ -8,8 +8,8 @@ import { badRequest, forbidden, HttpError, unauthorized } from '../lib/errors.ts
 import { isDemoEmail } from '../lib/demo.ts';
 import { hashPassword, verifyPassword } from '../lib/password.ts';
 import { clearRateLimit, rateLimit } from '../lib/rateLimit.ts';
-import { readJson, zEmail, zFssai, zName, zOptionalText, zPassword, zPhone, zPincode, zText } from '../lib/validate.ts';
-import { appKind, currentUser, endSession, startSession } from '../middleware/auth.ts';
+import { readJson, zEmail, zFssai, zLat, zLng, zName, zOptionalText, zPassword, zPhone, zPincode, zText } from '../lib/validate.ts';
+import { appKind, currentUser, endSession, riderMayWorkHere, startSession } from '../middleware/auth.ts';
 import { createRestaurant } from '../services/restaurants.ts';
 import { getSettings } from '../services/settings.ts';
 import { createUser, findUserByEmail, findUserById, setPassword, toSessionUser, toUser } from '../services/users.ts';
@@ -33,6 +33,9 @@ const partnerSchema = z.object({
   pincode: zPincode,
   cuisines: z.array(zText('Cuisine', 30)).min(1, 'Choose at least one cuisine').max(6),
   fssaiNumber: zFssai,
+  /** Where the restaurant is, so riders can find it (must be inside the delivery area). */
+  lat: zLat,
+  lng: zLng,
 });
 
 // Slows down bots creating accounts. Skipped if the host does not tell us the visitor's address.
@@ -80,8 +83,8 @@ authRoutes.post('/register/restaurant', async (c) => {
         city: input.city,
         pincode: input.pincode,
         fssaiNumber: input.fssaiNumber,
-        lat: null,
-        lng: null,
+        lat: input.lat,
+        lng: input.lng,
         imageUrl: '',
         offerText: '',
         costForTwo: 0,
@@ -126,8 +129,8 @@ authRoutes.post('/login', async (c) => {
     const right = appForRole(user.role);
     throw new HttpError(403, 'wrong_app', `This is ${articleFor(ROLE_LABELS[user.role])} ${ROLE_LABELS[user.role].toLowerCase()} account. Please use the ${APP_NAMES[right]} app${right === 'rider' ? '' : ' or the website'}.`, { app: right });
   }
-  if (!app && user.role === 'rider' && !(await getSettings(c.var.db)).riderWebAccess) {
-    throw new HttpError(403, 'use_rider_app', 'Riders work in the Wahh! Zaika Rider app. Download it on your phone and log in there.');
+  if (!app && user.role === 'rider' && !(await riderMayWorkHere(c, (await getSettings(c.var.db)).riderWebAccess))) {
+    throw new HttpError(403, 'use_rider_app', 'On Android, riders work in the Wahh! Zaika Rider app. Download it on your phone and log in there.');
   }
   if (input.role && input.role !== user.role) {
     const label = ROLE_LABELS[user.role];

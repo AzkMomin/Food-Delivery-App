@@ -2,6 +2,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { SPICE_LABELS, SPICE_LEVELS, type SpiceLevel } from '../../../shared/constants.ts';
 import { fromPaise, toPaise } from '../../../shared/money.ts';
 import type { MenuCategory, MenuItem, OptionGroup } from '../../../shared/types.ts';
 import { api, errorMessage, fieldErrors } from '../../api/client.ts';
@@ -59,6 +60,7 @@ export function DishDialog({
     isAvailable: item?.isAvailable ?? true,
     isBestseller: item?.isBestseller ?? false,
     imageUrl: item?.imageUrl ?? '',
+    spice: (item?.spice ?? '') as SpiceLevel | '',
   });
   const [groups, setGroups] = useState<GroupDraft[]>(() => item?.optionGroups.map(toDraft) ?? []);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -125,6 +127,20 @@ export function DishDialog({
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="How spicy is it?"
+          optional
+          hint="Helps us suggest it to customers who like that taste."
+          value={form.spice}
+          onChange={(e) => set('spice', e.target.value as SpiceLevel | '')}
+        >
+          <option value="">Not spicy or not sure</option>
+          {SPICE_LEVELS.map((level) => (
+            <option key={level} value={level}>
+              {SPICE_LABELS[level]}
             </option>
           ))}
         </SelectField>

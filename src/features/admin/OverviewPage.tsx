@@ -8,6 +8,7 @@ import { plural } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
 import { useOverview } from './AdminLayout.tsx';
+import { LiveBoard } from './LiveBoard.tsx';
 
 function tasks(o: AdminOverview) {
   return [
@@ -31,6 +32,7 @@ export default function OverviewPage() {
             {!settings.acceptingOrders && (
               <p className="notice notice-amber">The store is paused and is not taking new orders. An owner can resume it in Settings.</p>
             )}
+            <LiveBoard />
             <div className="stats">
               <StatTile label="Orders today" value={overview.ordersToday} />
               <StatTile label="Delivered today" value={overview.deliveredToday} />

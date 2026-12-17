@@ -2,16 +2,20 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import type { Db } from '../server/db/types.ts';
-import { client, fails, ok, startTestApp, type TestApp } from './helpers.ts';
+import { changeSettings, client, fails, ok, startTestApp, type TestApp } from './helpers.ts';
 
 let db: Db;
 let app: TestApp;
-before(async () => ({ db, app } = await startTestApp()));
+before(async () => {
+  ({ db, app } = await startTestApp());
+  // These tests are about the rider's own rules, so riders pick their own orders here.
+  await changeSettings(app, { riderSelfAssign: true });
+});
 after(() => db.close());
 
 let ip = 0;
 const newClient = () => client(app, `10.5.0.${++ip}`);
-const HERE = { lat: 18.53, lng: 73.88 };
+const HERE = { lat: 19.2965, lng: 73.0747 };
 
 async function newRider(email: string) {
   const admin = await newClient().login('admin@demo.com');
@@ -24,7 +28,17 @@ async function acceptedOrder(tag: string) {
   const customer = newClient();
   ok(await customer.post('/auth/register', { name: 'Hungry', email: `${tag}@eat.com`, phone: '9811122233', password: 'password123' }), 201);
   const { address } = ok(
-    await customer.post('/me/addresses', { label: 'Home', recipientName: 'Hungry', phone: '9811122233', line1: '1 Road', line2: '', city: 'Pune', pincode: '411001', lat: 18.539, lng: 73.889 }),
+    await customer.post('/me/addresses', {
+      label: 'Home',
+      recipientName: 'Hungry',
+      phone: '9811122233',
+      line1: '1 Road',
+      line2: '',
+      city: 'Bhiwandi',
+      pincode: '421302',
+      lat: 19.301,
+      lng: 73.0793,
+    }),
     201,
   );
   const { restaurant } = ok(await newClient().get('/restaurants/spice-route-kitchen'));
@@ -56,11 +70,16 @@ describe('riders', () => {
     ok(await rider.post(`/rider/orders/${id}/claim`));
 
     const partner = await newClient().login('partner@demo.com');
-    ok(await partner.post(`/partner/orders/${id}/status`, { status: 'preparing' }));
+    ok(
+      await partner.post(`/partner/orders/${id}/status`, {
+        status: 'preparing',
+      }),
+    );
+    const code = ok(await partner.get(`/partner/orders/${id}`)).order.pickupCode;
     await makeLocationOld('loc@ride.com');
-    fails(await rider.post(`/rider/orders/${id}/pickup`), 409, 'location_required');
+    fails(await rider.post(`/rider/orders/${id}/pickup`, { code }), 409, 'location_required');
     ok(await rider.post('/rider/location', HERE));
-    ok(await rider.post(`/rider/orders/${id}/pickup`));
+    ok(await rider.post(`/rider/orders/${id}/pickup`, { code }));
   });
 
   test('cannot cancel or give back an order', async () => {
@@ -119,9 +138,32 @@ describe('riders', () => {
     ok(await owner.put('/owner/settings', { ...settings, riderWebAccess: false }));
   });
 
+  test('iPhone riders use the website, because there is no iPhone app yet', async () => {
+    const iphone = {
+      'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/131.0 Mobile/15E148 Safari/604.1',
+    };
+    const res = await newClient().send('POST', '/auth/login', { email: 'rider@demo.com', password: 'demo1234', role: 'rider' }, iphone);
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    // iPads report a Mac browser, so the page tells the server it runs on iOS.
+    const ipad = await newClient().send(
+      'POST',
+      '/auth/login',
+      { email: 'rider@demo.com', password: 'demo1234', role: 'rider' },
+      { 'x-client-os': 'ios' },
+    );
+    assert.equal(ipad.status, 200, JSON.stringify(ipad.data));
+  });
+
   test('each app accepts only its own people', async () => {
     fails(await newClient().asApp('customer').post('/auth/login', { email: 'owner@demo.com', password: 'demo1234' }), 403, 'wrong_app');
-    fails(await newClient().asApp('partner').post('/auth/login', { email: 'customer@demo.com', password: 'demo1234' }), 403, 'wrong_app');
+    fails(
+      await newClient().asApp('partner').post('/auth/login', {
+        email: 'customer@demo.com',
+        password: 'demo1234',
+      }),
+      403,
+      'wrong_app',
+    );
     const wrong = fails(await newClient().asApp('partner').post('/auth/login', { email: 'rider@demo.com', password: 'demo1234' }), 403, 'wrong_app');
     assert.equal(wrong.details.app, 'rider');
     for (const email of ['partner@demo.com', 'admin@demo.com', 'owner@demo.com']) await newClient().asApp('partner').login(email);

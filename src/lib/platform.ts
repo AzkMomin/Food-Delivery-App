@@ -24,3 +24,19 @@ export function mediaUrl(url: string | null | undefined): string | null {
 export function websiteUrl(path: string): string {
   return `${API_ORIGIN}${path}`;
 }
+
+/** An iPhone or iPad browser (iPads say they are Macs, but have a touch screen). */
+export const IS_IOS =
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+/** An Android phone or tablet. */
+export const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
+/**
+ * Riders may work on this website: the owner allowed it, or this is an iPhone
+ * (there is no iPhone Rider app yet). Android riders use the Rider app.
+ */
+export function riderWebAllowed(riderWebAccess: boolean): boolean {
+  return APP_KIND !== null || riderWebAccess || IS_IOS;
+}

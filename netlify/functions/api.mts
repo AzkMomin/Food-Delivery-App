@@ -5,7 +5,7 @@ import pg from 'pg';
 import { createApp } from '../../server/app.ts';
 import { createPgDb, type PgPoolLike } from '../../server/db/pg.ts';
 import { readEnv } from '../../server/env.ts';
-import { DEMO_ACCOUNTS, seedDemoData } from '../../server/seed/demo.ts';
+import { DEMO_ACCOUNTS, removeDemoData, seedDemoData } from '../../server/seed/demo.ts';
 
 // DEMO_MODE=true adds the demo accounts and restaurants, for trying the app.
 // Never on the site real customers use: see "Demo mode" in README.md.
@@ -26,6 +26,11 @@ function getApp() {
       app = null; // try again on the next request
       throw error;
     });
+  } else {
+    // Demo mode is off: make sure no demo accounts or restaurants are left.
+    demoReady = removeDemoData(db)
+      .then((removed) => removed && console.log('[api] Removed the demo data (DEMO_MODE is off).'))
+      .catch((error) => console.error('[api] Could not remove the demo data:', error));
   }
   app = createApp({ db, env: readEnv(process.env, { isProduction: true, demoAccounts: demoMode ? DEMO_ACCOUNTS : null }) });
   return app;

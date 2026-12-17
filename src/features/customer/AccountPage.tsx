@@ -11,6 +11,7 @@ import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
 import { AccountSettings } from '../shared/AccountSettings.tsx';
 import { addressText, AddressDialog } from './AddressDialog.tsx';
+import { FoodPreferences } from './FoodPreferences.tsx';
 
 export default function AccountPage() {
   const { settings } = useConfig();
@@ -18,6 +19,7 @@ export default function AccountPage() {
   return (
     <div>
       <PageHeader title="My account" />
+      <FoodPreferences />
       <Addresses />
       <AccountSettings />
     </div>

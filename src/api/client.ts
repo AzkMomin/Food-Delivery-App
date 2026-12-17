@@ -1,6 +1,6 @@
 // The single place where the website and the phone apps talk to the server.
 import { APP_HEADER } from '../../shared/constants.ts';
-import { API_ORIGIN, APP_KIND } from '../lib/platform.ts';
+import { API_ORIGIN, APP_KIND, IS_IOS } from '../lib/platform.ts';
 import { saveSession, sessionToken } from '../lib/session.ts';
 
 export class ApiError extends Error {
@@ -42,6 +42,8 @@ interface Options {
 export async function request<T>(path: string, { method, body, file, signal }: Options = {}): Promise<T> {
   // The server refuses changes that lack this header (protects against forged requests).
   const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+  // iPhone riders use the website; this tells the server (iPads look like Macs otherwise).
+  if (IS_IOS && !APP_KIND) headers['X-Client-OS'] = 'ios';
   // The phone apps say which app they are and sign in with a token instead of a cookie.
   if (APP_KIND) {
     headers[APP_HEADER] = APP_KIND;
@@ -92,5 +94,5 @@ export const api = {
   post: <T = { ok: true }>(path: string, body: unknown = {}) => request<T>(path, { method: 'POST', body }),
   put: <T = { ok: true }>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body }),
   patch: <T = { ok: true }>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body }),
-  delete: <T = { ok: true }>(path: string) => request<T>(path, { method: 'DELETE' }),
+  delete: <T = { ok: true }>(path: string, body?: unknown) => request<T>(path, { method: 'DELETE', body }),
 };

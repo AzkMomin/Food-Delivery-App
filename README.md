@@ -13,7 +13,7 @@ it later, see [Change the name and logo](#change-the-name-and-logo).
 | --- | --- | --- | --- |
 | Customer | `/` | Browse, search, order, track, rate, reorder | Their own bills |
 | Restaurant partner | `/partner` | Accept orders, manage the menu, open or close | Only their own restaurant's sales |
-| Delivery rider | Wahh! Zaika Rider app only | Go online, take orders, deliver with a 4-digit code | Only their own earnings and cash |
+| Delivery rider | Rider app on Android, website on iPhone | Go online, get orders from an admin, pick up and deliver with 4-digit codes | Only their own earnings and cash |
 | Admin | `/admin` | Orders, restaurants, riders, customers, coupons, reviews | Single order bills, no totals or reports |
 | Owner | `/admin` and `/owner` | Everything an admin does, plus sales, payouts, staff, settings | Everything |
 
@@ -21,8 +21,32 @@ These limits are enforced by the server, not only hidden on screen.
 
 **Phone apps.** There are three Android and iPhone apps: Wahh! Zaika (customers), Wahh! Zaika
 Rider and Wahh! Zaika Partner (restaurants, admins, owners). Customers and partners can use
-the app or the website. Riders use only the Rider app, because it keeps sharing location
-while the phone is locked. How to test and publish them: [mobile/README.md](mobile/README.md).
+the app or the website. Android riders use the Rider app, because it keeps sharing location
+while the phone is locked. iPhone riders use the website in Safari or Chrome until there is
+an iPhone app; there, location is shared only while the page is open, so they keep it open.
+How to test and publish the apps: [mobile/README.md](mobile/README.md).
+
+### How an order travels
+
+1. **Delivery area.** Orders are taken only for addresses inside the delivery area (Bhiwandi,
+   6 km from the centre at first; Owner > Settings > Delivery area). Restaurants must be
+   inside it too. Customers must turn on location while using the app to order.
+2. **New customers** are asked for location, then veg / non-veg, then the tastes they love
+   (hot and spicy, medium, mild, tangy, creamy, crispy, cheesy, sweet, healthy) and which
+   meal-time suggestions they want. The home page and the notifications use these answers.
+3. **The restaurant accepts.** An admin assigns a rider (Admin > Overview shows every order in
+   progress, the riders online, their phone numbers and their location on a map). An admin
+   can change the rider at any time, with a reason. Owners can let riders take orders
+   themselves instead (Owner > Settings > Giving orders to riders).
+4. **Pickup code.** The restaurant's screen shows a 4-digit pickup code. The rider types it to
+   pick up. If that does not work, the restaurant types the rider's own code instead.
+5. **Delivery code.** The customer's app shows a 4-digit delivery code. The rider types it at
+   the door. If that does not work, the customer types the rider's code instead. Wrong codes
+   are counted, and after 5 wrong tries the code is locked for 15 minutes.
+6. **Times.** Every step is saved with its time: assigned, reached the restaurant, picked up,
+   reached the customer, delivered, and how long each part took. Admins see them with the
+   rider's path on the order page. The customer sees the rider on the map once the food is
+   picked up.
 
 Riders can go online, take a break (new orders pause; only with no delivery in hand) or go
 offline. A rider cannot cancel or give back an order they took: they call support, and an
@@ -33,7 +57,7 @@ in is needed to place an order. The login page first asks who you are (customer,
 restaurant partner, rider, admin or owner), and the server checks that the account
 really has that role before opening its dashboard.
 
-- Restaurants and riders sign up on the website and wait until an admin approves them.
+- Restaurants and riders sign up (website or app) and wait until an admin approves them.
 - Only an owner can create admins and other owners (Owner > Staff).
 
 ## Run it on your computer
@@ -94,10 +118,11 @@ of them). Your own owner
 account keeps working as before.
 
 **Never use demo mode on the site your real customers use.** Anyone who can open
-the site can log in as the demo owner and see everything. To switch it off, delete
-`DEMO_MODE` and deploy again: the demo accounts then stop working. The demo
-restaurants and orders stay in the database, so for your real launch create a new
-Netlify project, which starts with an empty database.
+the site can log in as the demo owner and see everything. To switch it off, set
+`DEMO_MODE` to `false` (or delete it) and deploy again. The site then deletes the demo
+accounts, demo restaurants, their orders and the demo coupons when it starts. Accounts and
+restaurants you created yourself stay. To also delete your own test orders, restaurants,
+customers and riders, use Owner > Settings > **Start fresh after testing**.
 
 ### What Netlify costs (checked December 2026)
 
@@ -151,14 +176,20 @@ This is general information, not legal or tax advice.
 ## What is not included yet
 
 - **Online payment.** Orders are cash on delivery.
-- **SMS or email messages.** Restaurant and rider screens refresh by themselves and
-  play a sound for new orders, so they need to stay open.
+- **SMS or email messages.** Codes are shown in the apps (and in notifications), not sent
+  by SMS. Restaurant and rider screens refresh by themselves and play a sound for new
+  orders, so they need to stay open.
 - **"Forgot password" by email.** An admin resets passwords for customers, riders and
   restaurants. An owner resets staff passwords.
-- **Push notifications for new orders.** The Rider app keeps sharing location with the phone
-  locked, but new orders show up (with a sound) only while an app is open. The rider app works
-  only while location is on: without it, the screens lock and the server refuses to go online,
-  take, pick up or deliver orders.
+- **Push notifications for riders and restaurants.** New orders show up (with a sound) only
+  while their app or page is open. The rider app works only while location is on: without
+  it, the screens lock and the server refuses to go online, take, pick up or deliver orders.
+- **Customer notifications** (meal-time suggestions, order accepted, rider on the way with the
+  delivery code, delivered) work in Chrome on Android and computers, in the customer app, and
+  on iPhone only when the site is added to the Home Screen (iOS 16.4 or later). Suggestions go
+  out at 8:30, 12:30, 17:30 and 20:30 (Asia/Kolkata), from `netlify/functions/meal-alerts.mts`.
+  The keys for them are made from `JWT_SECRET`; set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`
+  only if you want your own.
 - **Apps in Google Play and the App Store.** Test versions are ready (see mobile/README.md);
   publishing needs your own Google Play and Apple Developer accounts.
 
@@ -225,6 +256,9 @@ tests/           Automated tests for sign-in, access, orders and content
 - Logo: the smiling, lip-licking bowl is drawn in `src/components/Logo.tsx` (the website) and
   `scripts/make-app-icons.py` (favicon, website icons, phone app icons and splash screens).
   After changing it, run `python3 scripts/make-app-icons.py`.
+- Food drawings (used when a dish or restaurant has no photo) are in `scripts/food_art.py`.
+  After changing them, run `python3 scripts/make-food-art.py` and
+  `python3 scripts/make-notify-images.py` (the pictures in meal-time notifications).
 - Colors: `src/styles/tokens.css`. The first block is light mode, the `data-theme='dark'` block is
   dark mode. People switch with the sun/moon button at the top right; it starts from their
   device setting and is remembered on that device.

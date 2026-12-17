@@ -1,5 +1,6 @@
 import { Link, Navigate } from 'react-router';
 import { homePathFor } from '../../../shared/constants.ts';
+import { LocationField } from '../../components/map/LocationField.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { FormError, PasswordField, TextField } from '../../components/ui/Form.tsx';
 import { usePageTitle } from '../../lib/hooks.ts';
@@ -23,6 +24,8 @@ export default function PartnerSignupPage() {
     pincode: '',
     fssaiNumber: '',
     cuisines: [] as string[],
+    lat: null as number | null,
+    lng: null as number | null,
   });
   usePageTitle('List your restaurant', settings.appName);
 
@@ -48,6 +51,16 @@ export default function PartnerSignupPage() {
           <div className="span-2">
             <CuisinePicker value={form.values.cuisines} onChange={(v) => form.set('cuisines', v)} error={form.errors.cuisines} />
           </div>
+          <LocationField
+            className="span-2"
+            what="the restaurant"
+            value={form.values.lat !== null && form.values.lng !== null ? { lat: form.values.lat, lng: form.values.lng } : null}
+            onChange={(point) => {
+              form.set('lat', point.lat);
+              form.set('lng', point.lng);
+            }}
+            error={form.errors.lat}
+          />
         </fieldset>
         <FormError message={form.formError} />
         <Button type="submit" size="lg" block loading={form.pending}>

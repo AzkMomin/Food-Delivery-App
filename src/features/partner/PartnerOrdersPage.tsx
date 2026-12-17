@@ -8,7 +8,7 @@ import { api, errorMessage } from '../../api/client.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
-import { Switch } from '../../components/ui/Form.tsx';
+import { FormError, Switch, TextField } from '../../components/ui/Form.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { PageHeader, Pagination, Segmented } from '../../components/ui/Misc.tsx';
 import { formatDateTime, minutesSince, timeAgo } from '../../lib/format.ts';
@@ -122,7 +122,8 @@ function useNewOrderAlert(orders: OrderDetail[] | undefined) {
 function LiveBoard() {
   const client = useQueryClient();
   const toast = useToast();
-  const [tab, setTab] = useState<(typeof COLUMNS)[number]['key']>('new');
+  // On phones one column shows at a time: the first one with orders, until the cook picks a tab.
+  const [picked, setPicked] = useState<(typeof COLUMNS)[number]['key'] | null>(null);
   const [asking, setAsking] = useState<{ order: OrderDetail; status: 'rejected' | 'cancelled' } | null>(null);
   const now = useNow(30_000);
   const query = useQuery({
@@ -136,6 +137,11 @@ function LiveBoard() {
   const refresh = () => client.invalidateQueries({ queryKey: ['partner-orders'] });
   const change = useMutation({
     mutationFn: ({ id, status, reason }: { id: number; status: OrderStatus; reason?: string }) => api.post(`/partner/orders/${id}/status`, { status, reason }),
+    // On a phone only one column shows: follow the order to its new column.
+    onSuccess: (_, { status }) => {
+      const column = COLUMNS.find((c) => c.statuses.includes(status));
+      if (column) setPicked(column.key);
+    },
     onError: (error) => toast.error(errorMessage(error)),
     onSettled: refresh,
   });
@@ -181,13 +187,14 @@ function LiveBoard() {
     <Loadable query={query}>
       {({ details }) => {
         const inColumn = (statuses: OrderStatus[]) => details.filter((o) => statuses.includes(o.status)).sort((a, b) => a.id - b.id);
+        const tab = picked ?? COLUMNS.find((c) => inColumn(c.statuses).length)?.key ?? 'new';
         return (
           <>
             <div className="board-tools">
               <Segmented
                 label="Order stage"
                 value={tab}
-                onChange={setTab}
+                onChange={setPicked}
                 options={COLUMNS.map((c) => ({ value: c.key, label: c.tab, count: inColumn(c.statuses).length }))}
               />
               <Button variant="ghost" size="sm" icon={alerts.soundOn ? <Bell size={16} /> : <BellOff size={16} />} onClick={alerts.toggle}>
@@ -261,7 +268,11 @@ function Ticket({ order, now, children }: { order: OrderDetail; now: number; chi
       </p>
       {order.rider ? (
         <p className="ticket-rider small">
-          Rider: {order.rider.name}
+          <span>
+            Rider: <strong>{order.rider.name}</strong>
+            {order.rider.vehicleNumber ? `, ${order.rider.vehicleNumber}` : ''}
+            <span className="block muted">{order.milestones.reachedRestaurantAt ? 'Rider is here' : 'Rider is on the way to you'}</span>
+          </span>
           {order.rider.phone && (
             <a href={`tel:${order.rider.phone}`} aria-label={`Call rider ${order.rider.name}`}>
               <Phone size={14} aria-hidden="true" /> Call
@@ -269,10 +280,64 @@ function Ticket({ order, now, children }: { order: OrderDetail; now: number; chi
           )}
         </p>
       ) : (
-        order.status !== 'placed' && <p className="muted small">Waiting for a rider to accept</p>
+        order.status !== 'placed' && <p className="muted small">Waiting for a rider to be assigned</p>
       )}
+      {order.pickupCode && order.rider && order.status !== 'placed' && (
+        <div className="pickup-code">
+          <span>Pickup code</span>
+          <strong>{order.pickupCode}</strong>
+          <p className="small">Tell this code to the rider when you hand over the food. The rider types it to pick up.</p>
+        </div>
+      )}
+      {order.rider && order.status !== 'placed' && order.status !== 'picked_up' && <HandoverWithRiderCode order={order} />}
       {children && <footer>{children}</footer>}
     </article>
+  );
+}
+
+/** If the rider cannot type the pickup code, the restaurant types the rider's code instead. */
+function HandoverWithRiderCode({ order }: { order: OrderDetail }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const handover = useMutation({
+    mutationFn: () => api.post(`/partner/orders/${order.id}/handover`, { code }),
+    onSuccess: async () => {
+      toast.success(`Order #${order.id} handed over to the rider`);
+      await client.invalidateQueries({ queryKey: ['partner-orders'] });
+    },
+  });
+  if (!open) {
+    return (
+      <button type="button" className="link-button small" onClick={() => setOpen(true)}>
+        Rider cannot type the code? Enter the rider's code
+      </button>
+    );
+  }
+  return (
+    <form
+      className="otp-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        handover.mutate();
+      }}
+    >
+      <TextField
+        label="Rider's code"
+        hint="Ask the rider for the 4-digit code in their app."
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={4}
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+      />
+      <FormError message={handover.isError ? errorMessage(handover.error) : null} />
+      <Button type="submit" block disabled={code.length !== 4} loading={handover.isPending}>
+        Hand over the food
+      </Button>
+    </form>
   );
 }
 

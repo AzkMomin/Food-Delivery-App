@@ -762,3 +762,68 @@ textarea.input {
 .search-box > svg {
   flex: none;
 }
+
+/* Order milestones with times and how long each step took */
+.milestones ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.milestones li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 0 0.6rem;
+  padding: 0 0 0.85rem;
+}
+.milestones li::before {
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  left: 6px;
+  width: 2px;
+  background: var(--line);
+  content: '';
+}
+.milestones li:last-child::before {
+  display: none;
+}
+.milestones li.done::before {
+  background: var(--success);
+}
+.milestone-dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.milestones li.done .milestone-dot {
+  border-color: var(--success-strong);
+  background: var(--success-strong);
+}
+.milestones li.next .milestone-dot {
+  border-color: var(--accent-text);
+}
+.milestones li:not(.done) .milestone-label {
+  color: var(--ink-3);
+}
+.milestones li.next .milestone-label {
+  color: var(--ink);
+  font-weight: 650;
+}
+.milestone-time {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.milestone-took {
+  grid-column: 2 / -1;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+.milestone-total {
+  margin: 0.25rem 0 0;
+}

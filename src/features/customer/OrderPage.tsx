@@ -9,13 +9,13 @@ import { api, ApiError, errorMessage } from '../../api/client.ts';
 import { BillSummary } from '../../components/food/BillSummary.tsx';
 import { statusHeadline, TiffinTracker } from '../../components/food/TiffinTracker.tsx';
 import { VegMark } from '../../components/food/VegMark.tsx';
-import type { MapPoint } from '../../components/map/LiveMap.tsx';
+import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, Skeleton } from '../../components/ui/Feedback.tsx';
-import { FormError, TextAreaField } from '../../components/ui/Form.tsx';
+import { FormError, TextAreaField, TextField } from '../../components/ui/Form.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { StarInput } from '../../components/ui/Misc.tsx';
-import { formatDateTime, formatTime, timeAgo } from '../../lib/format.ts';
+import { formatDateTime, formatTime, freshness } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useCart } from '../../state/cart.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
@@ -41,13 +41,32 @@ export default function OrderPage() {
   return <Loadable query={query}>{({ order }) => <Order order={order} />}</Loadable>;
 }
 
-function mapPoints(order: OrderDetail): MapPoint[] {
+/** Before pickup: the restaurant and your home. After pickup: the rider, heading to your home. */
+function mapView(order: OrderDetail): { points: MapPoint[]; lines: MapLine[] } {
   const points: MapPoint[] = [];
+  const lines: MapLine[] = [];
   const { restaurant, address, rider } = order;
-  if (restaurant.lat !== null && restaurant.lng !== null) points.push({ lat: restaurant.lat, lng: restaurant.lng, kind: 'restaurant', label: restaurant.name });
-  if (address.lat !== null && address.lng !== null) points.push({ lat: address.lat, lng: address.lng, kind: 'home', label: 'Your address' });
-  if (rider && rider.lat !== null && rider.lng !== null) points.push({ lat: rider.lat, lng: rider.lng, kind: 'rider', label: rider.name });
-  return points;
+  const home = address.lat !== null && address.lng !== null ? { lat: address.lat, lng: address.lng } : null;
+  if (restaurant.lat !== null && restaurant.lng !== null && order.status !== 'picked_up') {
+    points.push({
+      lat: restaurant.lat,
+      lng: restaurant.lng,
+      kind: 'restaurant',
+      label: restaurant.name,
+    });
+  }
+  if (home) points.push({ ...home, kind: 'home', label: 'Your address' });
+  if (rider && rider.lat !== null && rider.lng !== null) {
+    points.push({
+      lat: rider.lat,
+      lng: rider.lng,
+      kind: 'rider',
+      label: rider.name,
+      tag: rider.name.split(' ')[0],
+    });
+    if (home) lines.push({ from: { lat: rider.lat, lng: rider.lng }, to: home });
+  }
+  return { points, lines };
 }
 
 function Order({ order }: { order: OrderDetail }) {
@@ -60,7 +79,7 @@ function Order({ order }: { order: OrderDetail }) {
   const [cancelling, setCancelling] = useState(false);
   const [confirmReorder, setConfirmReorder] = useState(false);
   const active = isActiveStatus(order.status);
-  const points = active ? mapPoints(order) : [];
+  const view = active ? mapView(order) : { points: [], lines: [] };
   const expected = new Date(Date.parse(order.placedAt) + order.etaMinutes * 60_000);
 
   const update = (data: { order: OrderDetail }) => {
@@ -103,20 +122,19 @@ function Order({ order }: { order: OrderDetail }) {
               <div className="stack">
                 {order.deliveryOtp && (
                   <div className="otp-card">
-                    <span>Delivery code</span>
+                    <span>Your delivery code</span>
                     <strong>{order.deliveryOtp}</strong>
-                    <p className="small">Tell the rider this code only when you have your food.</p>
+                    <p className="small">The rider types this code to finish the delivery. Tell it only when you have your food.</p>
                   </div>
                 )}
                 {order.rider && (
                   <div className="rider-card">
                     <div>
                       <strong>{order.rider.name}</strong>
-                      <span className="muted small">
-                        Your delivery rider{order.rider.vehicleNumber ? `, ${order.rider.vehicleNumber}` : ''}
-                      </span>
+                      <span className="muted small">Your delivery rider{order.rider.vehicleNumber ? `, ${order.rider.vehicleNumber}` : ''}</span>
+                      <span className="small">{riderLine(order)}</span>
                       {order.rider.lat !== null && order.rider.locationUpdatedAt && (
-                        <span className="muted small">Location updated {timeAgo(order.rider.locationUpdatedAt)}</span>
+                        <span className="muted small">Location updated {freshness(order.rider.locationUpdatedAt)}</span>
                       )}
                     </div>
                     {order.rider.phone && (
@@ -136,13 +154,14 @@ function Order({ order }: { order: OrderDetail }) {
                     Cancel order
                   </Button>
                 )}
+                {order.status === 'picked_up' && <ConfirmWithRiderCode order={order} onDone={update} />}
               </div>
             </section>
           )}
 
-          {points.length > 1 && (
+          {view.points.length > 1 && (
             <Suspense fallback={<Skeleton className="live-map" />}>
-              <LiveMap points={points} />
+              <LiveMap points={view.points} lines={view.lines} label="Where your order is" />
             </Suspense>
           )}
 
@@ -214,6 +233,62 @@ function Order({ order }: { order: OrderDetail }) {
         />
       )}
     </div>
+  );
+}
+
+/** What the rider is doing now, in a few words. */
+function riderLine(order: OrderDetail): string {
+  const first = order.rider!.name.split(' ')[0];
+  if (order.status === 'delivered') return `${first} delivered your order`;
+  if (order.status === 'cancelled' || order.status === 'rejected') return `${first} was your rider`;
+  if (order.status === 'picked_up') {
+    return order.milestones.reachedCustomerAt ? `${first} is at your door` : `${first} is on the way with your food`;
+  }
+  return order.milestones.reachedRestaurantAt ? `${first} is at the restaurant` : `${first} is heading to the restaurant`;
+}
+
+/** If the rider cannot type the customer's code, the customer types the rider's code instead. */
+function ConfirmWithRiderCode({ order, onDone }: { order: OrderDetail; onDone: (data: { order: OrderDetail }) => void }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const confirm = useMutation({
+    mutationFn: () => api.post<{ order: OrderDetail }>(`/me/orders/${order.id}/confirm-delivery`, { code }),
+    onSuccess: (data) => {
+      onDone(data);
+      toast.success('Delivery confirmed. Enjoy your meal!');
+    },
+  });
+  if (!open) {
+    return (
+      <button type="button" className="link-button small" onClick={() => setOpen(true)}>
+        Rider cannot enter your code? Enter the rider's code
+      </button>
+    );
+  }
+  return (
+    <form
+      className="otp-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        confirm.mutate();
+      }}
+    >
+      <TextField
+        label="Rider's code"
+        hint="Ask the rider for the 4-digit code in their app. Enter it only when you have your food."
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={4}
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+      />
+      <FormError message={confirm.isError ? errorMessage(confirm.error) : null} />
+      <Button type="submit" block disabled={code.length !== 4} loading={confirm.isPending}>
+        I have my food
+      </Button>
+    </form>
   );
 }
 

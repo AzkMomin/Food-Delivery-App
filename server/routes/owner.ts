@@ -102,3 +102,44 @@ ownerRoutes.put('/settings', async (c) => {
   const settings = await saveSettings(c.var.db, await readJson(c, settingsSchema));
   return c.json({ settings });
 });
+
+// ---------- Clearing test data before launch ----------
+
+async function testDataCounts(c: Context<AppContext>) {
+  const [counts] = await c.var.db.query<Record<string, number>>(
+    `SELECT (SELECT COUNT(*) FROM orders)::int AS orders,
+       (SELECT COUNT(*) FROM restaurants)::int AS restaurants,
+       (SELECT COUNT(*) FROM users WHERE role = 'customer')::int AS customers,
+       (SELECT COUNT(*) FROM users WHERE role = 'rider')::int AS riders,
+       (SELECT COUNT(*) FROM users WHERE role = 'restaurant')::int AS partners,
+       (SELECT COUNT(*) FROM coupons)::int AS coupons`,
+  );
+  return counts!;
+}
+
+/** How much "Clear test data" would delete. */
+ownerRoutes.get('/test-data', async (c) => c.json({ counts: await testDataCounts(c) }));
+
+/**
+ * Deletes every order, restaurant, coupon, payout record and customer, rider and
+ * restaurant account, for a clean start after testing. Owners, admins and Settings stay.
+ */
+ownerRoutes.post('/test-data/clear', async (c) => {
+  assertMayCreateAccounts(c);
+  const { confirm } = await readJson(c, z.object({ confirm: z.string() }));
+  if (confirm.trim().toUpperCase() !== 'DELETE') throw conflict('Type DELETE to confirm.', 'not_confirmed');
+  const counts = await testDataCounts(c);
+  await c.var.db.transaction(async (tx) => {
+    await tx.exec(`
+      DELETE FROM orders;
+      DELETE FROM ledger_entries;
+      DELETE FROM coupons;
+      DELETE FROM restaurants;
+      DELETE FROM users WHERE role IN ('customer', 'rider', 'restaurant');
+      DELETE FROM images;
+      DELETE FROM meal_notifications;
+      DELETE FROM rate_limits;
+    `);
+  });
+  return c.json({ deleted: counts });
+});

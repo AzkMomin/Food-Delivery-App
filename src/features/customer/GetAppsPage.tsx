@@ -37,7 +37,7 @@ export default function GetAppsPage() {
                   Get it for iPhone
                 </a>
               ) : (
-                <span className="muted">iPhone: coming to the App Store</span>
+                <span className="muted">iPhone: use this website in Safari or Chrome</span>
               )}
             </div>
           </li>

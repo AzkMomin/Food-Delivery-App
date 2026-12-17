@@ -1,19 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LocateFixed } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Address } from '../../../shared/types.ts';
 import { api, errorMessage, fieldErrors } from '../../api/client.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { FormError, SelectField, TextField } from '../../components/ui/Form.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
-import { currentPosition } from '../../lib/geo.ts';
+import { LocationField } from '../../components/map/LocationField.tsx';
 import { useAuth } from '../../state/auth.tsx';
-import { useToast } from '../../state/toast.tsx';
 
 export function AddressDialog({ address, onClose, onSaved }: { address?: Address; onClose: () => void; onSaved?: (a: Address) => void }) {
   const { user } = useAuth();
   const client = useQueryClient();
-  const toast = useToast();
   const [form, setForm] = useState(() => ({
     label: address?.label ?? 'Home',
     recipientName: address?.recipientName ?? user?.name ?? '',
@@ -26,7 +23,6 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
     lat: address?.lat ?? null,
     lng: address?.lng ?? null,
   }));
-  const [locating, setLocating] = useState(false);
 
   const save = useMutation({
     mutationFn: () => (address ? api.put<{ address: Address }>(`/me/addresses/${address.id}`, form) : api.post<{ address: Address }>('/me/addresses', form)),
@@ -42,18 +38,6 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
     error: errors[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
   });
-
-  async function useLocation() {
-    setLocating(true);
-    try {
-      const position = await currentPosition();
-      setForm((f) => ({ ...f, ...position }));
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setLocating(false);
-    }
-  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -76,21 +60,13 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
       }
     >
       <form id="address-form" className="form-grid" onSubmit={submit} noValidate>
-        <div className="span-2 location-row">
-          <Button variant="secondary" size="sm" onClick={useLocation} loading={locating} icon={<LocateFixed size={16} />}>
-            {form.lat ? 'Update my location' : 'Use my current location'}
-          </Button>
-          {form.lat ? (
-            <span className="muted small">
-              Location pinned.{' '}
-              <button type="button" className="link-button" onClick={() => setForm((f) => ({ ...f, lat: null, lng: null }))}>
-                Remove
-              </button>
-            </span>
-          ) : (
-            <span className="muted small">Helps the rider find you.</span>
-          )}
-        </div>
+        <LocationField
+          className="span-2"
+          what="your door"
+          value={form.lat !== null && form.lng !== null ? { lat: form.lat, lng: form.lng } : null}
+          onChange={(point) => setForm((f) => ({ ...f, ...point }))}
+          error={errors.lat}
+        />
         <TextField className="span-2" label="Flat / house and building" autoComplete="address-line1" {...bind('line1')} />
         <TextField className="span-2" label="Area / street" optional autoComplete="address-line2" {...bind('line2')} />
         <TextField label="City" autoComplete="address-level2" {...bind('city')} />

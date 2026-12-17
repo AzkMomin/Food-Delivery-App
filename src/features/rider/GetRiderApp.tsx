@@ -34,7 +34,7 @@ export default function GetRiderApp() {
             Get it for iPhone
           </a>
         ) : (
-          <p className="notice">iPhone: ask your manager how to install the app.</p>
+          <p className="notice">On an iPhone, no app is needed: open this website on the iPhone and log in as a delivery rider.</p>
         )}
       </div>
       {user?.role === 'rider' && (

@@ -19,9 +19,12 @@ import {
   changeOrderStatus,
   getOrderDetail,
   listOrders,
+  liveBoard,
   RIDER_ACTIVE_STATUSES,
+  riderChoices,
   type Viewer,
 } from '../services/orders.ts';
+import { notifyCustomer } from '../services/orderNotices.ts';
 import { today } from '../services/reports.ts';
 import {
   createRestaurant,
@@ -70,6 +73,9 @@ adminRoutes.get('/overview', async (c) => {
   return c.json({ overview: row });
 });
 
+/** Every order in progress with its rider and their location, and every rider who is online. */
+adminRoutes.get('/live', async (c) => c.json({ board: await liveBoard(c.var.db) }));
+
 // ---------- Orders ----------
 
 const orderQuery = z.object({
@@ -108,15 +114,31 @@ adminRoutes.get('/orders/:id', async (c) => c.json({ order: await getOrderDetail
 
 adminRoutes.post('/orders/:id/status', async (c) => {
   const orderId = idParam(c);
-  const { status, reason } = await readJson(c, z.object({ status: z.enum(ORDER_STATUSES), reason: zOptionalText('Reason', 200) }));
-  await changeOrderStatus(c.var.db, { orderId, to: status, viewer: viewer(c), reason });
+  const { status, reason } = await readJson(
+    c,
+    z.object({
+      status: z.enum(ORDER_STATUSES),
+      reason: zOptionalText('Reason', 200),
+    }),
+  );
+  await changeOrderStatus(c.var.db, {
+    orderId,
+    to: status,
+    viewer: viewer(c),
+    reason,
+  });
+  if (status === 'accepted' || status === 'picked_up' || status === 'delivered') await notifyCustomer(c.var.db, c.var.env, orderId, status);
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
+/** Riders to choose from when assigning this order, nearest to the restaurant first. */
+adminRoutes.get('/orders/:id/riders', async (c) => c.json({ riders: await riderChoices(c.var.db, idParam(c)) }));
+
 adminRoutes.post('/orders/:id/assign', async (c) => {
   const orderId = idParam(c);
-  const { riderId } = await readJson(c, z.object({ riderId: zId.nullable() }));
-  await assignRider(c.var.db, orderId, riderId, viewer(c));
+  const { riderId, reason } = await readJson(c, z.object({ riderId: zId.nullable(), reason: zOptionalText('Reason', 200) }));
+  await assignRider(c.var.db, orderId, riderId, viewer(c), reason);
+  if (riderId) await notifyCustomer(c.var.db, c.var.env, orderId, 'rider_assigned');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 

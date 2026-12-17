@@ -10,6 +10,7 @@ import { zId } from '../lib/validate.ts';
 import { applyCoupon } from './coupons.ts';
 import type { MenuItemRow } from './menu.ts';
 import type { RestaurantRow } from './restaurants.ts';
+import { outsideServiceArea } from './settings.ts';
 
 export const cartLinesSchema = z
   .array(
@@ -140,6 +141,8 @@ const cityKey = (city: string) => {
 
 /** Returns why we cannot deliver to this address, or null when we can. */
 export function deliveryProblem(settings: Settings, restaurant: RestaurantRow, address: DeliveryAddress): string | null {
+  const outside = outsideServiceArea(settings, address, 'This address');
+  if (outside) return outside;
   if (settings.serviceablePincodes.length && !settings.serviceablePincodes.includes(address.pincode)) {
     return `Sorry, we do not deliver to PIN code ${address.pincode} yet.`;
   }

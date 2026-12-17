@@ -1,6 +1,20 @@
 // The shape of the data that travels between the server and the website.
 
-import type { OrderStatus, PolicySlug, RestaurantStatus, Role, UserStatus, VehicleType, RiderStatus } from './constants.ts';
+import type {
+  Diet,
+  EventKind,
+  HandoverMethod,
+  MealId,
+  OrderStatus,
+  PolicySlug,
+  RestaurantStatus,
+  RiderStatus,
+  Role,
+  SpiceLevel,
+  Taste,
+  UserStatus,
+  VehicleType,
+} from './constants.ts';
 
 export interface User {
   id: number;
@@ -33,6 +47,13 @@ export interface PublicSettings {
   /** Download links for the Rider app, shown to riders on the website. */
   riderAppAndroidUrl: string;
   riderAppIosUrl: string;
+  /** Orders are taken only for delivery pins within serviceAreaKm of this point (0 km = anywhere). */
+  serviceAreaName: string;
+  serviceAreaLat: number;
+  serviceAreaLng: number;
+  serviceAreaKm: number;
+  /** Riders may take nearby orders themselves. Off: an admin assigns every order. */
+  riderSelfAssign: boolean;
 }
 
 /** Full settings. Only owners can read or change these. */
@@ -62,6 +83,8 @@ export interface AppConfig {
   demoOnLiveSite: boolean;
   /** Policy pages that have text. */
   policies: PolicySlug[];
+  /** For browser notifications; null when the server has no notification keys. */
+  pushPublicKey: string | null;
 }
 
 export interface OptionChoice {
@@ -89,6 +112,8 @@ export interface MenuItem {
   isBestseller: boolean;
   imageUrl: string;
   optionGroups: OptionGroup[];
+  /** How spicy the restaurant says it is ('' when not set). */
+  spice: SpiceLevel | '';
 }
 
 export interface MenuCategory {
@@ -227,8 +252,27 @@ export interface Coupon {
 
 export interface OrderEvent {
   status: OrderStatus;
+  kind: EventKind;
   note: string;
   at: string;
+  /** Who did it, for staff ("Neha (admin)"); empty for others. */
+  by: string;
+  /** Where the rider was at that moment, for staff. */
+  lat: number | null;
+  lng: number | null;
+}
+
+/** When each step of an order happened (null: not yet, or skipped). */
+export interface OrderMilestones {
+  placedAt: string;
+  acceptedAt: string | null;
+  readyAt: string | null;
+  riderAssignedAt: string | null;
+  reachedRestaurantAt: string | null;
+  pickedUpAt: string | null;
+  reachedCustomerAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
 }
 
 export interface Review {
@@ -293,6 +337,7 @@ export interface OrderDetail {
     lng: number | null;
     locationUpdatedAt: string | null;
   } | null;
+  /** Delivery pin is inside the delivery area. */
   address: DeliveryAddress;
   instructions: string;
   items: OrderLine[];
@@ -300,8 +345,22 @@ export interface OrderDetail {
   couponCode: string | null;
   paymentMethod: string;
   paymentStatus: string;
-  /** Only the customer who placed the order sees this. */
+  /** The customer's delivery code: seen by the customer (and staff). The rider types it at the door. */
   deliveryOtp: string | null;
+  /** The restaurant's pickup code: seen by the restaurant (and staff). The rider types it at pickup. */
+  pickupCode: string | null;
+  /**
+   * The rider's code for this order: seen by the rider (and staff). The restaurant or the
+   * customer can type it instead, if the rider cannot type their code.
+   */
+  riderCode: string | null;
+  pickupMethod: HandoverMethod | null;
+  deliveryMethod: HandoverMethod | null;
+  milestones: OrderMilestones;
+  /** Staff only: where the rider was when the order was assigned, and the path taken since. */
+  assignedFrom: { lat: number; lng: number } | null;
+  trail: { lat: number; lng: number; at: string }[] | null;
+  /** Newest last. Staff see who did what and where the rider was. */
   events: OrderEvent[];
   review: Review | null;
 }
@@ -419,4 +478,80 @@ export interface AdminUser extends User {
 export interface Page<T> {
   items: T[];
   total: number;
+}
+
+// ---------- Admin live board ----------
+
+export interface LiveRider {
+  id: number;
+  name: string;
+  phone: string;
+  vehicleNumber: string;
+  status: RiderStatus;
+  lat: number | null;
+  lng: number | null;
+  locationUpdatedAt: string | null;
+  /** Ids of the orders the rider is carrying or going to collect. */
+  orderIds: number[];
+}
+
+export interface LiveOrder {
+  id: number;
+  status: OrderStatus;
+  restaurant: {
+    id: number;
+    name: string;
+    phone: string;
+    address: string;
+    lat: number | null;
+    lng: number | null;
+  };
+  customer: {
+    name: string;
+    phone: string;
+    address: string;
+    lat: number | null;
+    lng: number | null;
+  };
+  rider: LiveRider | null;
+  milestones: OrderMilestones;
+  itemCount: number;
+  paymentMethod: string;
+  /** Something that needs an admin's eye, or null. */
+  warning: string | null;
+}
+
+export interface LiveBoard {
+  orders: LiveOrder[];
+  riders: LiveRider[];
+  generatedAt: string;
+}
+
+/** A rider an admin can assign, with how far they are from the restaurant. */
+export interface RiderChoice extends LiveRider {
+  distanceKm: number | null;
+  activeOrders: number;
+}
+
+// ---------- What customers like ----------
+
+export interface CustomerPreferences {
+  diet: Diet[];
+  tastes: Taste[];
+  mealAlerts: MealId[];
+}
+
+export interface SuggestedDish extends DishHit {
+  restaurantId: number;
+  /** Why it was picked, in a few words ("Spicy, the way you like it"). */
+  reason: string;
+}
+
+export interface MealSuggestion {
+  meal: MealId;
+  /** False when the meal is coming up rather than now. */
+  now: boolean;
+  title: string;
+  subtitle: string;
+  dishes: SuggestedDish[];
 }

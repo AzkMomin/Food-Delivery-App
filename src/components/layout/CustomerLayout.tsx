@@ -1,20 +1,12 @@
-import {
-  House,
-  LayoutDashboard,
-  ReceiptText,
-  ShoppingBag,
-  User,
-} from "lucide-react";
-import { Suspense } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
-import {
-  accountPathFor,
-  homePathFor,
-  POLICIES,
-} from "../../../shared/constants.ts";
+import { House, LayoutDashboard, ReceiptText, ShoppingBag, User } from "lucide-react";
+import { Suspense, useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { accountPathFor, homePathFor, POLICIES } from "../../../shared/constants.ts";
 import { useAuth } from "../../state/auth.tsx";
 import { useCart } from "../../state/cart.tsx";
 import { useConfig } from "../../state/config.tsx";
+import { CustomerLocationProvider } from "../../state/customerLocation.tsx";
+import { onNativeAlertTap, scheduleNativeAlerts } from "../../lib/mealAlertsNative.ts";
 import { Brand } from "../Logo.tsx";
 import { APP_KIND, websiteUrl } from "../../lib/platform.ts";
 import { AccountMenu, loginPath } from "./AccountMenu.tsx";
@@ -28,9 +20,20 @@ export function CustomerLayout() {
   const { settings, policies } = useConfig();
   const location = useLocation();
   const staff = user && user.role !== "customer";
-  const accountLink = user
-    ? accountPathFor(user.role)
-    : loginPath({ next: location.pathname });
+  const accountLink = user ? accountPathFor(user.role) : loginPath({ next: location.pathname });
+  const navigate = useNavigate();
+
+  // In the phone app: keep the week of meal-time suggestions scheduled, and open
+  // the suggested restaurant when one is tapped.
+  useEffect(() => {
+    if (APP_KIND !== "customer" || user?.role !== "customer") return;
+    void scheduleNativeAlerts().catch(() => undefined);
+    let stop = () => {};
+    void onNativeAlertTap((url) => navigate(url)).then((remove) => {
+      stop = remove;
+    });
+    return () => stop();
+  }, [user?.id, user?.role, navigate]);
 
   const cartBadge = count > 0 && (
     <span className="nav-badge" aria-label={`${count} items in cart`}>
@@ -75,9 +78,11 @@ export function CustomerLayout() {
       </header>
 
       <main id="main" className="container page">
-        <Suspense fallback={<PageSpinner />}>
-          <Outlet />
-        </Suspense>
+        <CustomerLocationProvider>
+          <Suspense fallback={<PageSpinner />}>
+            <Outlet />
+          </Suspense>
+        </CustomerLocationProvider>
       </main>
 
       <footer className="site-footer">

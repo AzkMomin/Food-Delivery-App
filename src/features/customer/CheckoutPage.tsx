@@ -13,8 +13,10 @@ import { randomId } from '../../lib/id.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { toLineInputs, useCart } from '../../state/cart.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
+import { useCustomerLocation } from '../../state/customerLocation.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText, AddressDialog } from './AddressDialog.tsx';
+import { LocationHelp } from './LocationBanner.tsx';
 import { orderBlocker, useQuote } from './useQuote.ts';
 
 export default function CheckoutPage() {
@@ -32,6 +34,7 @@ export default function CheckoutPage() {
   const addressId = chosen && list.some((a) => a.id === chosen) ? chosen : (list[0]?.id ?? null);
   const quoteQuery = useQuote(addressId);
   const quote = quoteQuery.data?.quote;
+  const location = useCustomerLocation();
   usePageTitle('Checkout', settings.appName);
 
   // The same order sent twice (double tap, weak network) must be created only once.
@@ -76,7 +79,9 @@ export default function CheckoutPage() {
   if (!cart) return <Navigate to="/cart" replace />;
 
   const blocker = orderBlocker(quote, money);
-  const ready = addressId !== null && quote && !quoteQuery.isFetching && !quoteQuery.isPlaceholderData && !blocker;
+  // Orders are placed with location on (it also helps if the rider needs to find you).
+  const locationOn = location.status === 'on';
+  const ready = addressId !== null && quote && !quoteQuery.isFetching && !quoteQuery.isPlaceholderData && !blocker && locationOn;
 
   return (
     <div>
@@ -161,9 +166,24 @@ export default function CheckoutPage() {
               {blocker} {blocker !== quote?.deliveryProblem && <Link to="/cart">Edit cart</Link>}
             </p>
           )}
+          {!locationOn && location.status !== 'checking' && (
+            <div className="stack tight">
+              <p className="notice notice-amber">Turn on your location to place the order.</p>
+              <Button variant="secondary" onClick={() => void location.ask()}>
+                Allow location while using the app
+              </Button>
+              {(location.status === 'denied' || location.status === 'unavailable') && <LocationHelp status={location.status} />}
+            </div>
+          )}
           <FormError message={place.isError ? errorMessage(place.error) : null} />
           <Button size="lg" block disabled={!ready} loading={place.isPending} onClick={() => place.mutate()}>
-            {addressId === null ? 'Add an address to continue' : quote ? `Place order, ${money(quote.total)}` : 'Place order'}
+            {addressId === null
+              ? 'Add an address to continue'
+              : !locationOn
+                ? 'Turn on location to order'
+                : quote
+                  ? `Place order, ${money(quote.total)}`
+                  : 'Place order'}
           </Button>
         </aside>
       </div>

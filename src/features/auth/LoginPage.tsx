@@ -11,7 +11,7 @@ import { loginPath, useSignOut } from '../../components/layout/AccountMenu.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { FormError, PasswordField, TextField } from '../../components/ui/Form.tsx';
 import { usePageTitle } from '../../lib/hooks.ts';
-import { APP_KIND, ROLES_HERE } from '../../lib/platform.ts';
+import { APP_KIND, ROLES_HERE, riderWebAllowed } from '../../lib/platform.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import GetRiderApp from '../rider/GetRiderApp.tsx';
@@ -120,7 +120,7 @@ export default function LoginPage() {
   if (!role) {
     // The Partner app: restaurants and the team. The website: everyone.
     const team = APP_KIND === 'partner' ? (['restaurant', 'admin', 'owner'] as const) : (['restaurant', 'rider', 'admin', 'owner'] as const);
-    const riderNote = !settings.riderWebAccess ? 'Use the Wahh! Zaika Rider app on your phone' : undefined;
+    const riderNote = !riderWebAllowed(settings.riderWebAccess) ? 'Use the Wahh! Zaika Rider app on your phone' : undefined;
     return (
       <AuthShell title="Log in" intro="Who is logging in?">
         {!APP_KIND && <RoleOption role="customer" to={choose('customer')} featured />}
@@ -141,8 +141,8 @@ export default function LoginPage() {
     );
   }
 
-  // Riders log in from the Rider app, unless the owner allows the website.
-  if (!APP_KIND && role === 'rider' && !settings.riderWebAccess) return <GetRiderApp />;
+  // Android riders log in from the Rider app; iPhone riders use the website (no iPhone app yet).
+  if (!APP_KIND && role === 'rider' && !riderWebAllowed(settings.riderWebAccess)) return <GetRiderApp />;
 
   const info = ROLE_INFO[role];
   const Icon = info.icon;

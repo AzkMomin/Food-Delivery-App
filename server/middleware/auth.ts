@@ -19,6 +19,19 @@ export function appKind(c: Context<AppContext>): AppKind | null {
 }
 
 /**
+ * The website on an iPhone or iPad. There is no iPhone Rider app yet, so riders on
+ * iPhones use the website. (iPads report a Mac browser, so the page says so itself.)
+ */
+export function isIosWeb(c: Context<AppContext>): boolean {
+  return c.req.header('x-client-os') === 'ios' || /iPhone|iPad|iPod/.test(c.req.header('user-agent') ?? '');
+}
+
+/** Riders may use this request's surface: the Rider app, an iPhone browser, or any browser when the owner allows it. */
+export async function riderMayWorkHere(c: Context<AppContext>, riderWebAccess: boolean): Promise<boolean> {
+  return appKind(c) === 'rider' || riderWebAccess || isIosWeb(c);
+}
+
+/**
  * Starts a session. The website gets a cookie. The phone apps cannot use the
  * site's cookies, so they get the same signed token in the response instead,
  * to send back as "Authorization: Bearer ...".

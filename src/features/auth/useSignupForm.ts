@@ -18,6 +18,8 @@ export function useSignupForm<T extends Record<string, unknown>>(path: string, i
     values,
     errors,
     pending: mutation.isPending,
+    /** The account was just created. */
+    done: mutation.isSuccess,
     formError: mutation.error && !Object.keys(errors).length ? errorMessage(mutation.error) : null,
     set: <K extends keyof T>(key: K, value: T[K]) => setValues((v) => ({ ...v, [key]: value })),
     bind: (key: keyof T & string) => ({

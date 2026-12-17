@@ -2,8 +2,9 @@ import { z } from 'zod';
 import type { RestaurantStatus, UserStatus } from '../../shared/constants.ts';
 import type { ManagedRestaurant, MenuCategory, RestaurantDetail, RestaurantSummary } from '../../shared/types.ts';
 import type { Queryable } from '../db/types.ts';
-import { notFound } from '../lib/errors.ts';
+import { HttpError, notFound } from '../lib/errors.ts';
 import { zAmount, zImageUrl, zLat, zLng, zOptionalText, zPhone, zPincode, zText, zFssai } from '../lib/validate.ts';
+import { getSettings, outsideServiceArea } from './settings.ts';
 import { iso } from './util.ts';
 
 export interface RestaurantRow {
@@ -153,11 +154,18 @@ function columnValues(input: RestaurantInput) {
   ];
 }
 
+/** Restaurants must be inside the delivery area (Owner > Settings > Delivery area). */
+async function assertInServiceArea(db: Queryable, input: RestaurantInput) {
+  const problem = outsideServiceArea(await getSettings(db), input, 'This restaurant');
+  if (problem) throw new HttpError(400, 'validation_failed', problem, [{ field: 'lat', message: problem }]);
+}
+
 export async function createRestaurant(
   db: Queryable,
   input: RestaurantInput,
   options: { ownerUserId: number | null; status: RestaurantStatus },
 ): Promise<RestaurantRow> {
+  await assertInServiceArea(db, input);
   const slug = await uniqueSlug(db, input.name);
   const [row] = await db.query<RestaurantRow>(
     `INSERT INTO restaurants (name, description, cuisines, phone, address, city, pincode, lat, lng, image_url,
@@ -170,6 +178,7 @@ export async function createRestaurant(
 }
 
 export async function updateRestaurant(db: Queryable, id: number, input: RestaurantInput): Promise<RestaurantRow> {
+  await assertInServiceArea(db, input);
   const [row] = await db.query<RestaurantRow>(
     `UPDATE restaurants SET name=$1, description=$2, cuisines=$3, phone=$4, address=$5, city=$6, pincode=$7, lat=$8, lng=$9,
        image_url=$10, offer_text=$11, cost_for_two=$12, delivery_minutes=$13, min_order=$14, is_pure_veg=$15, fssai_number=$16

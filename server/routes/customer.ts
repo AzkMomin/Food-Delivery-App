@@ -1,10 +1,11 @@
 // Signed-in customers: addresses, favourites, checkout, orders and reviews.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { LIMITS } from '../../shared/constants.ts';
-import type { Address, Quote } from '../../shared/types.ts';
+import { ALERT_MEALS, DIETS, LIMITS, TASTE_IDS, type MealId } from '../../shared/constants.ts';
+import type { Address, CustomerPreferences, Quote } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
-import { conflict, notFound } from '../lib/errors.ts';
+import type { Queryable } from '../db/types.ts';
+import { conflict, HttpError, notFound } from '../lib/errors.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
 import { idParam, readJson, readQuery, zId, zLat, zLng, zName, zOptionalText, zPhone, zPincode, zText } from '../lib/validate.ts';
 import { currentUser, requireRole } from '../middleware/auth.ts';
@@ -12,7 +13,9 @@ import { changeOrderStatus, createOrder, createOrderSchema, getOrderDetail, list
 import { cartLinesSchema, deliveryProblem, priceCart } from '../services/pricing.ts';
 import { findRestaurant, toSummary, type RestaurantRow } from '../services/restaurants.ts';
 import { updateRestaurantRating } from '../services/reviews.ts';
-import { getSettings } from '../services/settings.ts';
+import { deleteSubscription, saveSubscription, sendPush } from '../services/push.ts';
+import { getSettings, outsideServiceArea } from '../services/settings.ts';
+import { getPreferences, localDay, mealById, mealSuggestion, notificationFor } from '../services/suggestions.ts';
 
 export const customerRoutes = new Hono<AppContext>();
 customerRoutes.use('*', requireRole('customer'));
@@ -39,9 +42,16 @@ customerRoutes.get('/addresses', async (c) => {
   return c.json({ addresses });
 });
 
+/** Delivery addresses must be pinned inside the delivery area. */
+async function checkAddressArea(db: Queryable, a: { lat: number | null; lng: number | null }) {
+  const problem = outsideServiceArea(await getSettings(db), a, 'This pin');
+  if (problem) throw new HttpError(400, 'validation_failed', problem, [{ field: 'lat', message: problem }]);
+}
+
 customerRoutes.post('/addresses', async (c) => {
   const user = currentUser(c);
   const a = await readJson(c, addressSchema);
+  await checkAddressArea(c.var.db, a);
   const [count] = await c.var.db.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM addresses WHERE user_id = $1', [user.id]);
   if (count!.count >= LIMITS.maxAddresses) throw conflict(`You can save up to ${LIMITS.maxAddresses} addresses. Delete one first.`);
   const [address] = await c.var.db.query<Address>(
@@ -54,6 +64,7 @@ customerRoutes.post('/addresses', async (c) => {
 
 customerRoutes.put('/addresses/:id', async (c) => {
   const a = await readJson(c, addressSchema);
+  await checkAddressArea(c.var.db, a);
   const [address] = await c.var.db.query<Address>(
     `UPDATE addresses SET label=$3, recipient_name=$4, phone=$5, line1=$6, line2=$7, landmark=$8, city=$9, pincode=$10, lat=$11, lng=$12
      WHERE id = $1 AND user_id = $2 RETURNING ${ADDRESS_COLUMNS}`,
@@ -165,6 +176,23 @@ customerRoutes.post('/orders/:id/cancel', async (c) => {
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer) });
 });
 
+/** The customer types the rider's code, when the rider cannot type the customer's delivery code. */
+customerRoutes.post('/orders/:id/confirm-delivery', async (c) => {
+  const viewer = viewerFor(currentUser(c).id);
+  const orderId = idParam(c);
+  const { code } = await readJson(
+    c,
+    z.object({
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{4}$/, "Enter the rider's 4-digit code"),
+    }),
+  );
+  await changeOrderStatus(c.var.db, { orderId, to: 'delivered', viewer, code });
+  return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer) });
+});
+
 customerRoutes.post('/orders/:id/review', async (c) => {
   const user = currentUser(c);
   const orderId = idParam(c);
@@ -193,3 +221,115 @@ customerRoutes.post('/orders/:id/review', async (c) => {
   });
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewerFor(user.id)) }, 201);
 });
+
+// ---------- What the customer likes, and meal-time notifications ----------
+
+const preferencesSchema = z.object({
+  diet: z.array(z.enum(DIETS)).min(1, 'Choose veg, non-veg or both').max(2),
+  tastes: z.array(z.enum(TASTE_IDS)).max(TASTE_IDS.length).default([]),
+  mealAlerts: z
+    .array(z.enum(ALERT_MEALS as [MealId, ...MealId[]]))
+    .max(ALERT_MEALS.length)
+    .default(['lunch', 'snacks', 'dinner']),
+});
+
+customerRoutes.get('/preferences', async (c) => c.json({ preferences: await getPreferences(c.var.db, currentUser(c).id) }));
+
+customerRoutes.put('/preferences', async (c) => {
+  const input: CustomerPreferences = await readJson(c, preferencesSchema);
+  await c.var.db.query(
+    `INSERT INTO customer_preferences (user_id, diet, tastes, meal_alerts) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id) DO UPDATE SET diet = EXCLUDED.diet, tastes = EXCLUDED.tastes, meal_alerts = EXCLUDED.meal_alerts, updated_at = now()`,
+    [currentUser(c).id, [...new Set(input.diet)], [...new Set(input.tastes)], [...new Set(input.mealAlerts)]],
+  );
+  return c.json({
+    preferences: await getPreferences(c.var.db, currentUser(c).id),
+  });
+});
+
+const pushSchema = z.object({
+  endpoint: z.string().url().max(1000),
+  keys: z.object({
+    p256dh: z.string().min(10).max(200),
+    auth: z.string().min(4).max(100),
+  }),
+});
+
+/** This browser agreed to show notifications. */
+customerRoutes.post('/push', async (c) => {
+  await saveSubscription(c.var.db, currentUser(c).id, await readJson(c, pushSchema));
+  return c.json({ ok: true });
+});
+
+customerRoutes.delete('/push', async (c) => {
+  const { endpoint } = await readJson(c, z.object({ endpoint: z.string().max(1000) }));
+  await deleteSubscription(c.var.db, currentUser(c).id, endpoint);
+  return c.json({ ok: true });
+});
+
+/** Sends a meal-time suggestion now, so a customer can see what the notifications look like. */
+customerRoutes.post('/push/test', async (c) => {
+  const user = currentUser(c);
+  await rateLimit(c.var.db, `push-test:${user.id}`, 10, 600);
+  const settings = await getSettings(c.var.db);
+  const suggestion = await mealSuggestion(c.var.db, {
+    at: new Date(),
+    timeZone: settings.timezone,
+    prefs: await getPreferences(c.var.db, user.id),
+    name: user.name,
+  });
+  const message = notificationFor(suggestion, user.name) ?? {
+    title: `${settings.appName} notifications are on`,
+    body: 'We will suggest something tasty at meal times.',
+    url: '/',
+  };
+  const sent = await sendPush(c.var.db, c.var.env, user.id, message);
+  return c.json({ sent, message });
+});
+
+/**
+ * Meal-time notifications for the next few days, for the Android and iPhone apps:
+ * they schedule these on the phone, so no server needs to wake them.
+ */
+customerRoutes.get('/meal-alerts/plan', async (c) => {
+  const user = currentUser(c);
+  const settings = await getSettings(c.var.db);
+  const prefs = await getPreferences(c.var.db, user.id);
+  const meals = prefs?.mealAlerts ?? ['lunch', 'snacks', 'dinner'];
+  const plan: { at: string; title: string; body: string; url: string }[] = [];
+  const now = Date.now();
+  for (const mealId of meals) {
+    const meal = mealById(mealId);
+    if (meal.alertHour === null) continue;
+    const suggestion = await mealSuggestion(c.var.db, {
+      at: new Date(),
+      timeZone: settings.timezone,
+      prefs,
+      name: user.name,
+      meal: mealId,
+    });
+    for (let day = 0; day < 7; day += 1) {
+      const message = notificationFor(suggestion, user.name, day);
+      if (!message) continue;
+      const at = zonedTime(localDay(new Date(now + day * 86_400_000), settings.timezone), meal.alertHour, 30, settings.timezone);
+      if (at.getTime() > now + 60_000)
+        plan.push({
+          at: at.toISOString(),
+          title: message.title,
+          body: message.body,
+          url: message.url,
+        });
+    }
+  }
+  plan.sort((a, b) => a.at.localeCompare(b.at));
+  return c.json({ plan });
+});
+
+/** The moment that is hour:minute on `day` (YYYY-MM-DD) in a time zone. */
+function zonedTime(day: string, hour: number, minute: number, timeZone: string): Date {
+  const guess = new Date(`${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`);
+  // How far the zone is from UTC at that moment (India: +5:30, no daylight saving).
+  const zoned = new Date(guess.toLocaleString('en-US', { timeZone }));
+  const utc = new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' }));
+  return new Date(guess.getTime() - (zoned.getTime() - utc.getTime()));
+}

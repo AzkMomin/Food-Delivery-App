@@ -1,5 +1,6 @@
-// Sample restaurants, people and past orders for LOCAL DEVELOPMENT only.
-// Never runs in production (see server/node.ts).
+// Sample restaurants, people and past orders: always on your own computer, and on a
+// server only while DEMO_MODE=true (see server/node.ts and netlify/functions/api.mts).
+// With demo mode off, a server removes the demo data at start (removeDemoData below).
 import type { Role } from '../../shared/constants.ts';
 import { percentOf } from '../../shared/money.ts';
 import type { DemoAccount, OptionGroup } from '../../shared/types.ts';
@@ -62,10 +63,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Spice Route Kitchen',
     slug: 'spice-route-kitchen',
     cuisines: ['North Indian', 'Mughlai', 'Thali'],
-    area: 'Lane 6, Koregaon Park',
-    pincode: '411001',
-    lat: 18.5362,
-    lng: 73.8939,
+    area: 'Dhamankar Naka',
+    pincode: '421302',
+    lat: 19.2996,
+    lng: 73.0817,
     costForTwo: 550,
     minutes: 35,
     veg: false,
@@ -103,10 +104,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Dosa Junction',
     slug: 'dosa-junction',
     cuisines: ['South Indian', 'Beverages'],
-    area: 'FC Road, Shivaji Nagar',
-    pincode: '411005',
-    lat: 18.5236,
-    lng: 73.8415,
+    area: 'Shivaji Chowk',
+    pincode: '421302',
+    lat: 19.2933,
+    lng: 73.0555,
     costForTwo: 300,
     minutes: 25,
     veg: true,
@@ -137,10 +138,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Biryani Bay',
     slug: 'biryani-bay',
     cuisines: ['Biryani', 'Mughlai'],
-    area: 'MG Road, Camp',
-    pincode: '411001',
-    lat: 18.5149,
-    lng: 73.8791,
+    area: 'Kalyan Road',
+    pincode: '421302',
+    lat: 19.2889,
+    lng: 73.0743,
     costForTwo: 450,
     minutes: 40,
     veg: false,
@@ -164,10 +165,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Crust & Co. Pizzeria',
     slug: 'crust-and-co-pizzeria',
     cuisines: ['Pizza', 'Fast Food'],
-    area: 'Baner Road, Baner',
-    pincode: '411045',
-    lat: 18.559,
-    lng: 73.7868,
+    area: 'Anjur Phata Road',
+    pincode: '421302',
+    lat: 19.311,
+    lng: 73.0282,
     costForTwo: 600,
     minutes: 35,
     veg: false,
@@ -189,10 +190,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Wok This Way',
     slug: 'wok-this-way',
     cuisines: ['Chinese', 'Fast Food'],
-    area: 'Viman Nagar Main Road',
-    pincode: '411014',
-    lat: 18.5679,
-    lng: 73.9143,
+    area: 'Kamatghar',
+    pincode: '421305',
+    lat: 19.3155,
+    lng: 73.0919,
     costForTwo: 400,
     minutes: 30,
     veg: false,
@@ -207,10 +208,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'The Burger Barn',
     slug: 'the-burger-barn',
     cuisines: ['Burgers', 'Fast Food', 'Beverages'],
-    area: 'DP Road, Aundh',
-    pincode: '411007',
-    lat: 18.5603,
-    lng: 73.8073,
+    area: 'Padmanagar',
+    pincode: '421302',
+    lat: 19.3117,
+    lng: 73.0384,
     costForTwo: 400,
     minutes: 30,
     veg: false,
@@ -225,10 +226,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Green Bowl',
     slug: 'green-bowl',
     cuisines: ['Healthy', 'Beverages'],
-    area: 'Paud Road, Kothrud',
-    pincode: '411038',
-    lat: 18.5074,
-    lng: 73.8077,
+    area: 'Temghar',
+    pincode: '421305',
+    lat: 19.2852,
+    lng: 73.0386,
     costForTwo: 450,
     minutes: 30,
     veg: true,
@@ -243,10 +244,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Sweet Tooth Bakehouse',
     slug: 'sweet-tooth-bakehouse',
     cuisines: ['Bakery', 'Desserts'],
-    area: 'Central Avenue, Kalyani Nagar',
-    pincode: '411006',
-    lat: 18.5463,
-    lng: 73.9031,
+    area: 'Vanjarpatti Naka',
+    pincode: '421302',
+    lat: 19.3047,
+    lng: 73.0863,
     costForTwo: 350,
     minutes: 30,
     veg: true,
@@ -261,10 +262,10 @@ const RESTAURANTS: DemoRestaurant[] = [
     name: 'Chai & Chaat Corner',
     slug: 'chai-and-chaat-corner',
     cuisines: ['Street Food', 'Beverages'],
-    area: 'JM Road, Deccan',
-    pincode: '411004',
-    lat: 18.5178,
-    lng: 73.8446,
+    area: 'Bhiwandi Bypass Road',
+    pincode: '421302',
+    lat: 19.2904,
+    lng: 73.0571,
     costForTwo: 200,
     minutes: 25,
     veg: true,
@@ -311,8 +312,8 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
 
     const riders: number[] = [];
     for (const [name, email, phone, vehicle, lat, lng] of [
-      ['Ravi Jadhav', 'rider@demo.com', '9800000011', 'MH12AB1234', 18.531, 73.874],
-      ['Imran Shaikh', 'rider2@demo.com', '9800000012', 'MH12CD5678', 18.52, 73.855],
+      ['Ravi Jadhav', 'rider@demo.com', '9800000011', 'MH04AB1234', 19.297, 73.0718],
+      ['Imran Shaikh', 'rider2@demo.com', '9800000012', 'MH04CD5678', 19.2915, 73.0623],
     ] as const) {
       const id = await addUser(tx, hash, { name, email, phone, role: 'rider' });
       await tx.query(
@@ -321,8 +322,14 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
       );
       riders.push(id);
     }
-    const pendingRider = await addUser(tx, hash, { name: 'Sunil Pawar', email: 'newrider@demo.com', phone: '9800000013', role: 'rider', status: 'pending' });
-    await tx.query("INSERT INTO rider_profiles (user_id, vehicle_type, vehicle_number) VALUES ($1, 'scooter', 'MH14EF9012')", [pendingRider]);
+    const pendingRider = await addUser(tx, hash, {
+      name: 'Sunil Pawar',
+      email: 'newrider@demo.com',
+      phone: '9800000013',
+      role: 'rider',
+      status: 'pending',
+    });
+    await tx.query("INSERT INTO rider_profiles (user_id, vehicle_type, vehicle_number) VALUES ($1, 'scooter', 'MH04EF9012')", [pendingRider]);
 
     const customers: { id: number; name: string; phone: string }[] = [];
     for (const [name, email, phone] of [
@@ -335,22 +342,33 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
 
     const addresses: Record<number, object> = {};
     const places: [string, string, string, string, number, number][] = [
-      ['Flat 402, Shanti Residency', 'North Main Road, Koregaon Park', '411001', 'Near the park gate', 18.539, 73.889],
-      ['B-12, Lake View Society', 'ITI Road, Aundh', '411007', 'Opposite the school', 18.558, 73.81],
-      ['21, Rose Villa', 'Karve Road, Deccan', '411004', '', 18.512, 73.838],
+      ['Flat 402, Shanti Residency', 'Nizampura', '421302', 'Near the masjid', 19.301, 73.0793],
+      ['B-12, Lake View Society', 'Kalyan Road', '421302', 'Opposite the school', 19.3105, 73.0397],
+      ['21, Rose Villa', 'Kamatghar', '421305', '', 19.2875, 73.0538],
     ];
     for (const [index, customer] of customers.entries()) {
       const [line1, line2, pincode, landmark, lat, lng] = places[index]!;
       await tx.query(
         `INSERT INTO addresses (user_id, label, recipient_name, phone, line1, line2, landmark, city, pincode, lat, lng)
-         VALUES ($1,'Home',$2,$3,$4,$5,$6,'Pune',$7,$8,$9)`,
+         VALUES ($1,'Home',$2,$3,$4,$5,$6,'Bhiwandi',$7,$8,$9)`,
         [customer.id, customer.name, customer.phone, line1, line2, landmark, pincode, lat, lng],
       );
-      addresses[customer.id] = { label: 'Home', recipientName: customer.name, phone: customer.phone, line1, line2, landmark, city: 'Pune', pincode, lat, lng };
+      addresses[customer.id] = {
+        label: 'Home',
+        recipientName: customer.name,
+        phone: customer.phone,
+        line1,
+        line2,
+        landmark,
+        city: 'Bhiwandi',
+        pincode,
+        lat,
+        lng,
+      };
     }
     await tx.query(
       `INSERT INTO addresses (user_id, label, recipient_name, phone, line1, line2, city, pincode)
-       VALUES ($1,'Work','Priya Deshmukh','9800000021','4th floor, Orbit Towers','Kalyani Nagar','Pune','411006')`,
+       VALUES ($1,'Work','Priya Deshmukh','9800000021','4th floor, Orbit Towers','Dhamankar Naka','Bhiwandi','421302')`,
       [customers[0]!.id],
     );
 
@@ -375,8 +393,23 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
         // The all-zero FSSAI number is an obvious placeholder for the demo.
         `INSERT INTO restaurants (owner_user_id, name, slug, description, cuisines, phone, address, city, pincode, lat, lng, offer_text,
            cost_for_two, delivery_minutes, min_order, is_pure_veg, is_open, fssai_number, status)
-         VALUES ($1,$2,$3,$4,$5,'9800000200',$6,'Pune',$7,$8,$9,$10,$11,$12,9900,$13,$14,'00000000000000','active') RETURNING id`,
-        [ownerId, r.name, r.slug, r.description, r.cuisines, r.area, r.pincode, r.lat, r.lng, r.offer, r.costForTwo * 100, r.minutes, r.veg, r.open ?? true],
+         VALUES ($1,$2,$3,$4,$5,'9800000200',$6,'Bhiwandi',$7,$8,$9,$10,$11,$12,9900,$13,$14,'00000000000000','active') RETURNING id`,
+        [
+          ownerId,
+          r.name,
+          r.slug,
+          r.description,
+          r.cuisines,
+          r.area,
+          r.pincode,
+          r.lat,
+          r.lng,
+          r.offer,
+          r.costForTwo * 100,
+          r.minutes,
+          r.veg,
+          r.open ?? true,
+        ],
       );
       const items: MenuEntry[] = [];
       for (const [position, [categoryName, categoryItems]] of r.menu.entries()) {
@@ -400,7 +433,7 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
     const pendingPartner = await addUser(tx, hash, { name: 'Anita Rao', email: 'newpartner@demo.com', phone: '9800000190', role: 'restaurant', status: 'pending' });
     await tx.query(
       `INSERT INTO restaurants (owner_user_id, name, slug, cuisines, phone, address, city, pincode, status)
-       VALUES ($1,'Konkan Coast','konkan-coast',$2,'9800000190','Sinhagad Road','Pune','411030','pending')`,
+       VALUES ($1,'Konkan Coast','konkan-coast',$2,'9800000190','Kalher Road','Bhiwandi','421302','pending')`,
       [pendingPartner, ['Seafood', 'Thali']],
     );
 
@@ -426,7 +459,7 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
 
     const now = Date.now();
     const DAY = 24 * 60 * 60_000;
-    const IST_OFFSET = 330 * 60_000; // the demo city is in India, which has no daylight saving
+    const IST_OFFSET = 330 * 60_000; // Bhiwandi is in India, which has no daylight saving
     const todayStart = Math.floor((now + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
     /** A lunch or dinner time, so the demo never shows food ordered at 3 am. */
     const mealTime = (daysAgo: number) => {
@@ -562,5 +595,47 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
 
     for (const r of restaurantIds) await updateRestaurantRating(tx, r.id);
   });
+  return true;
+}
+
+// ---------- Removing demo data when demo mode is switched off ----------
+
+const DEMO_SLUGS = `'spice-route-kitchen', 'dosa-junction', 'biryani-bay', 'crust-and-co-pizzeria', 'wok-this-way',
+  'the-burger-barn', 'green-bowl', 'sweet-tooth-bakehouse', 'chai-and-chaat-corner', 'konkan-coast'`;
+const DEMO_PEOPLE = `SELECT id FROM users WHERE lower(email) LIKE '%@demo.com'`;
+
+/**
+ * Deletes what demo mode added: the demo accounts (any @demo.com email), the demo
+ * restaurants, their orders and the demo coupons. Accounts and restaurants people
+ * created themselves stay. Same as migration 20261218000001_remove_demo_data.sql.
+ */
+export const REMOVE_DEMO_SQL = `
+DELETE FROM orders
+WHERE restaurant_id IN (SELECT id FROM restaurants WHERE slug IN (${DEMO_SLUGS}))
+  OR customer_id IN (${DEMO_PEOPLE})
+  OR rider_id IN (${DEMO_PEOPLE});
+DELETE FROM ledger_entries
+WHERE restaurant_id IN (SELECT id FROM restaurants WHERE slug IN (${DEMO_SLUGS}))
+  OR rider_id IN (${DEMO_PEOPLE});
+UPDATE ledger_entries SET created_by = NULL WHERE created_by IN (${DEMO_PEOPLE});
+DELETE FROM coupons WHERE code IN ('WELCOME50', 'FEAST20', 'FLAT75');
+DELETE FROM restaurants WHERE slug IN (${DEMO_SLUGS}) OR owner_user_id IN (${DEMO_PEOPLE});
+DELETE FROM users WHERE lower(email) LIKE '%@demo.com';
+UPDATE settings SET data = data || '{"supportPhone": "", "supportEmail": ""}'::jsonb
+WHERE data->>'supportPhone' = '9800000000' OR data->>'supportEmail' = 'help@demo.com';
+`;
+
+/**
+ * On a server with demo mode off, demo data should not exist. If some is found
+ * (demo mode was on before), it is removed. Returns true when something was removed.
+ */
+export async function removeDemoData(db: Db): Promise<boolean> {
+  const [found] = await db.query(
+    `SELECT 1 FROM users WHERE lower(email) LIKE '%@demo.com'
+     UNION ALL SELECT 1 FROM restaurants WHERE slug IN (${DEMO_SLUGS})
+     LIMIT 1`,
+  );
+  if (!found) return false;
+  await db.transaction((tx) => tx.exec(REMOVE_DEMO_SQL));
   return true;
 }

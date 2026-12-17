@@ -22,6 +22,8 @@ import { plural } from "../../lib/format.ts";
 import { useDebounced, usePageTitle } from "../../lib/hooks.ts";
 import { useConfig, useMoney } from "../../state/config.tsx";
 import { CouponTicket } from "./CouponTicket.tsx";
+import { LocationBanner } from "./LocationBanner.tsx";
+import { MealSuggestions } from "./MealSuggestions.tsx";
 import { useFavorites } from "./favorites.ts";
 import { RestaurantCard } from "./RestaurantCard.tsx";
 
@@ -122,6 +124,8 @@ export default function HomePage() {
           We are not taking orders right now. You can still browse the menus.
         </p>
       )}
+
+      <LocationBanner />
 
       <section className="home-hero">
         <div className="hero-top">
@@ -234,6 +238,8 @@ export default function HomePage() {
             : data.restaurants;
           return (
             <>
+              {!filtering && <MealSuggestions />}
+
               {!q && data.cuisines.length > 1 && (
                 <section aria-labelledby="cravings-title">
                   <h2 id="cravings-title">Pick a craving</h2>

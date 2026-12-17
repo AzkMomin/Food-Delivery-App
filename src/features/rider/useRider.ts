@@ -42,8 +42,8 @@ export type LocationState = 'checking' | 'on' | 'denied' | 'unavailable' | 'unsu
 const NATIVE = APP_KIND === 'rider' && (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
 const native = () => import('./nativeLocation.ts');
 
-const SEND_EVERY_MS = 20_000;
-const RECHECK_EVERY_MS = 30_000;
+const SEND_EVERY_MS = 10_000;
+const RECHECK_EVERY_MS = 20_000;
 /** A short gap in GPS (a lift, a tunnel) does not lock the app straight away. */
 const GRACE_MS = 90_000;
 

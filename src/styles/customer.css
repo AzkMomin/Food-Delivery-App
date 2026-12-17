@@ -1207,3 +1207,406 @@
 .food-art {
   filter: var(--art-dim);
 }
+
+/* Map extras: the rider's path, where they are heading, the delivery area, pins */
+.map-pin-me {
+  background: var(--info);
+}
+.map-pin-origin {
+  background: var(--info);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.7);
+}
+.map-pin.faded {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.leaflet-pane path.map-trail {
+  stroke: var(--info);
+}
+.leaflet-pane path.map-route {
+  stroke: var(--brand);
+}
+.leaflet-pane path.map-area {
+  stroke: var(--brand);
+  fill: var(--brand);
+}
+.map-drop-pin {
+  color: var(--brand);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+}
+.leaflet-tooltip.map-tag {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--inverse-bg);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: none;
+}
+.leaflet-tooltip.map-tag::before {
+  display: none;
+}
+.live-map.pin-picker {
+  height: 240px;
+  cursor: crosshair;
+}
+.live-map.tall {
+  height: 420px;
+}
+@media (max-width: 640px) {
+  .live-map.tall {
+    height: 320px;
+  }
+}
+
+.location-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.location-field .location-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.area-ok,
+.area-bad {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-weight: 600;
+}
+.area-ok {
+  color: var(--success-ink);
+}
+.area-bad {
+  color: var(--danger-text);
+}
+
+/* ---------- Location reminder ---------- */
+.location-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.location-banner > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.location-banner > span {
+  flex: 1 1 16rem;
+}
+.location-banner.outside {
+  border-left-color: var(--marigold);
+}
+.location-banner .notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ---------- After sign-up: location, veg or non-veg, tastes, alerts ---------- */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(560px, 100%);
+  margin: 0 auto;
+}
+.welcome-steps {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-steps li {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line);
+}
+.welcome-steps li.done,
+.welcome-steps li.current {
+  background: var(--brand);
+}
+.welcome-steps li.current {
+  opacity: 0.55;
+}
+.welcome-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(1.1rem, 0.6rem + 2.5vw, 2rem);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, var(--hero-glow) 0%, transparent 50%),
+    linear-gradient(160deg, var(--hero-from), var(--surface) 55%);
+  box-shadow: 0 10px 30px rgb(var(--shadow-rgb) / 0.12);
+}
+.welcome-card h1 {
+  font-size: clamp(1.5rem, 1.1rem + 2vw, 2.1rem);
+  line-height: 1.15;
+}
+.welcome-text {
+  margin: 0 0 0.4rem;
+  color: var(--ink-2);
+}
+.welcome-art {
+  display: grid;
+  place-items: center;
+  min-width: 76px;
+  width: max-content;
+  height: 76px;
+  padding: 0 0.9rem;
+  white-space: nowrap;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 6px 16px rgb(var(--shadow-rgb) / 0.14);
+  font-size: 2rem;
+  line-height: 1;
+}
+.welcome-art.location,
+.welcome-art.alerts {
+  background: var(--brand);
+  color: #fff;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 0.6rem;
+}
+.choice-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 72px;
+  padding: 0.75rem 0.9rem;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.choice-card input,
+.taste-chip input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.choice-card:has(input:focus-visible),
+.taste-chip:has(input:focus-visible) {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.choice-card.checked {
+  border-color: var(--accent-text);
+  background: var(--brand-soft);
+}
+.choice-card.veg.checked {
+  border-color: var(--veg);
+  background: var(--success-soft);
+}
+.choice-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--muted-bg);
+}
+.choice-icon .veg-mark {
+  transform: scale(1.4);
+}
+.meal-emoji {
+  font-size: 1.35rem;
+}
+.choice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.choice-text span {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+.choice-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  color: transparent;
+}
+.choice-card.checked .choice-tick {
+  border-color: var(--accent-text);
+  background: var(--brand);
+  color: #fff;
+}
+.choice-card.veg.checked .choice-tick {
+  border-color: var(--veg);
+  background: var(--veg);
+}
+.taste-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 0.5rem;
+}
+.taste-chip {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.7rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.taste-chip.checked {
+  border-color: var(--accent-text);
+  background: var(--brand-soft);
+}
+.taste-emoji {
+  flex: none;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+.taste-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.taste-text strong {
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.taste-text span {
+  color: var(--ink-2);
+  font-size: 0.8rem;
+}
+
+/* ---------- "Lunch time!" suggestions on the home page ---------- */
+.meal-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.meal-picks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.meal-picks-head h2 {
+  margin: 0;
+}
+.meal-picks-head p {
+  margin: 0.15rem 0 0;
+  color: var(--ink-2);
+}
+.meal-picks-setup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 650;
+}
+.meal-picks-rail {
+  display: grid;
+  grid-auto-columns: minmax(170px, 210px);
+  grid-auto-flow: column;
+  gap: 0.75rem;
+  margin: 0 calc(var(--page-pad, 16px) * -1);
+  padding: 0.25rem var(--page-pad, 16px) 0.6rem;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.meal-picks-rail li {
+  scroll-snap-align: start;
+}
+.meal-picks-rail a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  height: 100%;
+  color: var(--ink);
+  text-decoration: none;
+}
+.meal-picks-rail .food-art {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 0.35rem;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 16px rgb(var(--shadow-rgb) / 0.16);
+}
+.meal-picks-rail a:hover .food-art {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.meal-picks-rail strong {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  line-height: 1.25;
+}
+.meal-pick-reason {
+  align-self: flex-start;
+  padding: 0.1rem 0.5rem;
+  border-radius: 99px;
+  background: var(--marigold-soft);
+  color: var(--marigold-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.meal-picks-rail .price {
+  font-weight: 700;
+}
+
+.pref-summary p {
+  margin: 0;
+}
+.pref-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pref-tags li {
+  padding: 0.2rem 0.65rem;
+  border-radius: 99px;
+  background: var(--brand-soft);
+  color: var(--accent-text);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.pref-alerts {
+  display: flex;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.pref-alerts > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--accent-text);
+}

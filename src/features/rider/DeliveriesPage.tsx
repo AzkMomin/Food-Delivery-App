@@ -1,17 +1,18 @@
 // The rider's home screen: go online, take orders, deliver them.
 import { Capacitor } from '@capacitor/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { CheckCircle2, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { LIMITS, type RiderStatus } from '../../../shared/constants.ts';
 import type { OrderDetail, RiderJob } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
-import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
+import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
+import { EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
 import { FormError, TextField } from '../../components/ui/Form.tsx';
 import { formatDistance, formatTime, plural, timeAgo } from '../../lib/format.ts';
-import { directionsUrl } from '../../lib/geo.ts';
+import { distanceKm, routeUrl } from '../../lib/geo.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
 import { playChime, unlockSound } from '../../lib/sound.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
@@ -19,6 +20,8 @@ import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
 import { useRiderProfile, useSetRiderStatus } from './useRider.ts';
+
+const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
 
 export default function DeliveriesPage() {
   const { pending } = useRiderContext();
@@ -29,24 +32,28 @@ export default function DeliveriesPage() {
 
 function Deliveries() {
   const { position } = useRiderContext();
+  const { settings } = useConfig();
   const profile = useRiderProfile();
   const setStatus = useSetRiderStatus(position);
   const status = profile.data?.profile.status ?? 'offline';
   const online = status === 'online';
+  const selfAssign = settings.riderSelfAssign;
 
   const active = useQuery({
     queryKey: ['rider-active'],
     queryFn: () => api.get<{ orders: OrderDetail[] }>('/rider/orders/active'),
-    refetchInterval: 8000,
+    refetchInterval: 6000,
+    refetchIntervalInBackground: true,
   });
   const jobs = useQuery({
     queryKey: ['rider-jobs'],
     queryFn: () => api.get<{ jobs: RiderJob[] }>('/rider/orders/available'),
     refetchInterval: 8000,
     refetchIntervalInBackground: true,
-    enabled: online,
+    enabled: online && selfAssign,
   });
-  useNewJobAlert(online ? jobs.data?.jobs : undefined);
+  useNewJobAlert(online && selfAssign ? jobs.data?.jobs : undefined);
+  useNewAssignmentAlert(active.data?.orders);
   const activeCount = active.data?.orders.length ?? 0;
   const busy = setStatus.isPending || !profile.data;
 
@@ -107,7 +114,14 @@ function Deliveries() {
         <EmptyState title="Enjoy your break" text="New orders are paused. Tap End break when you are ready to deliver again." />
       )}
 
-      {online && (
+      {online && !selfAssign && activeCount === 0 && (
+        <EmptyState
+          title="Waiting for your next order"
+          text="When the admin assigns you an order, it appears here with a sound. Keep this page open and your location on."
+        />
+      )}
+
+      {online && selfAssign && (
         <section className="stack">
           <h2>Orders near you</h2>
           {activeCount >= LIMITS.maxActiveDeliveriesPerRider ? (
@@ -147,10 +161,26 @@ function StatusLine({ status, breakStartedAt }: { status: RiderStatus; breakStar
   return (
     <p>
       {Capacitor.isNativePlatform()
-        ? 'Location on, even with your phone locked. New orders near you show up below while the app is open.'
-        : 'Location on. New orders near you show up below. Keep this page open.'}
+        ? 'Location on, even with your phone locked. New orders show up here while the app is open.'
+        : 'Location on. New orders show up here with a sound. Keep this page open.'}
     </p>
   );
+}
+
+/** A chime and a message when the admin assigns a new order. */
+function useNewAssignmentAlert(orders: OrderDetail[] | undefined) {
+  const toast = useToast();
+  const known = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (!orders) return;
+    const fresh = known.current ? orders.filter((o) => !known.current!.has(o.id)) : [];
+    if (fresh.length) {
+      playChime();
+      toast.success(`New order #${fresh[0]!.id} assigned to you. Head to ${fresh[0]!.restaurant.name}.`);
+      if ('vibrate' in navigator) navigator.vibrate?.([200, 100, 200]);
+    }
+    known.current = new Set(orders.map((o) => o.id));
+  }, [orders, toast]);
 }
 
 /** A short chime when a new order shows up. */
@@ -237,31 +267,20 @@ function JobCard({ job }: { job: RiderJob }) {
 
 function ActiveDelivery({ order }: { order: OrderDetail }) {
   const money = useMoney();
-  const toast = useToast();
-  const refresh = useRefreshDeliveries();
   const { settings } = useConfig();
-  const [otp, setOtp] = useState('');
+  const { position } = useRiderContext();
   const pickedUp = order.status === 'picked_up';
   const collectCash = order.paymentMethod === 'cod' && order.paymentStatus !== 'paid';
-
-  const pickup = useMutation({
-    mutationFn: () => api.post(`/rider/orders/${order.id}/pickup`),
-    onError: (error) => toast.error(errorMessage(error)),
-    onSettled: refresh,
-  });
-  const deliver = useMutation({
-    mutationFn: () => api.post(`/rider/orders/${order.id}/deliver`, { otp }),
-    onSuccess: async () => {
-      toast.success('Delivered. Nice work.');
-      await refresh();
-    },
-  });
-  const submitOtp = (e: FormEvent) => {
-    e.preventDefault();
-    deliver.mutate();
-  };
-
   const { restaurant, address, customer } = order;
+  const me = position();
+  const target = pickedUp
+    ? {
+        lat: address.lat,
+        lng: address.lng,
+        name: address.recipientName || customer.name,
+      }
+    : { lat: restaurant.lat, lng: restaurant.lng, name: restaurant.name };
+  const away = me && target.lat !== null && target.lng !== null ? distanceKm(me, { lat: target.lat, lng: target.lng }) : null;
 
   return (
     <article className="delivery-card">
@@ -270,23 +289,90 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
         <OrderStatusBadge status={order.status} />
       </header>
 
-      <Stop
-        done={pickedUp}
-        icon={<Store size={18} aria-hidden="true" />}
-        title={`Pick up from ${restaurant.name}`}
-        detail={`${restaurant.address}, ${restaurant.city}`}
-        phone={restaurant.phone}
-        directions={directionsUrl({ lat: restaurant.lat, lng: restaurant.lng, address: `${restaurant.name}, ${restaurant.address}, ${restaurant.city}` })}
-      />
-      <Stop
-        icon={<MapPin size={18} aria-hidden="true" />}
-        title={`Deliver to ${address.recipientName || customer.name}`}
-        detail={addressText(address)}
-        phone={address.phone || customer.phone}
-        directions={directionsUrl({ lat: address.lat, lng: address.lng, address: addressText(address) })}
-      />
+      {order.riderCode && (
+        <div className="rider-code">
+          <span>Your code for this order</span>
+          <strong>{order.riderCode}</strong>
+          <p className="small">If a code does not work, the restaurant or the customer can type this code in their app instead.</p>
+        </div>
+      )}
 
-      {order.instructions && <p className="ticket-note">{order.instructions}</p>}
+      <ol className="delivery-steps">
+        <li className={pickedUp ? 'done' : 'current'}>{pickedUp ? 'Picked up' : 'Go to the restaurant'}</li>
+        <li className={pickedUp ? 'current' : ''}>Deliver to the customer</li>
+      </ol>
+
+      <RouteMap order={order} me={me} />
+      {away !== null && (
+        <p className="route-line">
+          <Navigation size={16} aria-hidden="true" /> {target.name} is <strong>{formatDistance(Math.round(away * 10) / 10)}</strong> away
+        </p>
+      )}
+
+      {!pickedUp ? (
+        <>
+          <Stop
+            icon={<Store size={18} aria-hidden="true" />}
+            title={`Pick up from ${restaurant.name}`}
+            detail={`${restaurant.address}, ${restaurant.city}`}
+            phone={restaurant.phone}
+            directions={routeUrl(
+              {
+                lat: restaurant.lat,
+                lng: restaurant.lng,
+                address: `${restaurant.name}, ${restaurant.address}, ${restaurant.city}`,
+              },
+              me,
+            )}
+          />
+          <ReachedButton order={order} where="restaurant" />
+          <KitchenHint order={order} />
+          <CodeForm
+            order={order}
+            path="pickup"
+            label="Pickup code from the restaurant"
+            hint="Ask the restaurant for the 4-digit pickup code on their order screen."
+            submit="Confirm pickup"
+            done="Picked up. Now head to the customer."
+          />
+        </>
+      ) : (
+        <>
+          <Stop
+            icon={<MapPin size={18} aria-hidden="true" />}
+            title={`Deliver to ${address.recipientName || customer.name}`}
+            detail={addressText(address)}
+            phone={address.phone || customer.phone}
+            directions={routeUrl(
+              {
+                lat: address.lat,
+                lng: address.lng,
+                address: addressText(address),
+              },
+              me,
+            )}
+          />
+          {order.instructions && <p className="ticket-note">{order.instructions}</p>}
+          <ReachedButton order={order} where="customer" />
+          <p className={`cash-line ${collectCash ? '' : 'paid'}`}>
+            {collectCash ? (
+              <>
+                Collect cash <strong>{money(order.bill.total)}</strong>
+              </>
+            ) : (
+              'Already paid. Nothing to collect.'
+            )}
+          </p>
+          <CodeForm
+            order={order}
+            path="deliver"
+            label="Delivery code from the customer"
+            hint="Ask the customer for the 4-digit code in their app, after they have the food."
+            submit="Mark delivered"
+            done="Delivered. Nice work."
+          />
+        </>
+      )}
 
       <details className="delivery-items">
         <summary>{plural(order.items.reduce((n, i) => n + i.quantity, 0), 'item')} to carry</summary>
@@ -302,41 +388,6 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
         </ul>
       </details>
 
-      <p className={`cash-line ${collectCash ? '' : 'paid'}`}>
-        {collectCash ? (
-          <>
-            Collect cash <strong>{money(order.bill.total)}</strong>
-          </>
-        ) : (
-          'Already paid. Nothing to collect.'
-        )}
-      </p>
-
-      {pickedUp ? (
-        <form className="otp-form" onSubmit={submitOtp} noValidate>
-          <TextField
-            label="Delivery code from the customer"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={4}
-            placeholder="4 digits"
-            value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
-          />
-          <FormError message={deliver.isError ? errorMessage(deliver.error) : null} />
-          <Button type="submit" block size="lg" loading={deliver.isPending} disabled={otp.length !== 4}>
-            Mark delivered
-          </Button>
-        </form>
-      ) : (
-        <div className="stack tight">
-          {order.status === 'accepted' && <p className="muted">The restaurant has not started cooking yet.</p>}
-          <Button block size="lg" onClick={() => pickup.mutate()} loading={pickup.isPending} disabled={order.status === 'accepted'}>
-            I have picked up the food
-          </Button>
-        </div>
-      )}
-
       <p className="support-line">
         <LifeBuoy size={16} aria-hidden="true" />
         {settings.supportPhone ? (
@@ -344,10 +395,130 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
             Problem with this order? <a href={`tel:${settings.supportPhone}`}>Call support</a>
           </>
         ) : (
-          'Problem with this order? Contact support.'
+          'Problem with this order? Contact the admin.'
         )}
       </p>
     </article>
+  );
+}
+
+/** Where the rider is and where they are going: the restaurant first, then the customer. */
+function RouteMap({ order, me }: { order: OrderDetail; me: { lat: number; lng: number } | null }) {
+  const points: MapPoint[] = [];
+  const lines: MapLine[] = [];
+  const { restaurant, address } = order;
+  const shop = restaurant.lat !== null && restaurant.lng !== null ? { lat: restaurant.lat, lng: restaurant.lng } : null;
+  const home = address.lat !== null && address.lng !== null ? { lat: address.lat, lng: address.lng } : null;
+  if (me) points.push({ ...me, kind: 'me', label: 'You' });
+  if (shop)
+    points.push({
+      ...shop,
+      kind: 'restaurant',
+      label: restaurant.name,
+      tag: order.status === 'picked_up' ? undefined : 'Pickup',
+    });
+  if (home)
+    points.push({
+      ...home,
+      kind: 'home',
+      label: 'Customer',
+      tag: order.status === 'picked_up' ? 'Drop' : undefined,
+    });
+  if (order.status !== 'picked_up') {
+    if (me && shop) lines.push({ from: me, to: shop });
+    if (shop && home) lines.push({ from: shop, to: home });
+  } else if (me && home) {
+    lines.push({ from: me, to: home });
+  }
+  if (points.length < 2) return null;
+  return (
+    <Suspense fallback={<Skeleton className="live-map" />}>
+      <LiveMap points={points} lines={lines} label="Your route" />
+    </Suspense>
+  );
+}
+
+function KitchenHint({ order }: { order: OrderDetail }) {
+  if (order.status === 'accepted') return <p className="muted small">The kitchen has accepted the order and will start cooking soon.</p>;
+  if (order.status === 'preparing') return <p className="muted small">The food is being cooked.</p>;
+  if (order.status === 'ready') return <p className="notice small">The food is ready for pickup.</p>;
+  return null;
+}
+
+/** "I have reached": records the time when GPS has not noticed the arrival yet. */
+function ReachedButton({ order, where }: { order: OrderDetail; where: 'restaurant' | 'customer' }) {
+  const toast = useToast();
+  const refresh = useRefreshDeliveries();
+  const at = where === 'restaurant' ? order.milestones.reachedRestaurantAt : order.milestones.reachedCustomerAt;
+  const reach = useMutation({
+    mutationFn: () => api.post(`/rider/orders/${order.id}/reached`, { where }),
+    onError: (error) => toast.error(errorMessage(error)),
+    onSettled: refresh,
+  });
+  if (at) {
+    return (
+      <p className="reached-line small">
+        <CheckCircle2 size={16} aria-hidden="true" /> Reached {where === 'restaurant' ? 'the restaurant' : 'the customer'} at {formatTime(at)}
+      </p>
+    );
+  }
+  return (
+    <Button variant="secondary" block onClick={() => reach.mutate()} loading={reach.isPending}>
+      I have reached {where === 'restaurant' ? 'the restaurant' : 'the customer'}
+    </Button>
+  );
+}
+
+function CodeForm({
+  order,
+  path,
+  label,
+  hint,
+  submit,
+  done,
+}: {
+  order: OrderDetail;
+  path: 'pickup' | 'deliver';
+  label: string;
+  hint: string;
+  submit: string;
+  done: string;
+}) {
+  const toast = useToast();
+  const refresh = useRefreshDeliveries();
+  const [code, setCode] = useState('');
+  const send = useMutation({
+    mutationFn: () => api.post(`/rider/orders/${order.id}/${path}`, { code }),
+    onSuccess: async () => {
+      toast.success(done);
+      setCode('');
+      await refresh();
+    },
+  });
+  return (
+    <form
+      className="otp-form"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        send.mutate();
+      }}
+      noValidate
+    >
+      <TextField
+        label={label}
+        hint={hint}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={4}
+        placeholder="4 digits"
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+      />
+      <FormError message={send.isError ? errorMessage(send.error) : null} />
+      <Button type="submit" block size="lg" loading={send.isPending} disabled={code.length !== 4}>
+        {submit}
+      </Button>
+    </form>
   );
 }
 

@@ -10,6 +10,7 @@ import { toCoupon, type CouponRow } from '../services/coupons.ts';
 import { getMenu } from '../services/menu.ts';
 import { toDetail, toSummary, type RestaurantRow } from '../services/restaurants.ts';
 import { getSettings, toPublicSettings } from '../services/settings.ts';
+import { getPreferences, mealSuggestion } from '../services/suggestions.ts';
 import { iso, likePattern } from '../services/util.ts';
 
 export const publicRoutes = new Hono<AppContext>();
@@ -22,8 +23,28 @@ publicRoutes.get('/health', async (c) => {
 publicRoutes.get('/config', async (c) => {
   const settings = await getSettings(c.var.db);
   const policies = POLICIES.filter((p) => settings[p.field]).map((p) => p.slug);
-  const { demoAccounts, isProduction } = c.var.env;
-  return c.json({ settings: toPublicSettings(settings), demoAccounts, demoOnLiveSite: Boolean(demoAccounts && isProduction), policies });
+  const { demoAccounts, isProduction, push } = c.var.env;
+  return c.json({
+    settings: toPublicSettings(settings),
+    demoAccounts,
+    demoOnLiveSite: Boolean(demoAccounts && isProduction),
+    policies,
+    pushPublicKey: push?.publicKey ?? null,
+  });
+});
+
+/** What to eat now: dishes for the current meal, matched to the customer's tastes when signed in. */
+publicRoutes.get('/suggestions', async (c) => {
+  const settings = await getSettings(c.var.db);
+  const user = c.var.user;
+  const prefs = user?.role === 'customer' ? await getPreferences(c.var.db, user.id) : null;
+  const suggestion = await mealSuggestion(c.var.db, {
+    at: new Date(),
+    timeZone: settings.timezone,
+    prefs,
+    name: user?.role === 'customer' ? user.name : undefined,
+  });
+  return c.json({ suggestion, personal: Boolean(prefs) });
 });
 
 publicRoutes.get('/policies/:slug', async (c) => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SPICE_LEVELS, type SpiceLevel } from '../../shared/constants.ts';
 import type { MenuCategory, MenuItem, OptionGroup } from '../../shared/types.ts';
 import type { Queryable } from '../db/types.ts';
 import { badRequest, conflict, notFound } from '../lib/errors.ts';
@@ -18,6 +19,7 @@ export interface MenuItemRow {
   image_url: string;
   option_groups: OptionGroup[];
   position: number;
+  spice: SpiceLevel | '';
 }
 
 const zKey = z.string().trim().min(1).max(40);
@@ -52,6 +54,8 @@ export const menuItemSchema = z.object({
   isAvailable: z.boolean().default(true),
   isBestseller: z.boolean().default(false),
   imageUrl: zImageUrl,
+  /** How spicy the dish is; used for taste-based suggestions. */
+  spice: z.enum(['', ...SPICE_LEVELS]).default(''),
   optionGroups: z
     .array(optionGroupSchema)
     .max(8, 'Up to 8 option groups per item')
@@ -72,6 +76,7 @@ export function toMenuItem(row: MenuItemRow): MenuItem {
     isBestseller: row.is_bestseller,
     imageUrl: row.image_url,
     optionGroups: row.option_groups,
+    spice: row.spice ?? '',
   };
 }
 
@@ -123,9 +128,21 @@ async function checkItem(db: Queryable, restaurantId: number, input: MenuItemInp
 export async function createItem(db: Queryable, restaurantId: number, input: MenuItemInput): Promise<MenuItem> {
   await checkItem(db, restaurantId, input);
   const [row] = await db.query<MenuItemRow>(
-    `INSERT INTO menu_items (restaurant_id, category_id, name, description, price, is_veg, is_available, is_bestseller, image_url, option_groups)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING *`,
-    [restaurantId, input.categoryId, input.name, input.description, input.price, input.isVeg, input.isAvailable, input.isBestseller, input.imageUrl, JSON.stringify(input.optionGroups)],
+    `INSERT INTO menu_items (restaurant_id, category_id, name, description, price, is_veg, is_available, is_bestseller, image_url, option_groups, spice)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11) RETURNING *`,
+    [
+      restaurantId,
+      input.categoryId,
+      input.name,
+      input.description,
+      input.price,
+      input.isVeg,
+      input.isAvailable,
+      input.isBestseller,
+      input.imageUrl,
+      JSON.stringify(input.optionGroups),
+      input.spice,
+    ],
   );
   return toMenuItem(row!);
 }
@@ -134,9 +151,22 @@ export async function updateItem(db: Queryable, restaurantId: number, itemId: nu
   await checkItem(db, restaurantId, input);
   const [row] = await db.query<MenuItemRow>(
     `UPDATE menu_items SET category_id=$3, name=$4, description=$5, price=$6, is_veg=$7, is_available=$8, is_bestseller=$9,
-       image_url=$10, option_groups=$11::jsonb
+       image_url=$10, option_groups=$11::jsonb, spice=$12
      WHERE id = $1 AND restaurant_id = $2 RETURNING *`,
-    [itemId, restaurantId, input.categoryId, input.name, input.description, input.price, input.isVeg, input.isAvailable, input.isBestseller, input.imageUrl, JSON.stringify(input.optionGroups)],
+    [
+      itemId,
+      restaurantId,
+      input.categoryId,
+      input.name,
+      input.description,
+      input.price,
+      input.isVeg,
+      input.isAvailable,
+      input.isBestseller,
+      input.imageUrl,
+      JSON.stringify(input.optionGroups),
+      input.spice,
+    ],
   );
   if (!row) throw notFound('Menu item');
   return toMenuItem(row);

@@ -1,13 +1,11 @@
 // Restaurant details. Used by partners (their own) and admins (any).
-import { LocateFixed } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { fromPaise, toPaise } from '../../../shared/money.ts';
 import type { ManagedRestaurant } from '../../../shared/types.ts';
 import { errorMessage, fieldErrors } from '../../api/client.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { FormError, Switch, TextAreaField, TextField } from '../../components/ui/Form.tsx';
-import { currentPosition } from '../../lib/geo.ts';
-import { useToast } from '../../state/toast.tsx';
+import { LocationField } from '../../components/map/LocationField.tsx';
 import { CuisinePicker } from './CuisinePicker.tsx';
 import { PhotoUpload } from './PhotoUpload.tsx';
 
@@ -37,7 +35,12 @@ export function useRestaurantForm(initial?: ManagedRestaurant) {
     const minOrder = toPaise(values.minOrder || '0');
     if (costForTwo === null) throw new Error('Enter the average cost for two as a number.');
     if (minOrder === null) throw new Error('Enter the minimum order as a number.');
-    return { ...values, costForTwo, minOrder, deliveryMinutes: Math.round(Number(values.deliveryMinutes)) || 0 };
+    return {
+      ...values,
+      costForTwo,
+      minOrder,
+      deliveryMinutes: Math.round(Number(values.deliveryMinutes)) || 0,
+    };
   }
 
   return {
@@ -48,8 +51,6 @@ export function useRestaurantForm(initial?: ManagedRestaurant) {
 }
 
 export function RestaurantFields({ form, error }: { form: ReturnType<typeof useRestaurantForm>; error?: unknown }) {
-  const toast = useToast();
-  const [locating, setLocating] = useState(false);
   const errors = fieldErrors(error);
   // Fields may be nested under "restaurant." when sent by admins.
   const err = (key: string) => errors[key] ?? errors[`restaurant.${key}`];
@@ -58,19 +59,6 @@ export function RestaurantFields({ form, error }: { form: ReturnType<typeof useR
     error: err(key),
     onChange: (e: { target: { value: string } }) => form.set(key, e.target.value),
   });
-
-  async function locate() {
-    setLocating(true);
-    try {
-      const position = await currentPosition();
-      form.set('lat', position.lat);
-      form.set('lng', position.lng);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setLocating(false);
-    }
-  }
 
   return (
     <div className="form-grid">
@@ -102,14 +90,16 @@ export function RestaurantFields({ form, error }: { form: ReturnType<typeof useR
       <TextField className="span-2" label="Address" {...bind('address')} />
       <TextField label="City" {...bind('city')} />
       <TextField label="PIN code" inputMode="numeric" maxLength={6} {...bind('pincode')} />
-      <div className="span-2 location-row">
-        <Button variant="secondary" size="sm" onClick={locate} loading={locating} icon={<LocateFixed size={16} />}>
-          {form.values.lat ? 'Update location' : 'Use this device’s location'}
-        </Button>
-        <span className="muted small">
-          {form.values.lat ? `Pinned at ${form.values.lat}, ${form.values.lng}` : 'Tap while you are at the restaurant. Used for delivery distance.'}
-        </span>
-      </div>
+      <LocationField
+        className="span-2"
+        what="the restaurant"
+        value={form.values.lat !== null && form.values.lng !== null ? { lat: form.values.lat, lng: form.values.lng } : null}
+        onChange={(point) => {
+          form.set('lat', point.lat);
+          form.set('lng', point.lng);
+        }}
+        error={err('lat')}
+      />
       <TextField label="Average cost for two" prefix="₹" inputMode="decimal" {...bind('costForTwo')} />
       <TextField label="Minimum order" prefix="₹" inputMode="decimal" {...bind('minOrder')} />
       <TextField label="Delivery time (minutes)" type="number" inputMode="numeric" min={10} max={120} {...bind('deliveryMinutes')} />

@@ -7,26 +7,30 @@ import type { AppContext } from '../context.ts';
 import { conflict, HttpError } from '../lib/errors.ts';
 import { distanceBetween } from '../lib/geo.ts';
 import { idParam, readJson } from '../lib/validate.ts';
-import { appKind, currentUser, requireRole } from '../middleware/auth.ts';
+import { currentUser, requireRole, riderMayWorkHere } from '../middleware/auth.ts';
 import {
   changeOrderStatus,
   claimOrder,
   getOrderDetail,
   listOrders,
+  markReached,
   RIDER_ACTIVE_STATUSES,
+  trackRider,
   type Viewer,
 } from '../services/orders.ts';
+import { notifyCustomer } from '../services/orderNotices.ts';
 import { riderEarnings } from '../services/reports.ts';
 import { getSettings } from '../services/settings.ts';
 import { iso } from '../services/util.ts';
 
 export const riderRoutes = new Hono<AppContext>();
 riderRoutes.use('*', requireRole('rider'));
-// Riders work in the Rider app, which can share location in the background.
-// The owner can allow the website too (Owner > Settings > Rider app).
+// Riders work in the Rider app, which can share location in the background. iPhone
+// riders use the website until there is an iPhone app. The owner can allow the
+// website for everyone (Owner > Settings > Rider app).
 riderRoutes.use('*', async (c, next) => {
-  if (appKind(c) !== 'rider' && !(await getSettings(c.var.db)).riderWebAccess) {
-    throw new HttpError(403, 'use_rider_app', 'Riders work in the Wahh! Zaika Rider app. Download it on your phone and log in there.');
+  if (!(await riderMayWorkHere(c, (await getSettings(c.var.db)).riderWebAccess))) {
+    throw new HttpError(403, 'use_rider_app', 'On Android, riders work in the Wahh! Zaika Rider app. Download it on your phone and log in there.');
   }
   await next();
 });
@@ -122,18 +126,18 @@ riderRoutes.patch('/status', async (c) => {
 
 riderRoutes.post('/location', async (c) => {
   const { lat, lng } = await readJson(c, z.object({ lat: zLat, lng: zLng }));
-  await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [
-    currentUser(c).id,
-    lat,
-    lng,
-  ]);
+  const riderId = currentUser(c).id;
+  await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [riderId, lat, lng]);
+  // Keeps the path of the orders being carried, and notices arrivals.
+  await trackRider(c.var.db, riderId, lat, lng);
   return c.json({ ok: true });
 });
 
 riderRoutes.get('/orders/available', async (c) => {
   const profile = await profileOf(c);
-  if (profile.status !== 'online') return c.json({ jobs: [] });
   const settings = await getSettings(c.var.db);
+  // When admins assign every order (the default), riders do not pick from a list.
+  if (profile.status !== 'online' || !settings.riderSelfAssign) return c.json({ jobs: [] });
   const rows = await c.var.db.query<{
     id: number;
     status: RiderJob['status'];
@@ -204,23 +208,74 @@ riderRoutes.post('/orders/:id/claim', async (c) => {
   await profileOf(c);
   await requireFreshLocation(c);
   await claimOrder(c.var.db, currentUser(c).id, orderId);
+  await notifyCustomer(c.var.db, c.var.env, orderId, 'rider_assigned');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
 // Riders cannot give back or cancel an order they took. An admin can change the rider.
 
-riderRoutes.post('/orders/:id/pickup', async (c) => {
+const zCode = (what: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, `Enter the 4-digit ${what}`);
+
+/** "I have reached the restaurant / the customer", when GPS has not noticed it yet. */
+riderRoutes.post('/orders/:id/reached', async (c) => {
   const orderId = idParam(c);
+  const { where } = await readJson(c, z.object({ where: z.enum(['restaurant', 'customer']) }));
   await requireFreshLocation(c);
-  await changeOrderStatus(c.var.db, { orderId, to: 'picked_up', viewer: viewer(c) });
+  const me = currentUser(c).id;
+  const position = await c.var.db.query<{
+    lat: number | null;
+    lng: number | null;
+  }>('SELECT lat, lng FROM rider_profiles WHERE user_id = $1', [me]);
+  await markReached(c.var.db, {
+    orderId,
+    riderId: me,
+    where,
+    how: 'button',
+    lat: position[0]?.lat ?? null,
+    lng: position[0]?.lng ?? null,
+  });
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
+/** The rider types the restaurant's pickup code. */
+riderRoutes.post('/orders/:id/pickup', async (c) => {
+  const orderId = idParam(c);
+  const { code } = await readJson(c, z.object({ code: zCode('pickup code') }));
+  await requireFreshLocation(c);
+  await changeOrderStatus(c.var.db, {
+    orderId,
+    to: 'picked_up',
+    viewer: viewer(c),
+    code,
+  });
+  await notifyCustomer(c.var.db, c.var.env, orderId, 'picked_up');
+  return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
+});
+
+/** The rider types the customer's delivery code. */
 riderRoutes.post('/orders/:id/deliver', async (c) => {
   const orderId = idParam(c);
-  const { otp } = await readJson(c, z.object({ otp: z.string().regex(/^\d{4}$/, 'Enter the 4-digit delivery code') }));
+  const input = await readJson(
+    c,
+    z.object({
+      code: zCode('delivery code').optional(),
+      otp: zCode('delivery code').optional(),
+    }),
+  );
+  const code = input.code ?? input.otp;
+  if (!code) throw new HttpError(400, 'validation_failed', 'Enter the 4-digit delivery code.');
   await requireFreshLocation(c);
-  await changeOrderStatus(c.var.db, { orderId, to: 'delivered', viewer: viewer(c), otp });
+  await changeOrderStatus(c.var.db, {
+    orderId,
+    to: 'delivered',
+    viewer: viewer(c),
+    code,
+  });
+  await notifyCustomer(c.var.db, c.var.env, orderId, 'delivered');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 

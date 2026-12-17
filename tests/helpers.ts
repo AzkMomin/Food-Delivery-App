@@ -110,3 +110,13 @@ export function fails(res: { status: number; data: any }, status: number, code?:
   if (code) assert.equal(res.data.error.code, code, JSON.stringify(res.data));
   return res.data.error;
 }
+
+/** Changes owner settings for a test, and returns a function that puts them back. */
+export async function changeSettings(app: TestApp, patch: Record<string, unknown>, ip = '10.250.0.1') {
+  const owner = await client(app, ip).login('owner@demo.com');
+  const { settings } = ok(await owner.get('/owner/settings'));
+  ok(await owner.put('/owner/settings', { ...settings, ...patch }));
+  return async () => {
+    ok(await owner.put('/owner/settings', settings));
+  };
+}

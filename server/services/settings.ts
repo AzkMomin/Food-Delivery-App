@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { PublicSettings, Settings } from '../../shared/types.ts';
 import { TEST_APK } from '../../shared/constants.ts';
 import type { Queryable } from '../db/types.ts';
+import { distanceBetween } from '../lib/geo.ts';
 import { zAmount, zEmail, zPhone, zText, zPincode } from '../lib/validate.ts';
 
 // Defaults for a new installation. Owners change these from Owner > Settings.
@@ -29,6 +30,12 @@ export const DEFAULT_SETTINGS: Settings = {
   riderWebAccess: false,
   riderAppAndroidUrl: TEST_APK.rider,
   riderAppIosUrl: '',
+  // Bhiwandi city centre (Bhiwandi-Nizampur), and how far from it we deliver.
+  serviceAreaName: 'Bhiwandi',
+  serviceAreaLat: 19.2967,
+  serviceAreaLng: 73.0631,
+  serviceAreaKm: 6,
+  riderSelfAssign: false,
 };
 
 function isTimeZone(value: string): boolean {
@@ -66,6 +73,11 @@ export const settingsSchema = z.object({
   riderAppIosUrl: z.union([z.literal(''), z.string().trim().url('Enter a full link starting with https://').max(500)]),
   privacyText: zPolicy,
   refundText: zPolicy,
+  serviceAreaName: zText('Area name', 40),
+  serviceAreaLat: z.number().min(-90).max(90),
+  serviceAreaLng: z.number().min(-180).max(180),
+  serviceAreaKm: z.number().min(0, 'Use 0 to deliver anywhere').max(100),
+  riderSelfAssign: z.boolean(),
 });
 
 export async function getSettings(db: Queryable): Promise<Settings> {
@@ -80,6 +92,21 @@ export async function saveSettings(db: Queryable, settings: Settings): Promise<S
     [JSON.stringify(settings)],
   );
   return settings;
+}
+
+/**
+ * Why a point cannot be served, or null when it is inside the delivery area.
+ * `what` names the point in the message ("This address", "Your restaurant").
+ */
+export function outsideServiceArea(settings: Settings, point: { lat: number | null; lng: number | null }, what: string): string | null {
+  if (settings.serviceAreaKm <= 0) return null;
+  if (point.lat == null || point.lng == null) return `${what} needs a location pin, so we can check it is in ${settings.serviceAreaName}.`;
+  const km = distanceBetween(point, {
+    lat: settings.serviceAreaLat,
+    lng: settings.serviceAreaLng,
+  })!;
+  if (km <= settings.serviceAreaKm) return null;
+  return `We deliver only in ${settings.serviceAreaName} right now. ${what} is ${km} km from ${settings.serviceAreaName} centre (we cover ${settings.serviceAreaKm} km).`;
 }
 
 /** Only the fields customers may see (no commission or rider pay). */
@@ -99,5 +126,10 @@ export function toPublicSettings(s: Settings): PublicSettings {
     riderWebAccess: s.riderWebAccess,
     riderAppAndroidUrl: s.riderAppAndroidUrl,
     riderAppIosUrl: s.riderAppIosUrl,
+    serviceAreaName: s.serviceAreaName,
+    serviceAreaLat: s.serviceAreaLat,
+    serviceAreaLng: s.serviceAreaLng,
+    serviceAreaKm: s.serviceAreaKm,
+    riderSelfAssign: s.riderSelfAssign,
   };
 }

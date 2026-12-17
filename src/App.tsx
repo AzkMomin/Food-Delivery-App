@@ -17,7 +17,7 @@ import HomePage from "./features/customer/HomePage.tsx";
 import OrderPage from "./features/customer/OrderPage.tsx";
 import OrdersPage from "./features/customer/OrdersPage.tsx";
 import RestaurantPage from "./features/customer/RestaurantPage.tsx";
-import { APP_KIND } from "./lib/platform.ts";
+import { APP_KIND, riderWebAllowed } from "./lib/platform.ts";
 import { useAuth } from "./state/auth.tsx";
 import { useConfig } from "./state/config.tsx";
 
@@ -45,9 +45,8 @@ const PartnerAccountPage = lazy(
 const RiderLayout = lazy(() => import("./features/rider/RiderLayout.tsx"));
 const GetRiderApp = lazy(() => import("./features/rider/GetRiderApp.tsx"));
 const GetAppsPage = lazy(() => import("./features/customer/GetAppsPage.tsx"));
-const DeliveriesPage = lazy(
-  () => import("./features/rider/DeliveriesPage.tsx"),
-);
+const WelcomePage = lazy(() => import("./features/customer/WelcomePage.tsx"));
+const DeliveriesPage = lazy(() => import("./features/rider/DeliveriesPage.tsx"));
 const RiderHistoryPage = lazy(() => import("./features/rider/HistoryPage.tsx"));
 const RiderEarningsPage = lazy(
   () => import("./features/rider/EarningsPage.tsx"),
@@ -57,15 +56,10 @@ const RiderAccountPage = lazy(() => import("./features/rider/AccountPage.tsx"));
 const AdminLayout = lazy(() => import("./features/admin/AdminLayout.tsx"));
 const OverviewPage = lazy(() => import("./features/admin/OverviewPage.tsx"));
 const AdminOrdersPage = lazy(() => import("./features/admin/OrdersPage.tsx"));
-const AdminRestaurantsPage = lazy(
-  () => import("./features/admin/RestaurantsPage.tsx"),
-);
-const AdminRestaurantEditPage = lazy(
-  () => import("./features/admin/RestaurantEditPage.tsx"),
-);
-const AdminRestaurantMenuPage = lazy(
-  () => import("./features/admin/RestaurantMenuPage.tsx"),
-);
+const AdminOrderPage = lazy(() => import("./features/admin/AdminOrderPage.tsx"));
+const AdminRestaurantsPage = lazy(() => import("./features/admin/RestaurantsPage.tsx"));
+const AdminRestaurantEditPage = lazy(() => import("./features/admin/RestaurantEditPage.tsx"));
+const AdminRestaurantMenuPage = lazy(() => import("./features/admin/RestaurantMenuPage.tsx"));
 const AdminUsersPage = lazy(() => import("./features/admin/UsersPage.tsx"));
 const AdminCouponsPage = lazy(() => import("./features/admin/CouponsPage.tsx"));
 const AdminReviewsPage = lazy(() => import("./features/admin/ReviewsPage.tsx"));
@@ -106,10 +100,10 @@ function AppStart() {
   return <Navigate to={user ? homePathFor(user.role) : "/login"} replace />;
 }
 
-/** On the website, riders are sent to the Rider app unless the owner allows the website. */
+/** On the website, Android riders are sent to the Rider app; iPhone riders use the website. */
 function RiderArea() {
   const { settings } = useConfig();
-  return WEB && !settings.riderWebAccess ? <GetRiderApp /> : <RiderLayout />;
+  return WEB && !riderWebAllowed(settings.riderWebAccess) ? <GetRiderApp /> : <RiderLayout />;
 }
 
 export function App() {
@@ -127,14 +121,9 @@ export function App() {
               element={only(["customer"], <CheckoutPage />)}
             />
             <Route path="orders" element={only(["customer"], <OrdersPage />)} />
-            <Route
-              path="orders/:id"
-              element={only(["customer"], <OrderPage />)}
-            />
-            <Route
-              path="account"
-              element={only(["customer"], <AccountPage />)}
-            />
+            <Route path="orders/:id" element={only(["customer"], <OrderPage />)} />
+            <Route path="account" element={only(["customer"], <AccountPage />)} />
+            <Route path="welcome" element={only(["customer"], <WelcomePage />)} />
             <Route path="policies/:slug" element={<PolicyPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
@@ -187,6 +176,7 @@ export function App() {
           >
             <Route index element={<OverviewPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="orders/:id" element={<AdminOrderPage />} />
             <Route path="restaurants" element={<AdminRestaurantsPage />} />
             <Route
               path="restaurants/new"

@@ -27,3 +27,21 @@ export function timeAgo(iso: string, now = Date.now()): string {
 export const formatDistance = (km: number | null) => (km === null ? '' : km < 1 ? `${Math.round(km * 1000)} m` : `${km} km`);
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** How long between two moments, as people say it: "45 sec", "9 min", "1 hr 5 min". */
+export function duration(fromIso: string, toIso: string): string {
+  const seconds = Math.max(0, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 1000));
+  if (seconds < 60) return `${seconds} sec`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+}
+
+/** "Updated 2 min ago", or "just now", for live locations (seconds count here). */
+export function freshness(iso: string, now = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (seconds < 20) return 'just now';
+  if (seconds < 60) return `${seconds} sec ago`;
+  return timeAgo(iso, now);
+}

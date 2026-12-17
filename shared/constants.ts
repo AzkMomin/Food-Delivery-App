@@ -193,3 +193,153 @@ export const TEST_APK: Record<AppKind, string> = {
   rider: `${TEST_APPS_URL}/Wahh-Zaika-Rider.apk`,
   partner: `${TEST_APPS_URL}/Wahh-Zaika-Partner.apk`,
 };
+
+// ---------- Delivery area ----------
+
+/** A rider closer than this to the restaurant or the customer counts as "reached". */
+export const REACHED_RADIUS_KM = 0.15;
+
+// ---------- Pickup and delivery codes ----------
+
+/** How a hand-over was confirmed. */
+export const HANDOVER_METHODS = ['pickup_code', 'delivery_code', 'rider_code', 'admin'] as const;
+export type HandoverMethod = (typeof HANDOVER_METHODS)[number];
+
+export const PICKUP_METHOD_LABELS: Record<HandoverMethod, string> = {
+  pickup_code: "Rider typed the restaurant's pickup code",
+  delivery_code: "Rider typed the restaurant's pickup code",
+  rider_code: "Restaurant typed the rider's code",
+  admin: 'Marked by an admin',
+};
+export const DELIVERY_METHOD_LABELS: Record<HandoverMethod, string> = {
+  pickup_code: "Rider typed the customer's delivery code",
+  delivery_code: "Rider typed the customer's delivery code",
+  rider_code: "Customer typed the rider's code",
+  admin: 'Marked by an admin',
+};
+
+/** What an order event records, besides status changes. */
+export const EVENT_KINDS = [
+  'status',
+  'rider_assigned',
+  'rider_reassigned',
+  'rider_removed',
+  'reached_restaurant',
+  'reached_customer',
+  'wrong_code',
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+/** Wrong codes allowed per order and step before the step locks for 15 minutes. */
+export const CODE_ATTEMPTS = 5;
+
+// ---------- What customers like ----------
+
+export const DIETS = ['veg', 'nonveg'] as const;
+export type Diet = (typeof DIETS)[number];
+
+export const TASTES = [
+  {
+    id: 'hot',
+    label: 'Hot & spicy',
+    hint: 'The more mirchi, the better',
+    emoji: '🌶️🌶️🌶️',
+  },
+  { id: 'medium', label: 'Medium spicy', hint: 'A little kick', emoji: '🌶️' },
+  {
+    id: 'mild',
+    label: 'Mild & soothing',
+    hint: 'Easy on the spice',
+    emoji: '🥛',
+  },
+  {
+    id: 'tangy',
+    label: 'Chatpata & tangy',
+    hint: 'Chaat, imli, nimbu',
+    emoji: '🍋',
+  },
+  {
+    id: 'creamy',
+    label: 'Rich & creamy',
+    hint: 'Butter, malai, makhani',
+    emoji: '🧈',
+  },
+  {
+    id: 'crispy',
+    label: 'Crispy & fried',
+    hint: 'Pakode, fries, dosa',
+    emoji: '🍟',
+  },
+  {
+    id: 'cheesy',
+    label: 'Cheesy & loaded',
+    hint: 'Pizza, burgers, extra cheese',
+    emoji: '🧀',
+  },
+  {
+    id: 'sweet',
+    label: 'Sweet tooth',
+    hint: 'Mithai, desserts, shakes',
+    emoji: '🍰',
+  },
+  {
+    id: 'healthy',
+    label: 'Healthy & light',
+    hint: 'Salads, grills, idli',
+    emoji: '🥗',
+  },
+] as const;
+export type Taste = (typeof TASTES)[number]['id'];
+export const TASTE_IDS = TASTES.map((t) => t.id) as [Taste, ...Taste[]];
+
+export const SPICE_LEVELS = ['mild', 'medium', 'hot'] as const;
+export type SpiceLevel = (typeof SPICE_LEVELS)[number];
+export const SPICE_LABELS: Record<SpiceLevel, string> = {
+  mild: 'Mild',
+  medium: 'Medium spicy',
+  hot: 'Hot & spicy',
+};
+
+/**
+ * Meal times in the store's time zone (24-hour clock). Suggestions follow the
+ * meal; notifications go out at `alertHour`:30 for the meals a customer chose.
+ */
+export const MEALS = [
+  {
+    id: 'breakfast',
+    label: 'Breakfast',
+    emoji: '☕',
+    from: 7,
+    to: 11,
+    alertHour: 8,
+  },
+  { id: 'lunch', label: 'Lunch', emoji: '🍛', from: 12, to: 15, alertHour: 12 },
+  {
+    id: 'snacks',
+    label: 'Evening snacks',
+    emoji: '🥟',
+    from: 16,
+    to: 19,
+    alertHour: 17,
+  },
+  {
+    id: 'dinner',
+    label: 'Dinner',
+    emoji: '🍽️',
+    from: 19,
+    to: 23,
+    alertHour: 20,
+  },
+  {
+    id: 'latenight',
+    label: 'Late-night cravings',
+    emoji: '🌙',
+    from: 23,
+    to: 7,
+    alertHour: null,
+  },
+] as const;
+export type MealId = (typeof MEALS)[number]['id'];
+/** Meals a customer can get a notification for. */
+export const ALERT_MEALS = MEALS.filter((m) => m.alertHour !== null).map((m) => m.id) as MealId[];
+export const DEFAULT_MEAL_ALERTS: MealId[] = ['lunch', 'snacks', 'dinner'];
