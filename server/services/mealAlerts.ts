@@ -1,4 +1,4 @@
-// Sends meal-time suggestions as notifications. Runs every hour (see
+// Sends meal-time suggestions as notifications. Runs at the meal alert times (see
 // netlify/functions/meal-alerts.mts); does something only at a meal's alert hour.
 import { DEFAULT_MEAL_ALERTS, MEALS, type Diet, type MealId, type Taste } from '../../shared/constants.ts';
 import type { Db } from '../db/types.ts';

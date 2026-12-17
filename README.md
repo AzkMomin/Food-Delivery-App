@@ -187,7 +187,8 @@ This is general information, not legal or tax advice.
 - **Customer notifications** (meal-time suggestions, order accepted, rider on the way with the
   delivery code, delivered) work in Chrome on Android and computers, in the customer app, and
   on iPhone only when the site is added to the Home Screen (iOS 16.4 or later). Suggestions go
-  out at 8:30, 12:30, 17:30 and 20:30 (Asia/Kolkata), from `netlify/functions/meal-alerts.mts`.
+  out at 8:30, 12:30, 17:30 and 20:30 India time, from `netlify/functions/meal-alerts.mts`
+  (its schedule is in UTC; change it there if you move to another time zone).
   The keys for them are made from `JWT_SECRET`; set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`
   only if you want your own.
 - **Apps in Google Play and the App Store.** Test versions are ready (see mobile/README.md);
