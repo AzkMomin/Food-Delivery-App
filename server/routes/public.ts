@@ -7,6 +7,7 @@ import type { AppContext } from '../context.ts';
 import { notFound } from '../lib/errors.ts';
 import { idParam, readQuery } from '../lib/validate.ts';
 import { toCoupon, type CouponRow } from '../services/coupons.ts';
+import { hiddenRestaurantIds, viewerCustomerId, visibleTo } from '../services/hiddenRestaurants.ts';
 import { getMenu } from '../services/menu.ts';
 import { toDetail, toSummary, type RestaurantRow } from '../services/restaurants.ts';
 import { getSettings, toPublicSettings } from '../services/settings.ts';
@@ -43,6 +44,7 @@ publicRoutes.get('/suggestions', async (c) => {
     timeZone: settings.timezone,
     prefs,
     name: user?.role === 'customer' ? user.name : undefined,
+    customerId: viewerCustomerId(user),
   });
   return c.json({ suggestion, personal: Boolean(prefs) });
 });
@@ -74,6 +76,7 @@ const searchSchema = z.object({
 publicRoutes.get('/restaurants', async (c) => {
   const query = readQuery(c, searchSchema);
   const like = likePattern(query.q);
+  const customerId = viewerCustomerId(c.var.user);
   const rows = await c.var.db.query<RestaurantRow>(
     `SELECT r.* FROM restaurants r
      WHERE r.status = 'active'
@@ -83,9 +86,10 @@ publicRoutes.get('/restaurants', async (c) => {
        AND ($4 = '0' OR r.is_pure_veg)
        AND r.rating_avg >= $5::float8
        AND ($6 = '0' OR r.delivery_minutes <= 30)
+       AND ${visibleTo('$7::int')}
      ORDER BY r.is_open DESC, ${SORTS[query.sort]}, r.id
      LIMIT 200`,
-    [query.q, like, query.cuisine, query.veg, query.rating, query.fast],
+    [query.q, like, query.cuisine, query.veg, query.rating, query.fast, customerId],
   );
 
   let dishes: DishHit[] = [];
@@ -94,16 +98,17 @@ publicRoutes.get('/restaurants', async (c) => {
       `SELECT m.id AS "itemId", m.name, m.price, m.is_veg AS "isVeg", r.slug AS "restaurantSlug", r.name AS "restaurantName",
          m.image_url AS "imageUrl", array_prepend(mc.name, r.cuisines) AS "artHints"
        FROM menu_items m JOIN restaurants r ON r.id = m.restaurant_id JOIN menu_categories mc ON mc.id = m.category_id
-       WHERE r.status = 'active' AND m.is_available AND m.name ILIKE $1 AND ($2 = '0' OR m.is_veg)
+       WHERE r.status = 'active' AND m.is_available AND m.name ILIKE $1 AND ($2 = '0' OR m.is_veg) AND ${visibleTo('$3::int')}
        ORDER BY r.is_open DESC, m.is_bestseller DESC, r.rating_avg DESC, m.id
        LIMIT 12`,
-      [like, query.veg],
+      [like, query.veg, customerId],
     );
   }
 
   const cuisines = await c.var.db.query<{ cuisine: string }>(
-    `SELECT cuisine FROM (SELECT unnest(cuisines) AS cuisine FROM restaurants WHERE status = 'active') c
+    `SELECT cuisine FROM (SELECT unnest(r.cuisines) AS cuisine FROM restaurants r WHERE r.status = 'active' AND ${visibleTo('$1::int')}) c
      GROUP BY cuisine ORDER BY COUNT(*) DESC, cuisine LIMIT 30`,
+    [customerId],
   );
 
   return c.json({ restaurants: rows.map(toSummary), dishes, cuisines: cuisines.map((row) => row.cuisine) });
@@ -118,6 +123,7 @@ publicRoutes.get('/restaurants/:key', async (c) => {
   const user = c.var.user;
   const canPreview = user && (user.role === 'admin' || user.role === 'owner' || user.id === row?.owner_user_id);
   if (!row || (row.status !== 'active' && !canPreview)) throw notFound('Restaurant');
+  if (user?.role === 'customer' && (await hiddenRestaurantIds(c.var.db, user.id)).includes(row.id)) throw notFound('Restaurant');
   return c.json({ restaurant: toDetail(row, await getMenu(c.var.db, row.id)) });
 });
 

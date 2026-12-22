@@ -4,6 +4,7 @@ import { MEALS, TASTES, type Diet, type MealId, type SpiceLevel, type Taste } fr
 import { artKind } from '../../shared/foodKinds.ts';
 import type { CustomerPreferences, MealSuggestion, SuggestedDish } from '../../shared/types.ts';
 import type { Queryable } from '../db/types.ts';
+import { visibleTo } from './hiddenRestaurants.ts';
 import type { PushMessage } from './push.ts';
 
 type Meal = (typeof MEALS)[number];
@@ -248,15 +249,17 @@ export async function getPreferences(db: Queryable, userId: number): Promise<Cus
 }
 
 /** Every dish that can be ordered now. Load once and reuse when suggesting for many people. */
-export async function loadDishes(db: Queryable): Promise<ItemRow[]> {
+/** Dishes on sale now. With a customer, leaves out restaurants hidden from them. */
+export async function loadDishes(db: Queryable, customerId = 0): Promise<ItemRow[]> {
   return db.query<ItemRow>(
     `SELECT i.id, i.name, i.description, i.price, i.is_veg, i.is_bestseller, i.image_url, i.spice, c.name AS category,
        r.id AS restaurant_id, r.slug, r.name AS restaurant_name, r.cuisines, r.rating_avg
      FROM menu_items i
      JOIN menu_categories c ON c.id = i.category_id
      JOIN restaurants r ON r.id = i.restaurant_id
-     WHERE i.is_available AND r.status = 'active' AND r.is_open
+     WHERE i.is_available AND r.status = 'active' AND r.is_open AND ${visibleTo('$1::int')}
      LIMIT 3000`,
+    [customerId],
   );
 }
 
@@ -307,13 +310,15 @@ export async function mealSuggestion(
     timeZone: string;
     prefs: CustomerPreferences | null;
     name?: string;
+    /** Leaves out restaurants hidden from this customer (ignored when `dishes` is given). */
+    customerId?: number;
     meal?: MealId;
     dishes?: ItemRow[];
   },
 ): Promise<MealSuggestion> {
   const found = options.meal ? { meal: mealById(options.meal), now: true } : mealAt(options.at, options.timeZone);
   const { meal, now } = found;
-  const dishes = suggestDishes(options.dishes ?? (await loadDishes(db)), meal, options.prefs);
+  const dishes = suggestDishes(options.dishes ?? (await loadDishes(db, options.customerId)), meal, options.prefs);
   const who = options.name ? `, ${firstName(options.name)}` : '';
   const tastes = options.prefs?.tastes ?? [];
   const liked = TASTES.filter((t) => tastes.includes(t.id)).map((t) => t.label.toLowerCase());

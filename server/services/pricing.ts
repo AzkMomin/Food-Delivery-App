@@ -8,6 +8,7 @@ import { conflict, notFound } from '../lib/errors.ts';
 import { distanceBetween } from '../lib/geo.ts';
 import { zId } from '../lib/validate.ts';
 import { applyCoupon } from './coupons.ts';
+import { visibleTo } from './hiddenRestaurants.ts';
 import type { MenuItemRow } from './menu.ts';
 import type { RestaurantRow } from './restaurants.ts';
 import { outsideServiceArea } from './settings.ts';
@@ -65,7 +66,10 @@ export async function priceCart(
     lockCoupon?: boolean;
   },
 ): Promise<PricedCart> {
-  const [restaurant] = await db.query<RestaurantRow>("SELECT * FROM restaurants WHERE id = $1 AND status = 'active'", [input.restaurantId]);
+  const [restaurant] = await db.query<RestaurantRow>(`SELECT r.* FROM restaurants r WHERE r.id = $1 AND r.status = 'active' AND ${visibleTo('$2')}`, [
+    input.restaurantId,
+    input.customerId,
+  ]);
   if (!restaurant) throw notFound('Restaurant');
 
   const items = await db.query<MenuItemRow>('SELECT * FROM menu_items WHERE restaurant_id = $1 AND id = ANY($2::int[])', [

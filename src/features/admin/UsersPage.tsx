@@ -1,6 +1,6 @@
 // Riders and customers: approve, pause, add and reset passwords.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
+import { EyeOff, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import type { AdminUser } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
@@ -8,10 +8,11 @@ import { Button } from '../../components/ui/Button.tsx';
 import { Badge, EmptyState, Loadable } from '../../components/ui/Feedback.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { PageHeader } from '../../components/ui/Misc.tsx';
-import { formatDate } from '../../lib/format.ts';
+import { formatDate, plural } from '../../lib/format.ts';
 import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
+import { HideRestaurantsDialog } from './HideRestaurantsDialog.tsx';
 import { AddPersonDialog, ResetPasswordDialog } from '../shared/PersonDialogs.tsx';
 
 export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' }) {
@@ -25,6 +26,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
   const q = useDebounced(search.trim());
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [hiding, setHiding] = useState<AdminUser | null>(null);
   const [disabling, setDisabling] = useState<AdminUser | null>(null);
   const query = useQuery({
     queryKey: ['admin-users', role, q],
@@ -70,7 +72,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                     <span className="muted small">
                       {user.rider
                         ? `${user.rider.vehicleType} ${user.rider.vehicleNumber}. ${{ online: 'Online', break: 'On a break', offline: 'Offline' }[user.rider.status]}, ${user.rider.activeDeliveries} active`
-                        : `Joined ${formatDate(user.createdAt)}`}
+                        : `Joined ${formatDate(user.createdAt)}${user.hiddenRestaurants ? `. ${plural(user.hiddenRestaurants, 'restaurant')} hidden` : ''}`}
                     </span>
                   </div>
                   <Badge tone={user.status === 'active' ? 'green' : user.status === 'pending' ? 'amber' : 'red'}>
@@ -85,6 +87,11 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                     {user.status !== 'disabled' && (
                       <Button size="sm" variant="ghost" onClick={() => setDisabling(user)}>
                         {user.status === 'pending' ? 'Reject' : 'Disable'}
+                      </Button>
+                    )}
+                    {role === 'customer' && (
+                      <Button size="sm" variant="secondary" icon={<EyeOff size={15} />} onClick={() => setHiding(user)}>
+                        Hide restaurants
                       </Button>
                     )}
                     <Button size="sm" variant="secondary" onClick={() => setResetting(user)}>
@@ -112,6 +119,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
         />
       )}
       {resetting && <ResetPasswordDialog name={resetting.name} path={`/admin/users/${resetting.id}/password`} onClose={() => setResetting(null)} />}
+      {hiding && <HideRestaurantsDialog customer={hiding} onClose={() => setHiding(null)} onSaved={refresh} />}
       {disabling && (
         <ConfirmDialog
           title={`Disable ${disabling.name}?`}

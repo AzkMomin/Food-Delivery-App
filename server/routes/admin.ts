@@ -24,6 +24,7 @@ import {
   riderChoices,
   type Viewer,
 } from '../services/orders.ts';
+import { hiddenRestaurantIds, setHiddenRestaurants } from '../services/hiddenRestaurants.ts';
 import { notifyCustomer } from '../services/orderNotices.ts';
 import { today } from '../services/reports.ts';
 import {
@@ -146,7 +147,8 @@ adminRoutes.post('/orders/:id/assign', async (c) => {
 
 const USER_SELECT = `
   SELECT u.*, r.name AS restaurant_name, p.is_online, p.break_started_at, p.vehicle_type, p.vehicle_number, p.lat, p.lng,
-    (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = ANY($1::text[]))::int AS active_deliveries
+    (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = ANY($1::text[]))::int AS active_deliveries,
+    (SELECT COUNT(*) FROM hidden_restaurants h WHERE h.customer_id = u.id)::int AS hidden_restaurants
   FROM users u
   LEFT JOIN restaurants r ON r.owner_user_id = u.id
   LEFT JOIN rider_profiles p ON p.user_id = u.id`;
@@ -160,12 +162,14 @@ type AdminUserRow = UserRow & {
   lat: number | null;
   lng: number | null;
   active_deliveries: number;
+  hidden_restaurants: number;
 };
 
 function toAdminUser(row: AdminUserRow): AdminUser {
   return {
     ...toUser(row),
     restaurantName: row.restaurant_name,
+    hiddenRestaurants: row.hidden_restaurants,
     rider:
       row.role === 'rider'
         ? {
@@ -260,6 +264,24 @@ adminRoutes.post('/users/:id/password', async (c) => {
   const { password } = await readJson(c, z.object({ password: zPassword }));
   await setPassword(c.var.db, user.id, password);
   return c.json({ ok: true });
+});
+
+/** Restaurants this customer does not see and cannot order from. */
+async function managedCustomer(c: Context<AppContext>) {
+  const user = await managedUser(c);
+  if (user.role !== 'customer') throw notFound('Customer');
+  return user;
+}
+
+adminRoutes.get('/users/:id/hidden-restaurants', async (c) => {
+  const customer = await managedCustomer(c);
+  return c.json({ restaurantIds: await hiddenRestaurantIds(c.var.db, customer.id) });
+});
+
+adminRoutes.put('/users/:id/hidden-restaurants', async (c) => {
+  const customer = await managedCustomer(c);
+  const { restaurantIds } = await readJson(c, z.object({ restaurantIds: z.array(zId).max(2000) }));
+  return c.json({ restaurantIds: await setHiddenRestaurants(c.var.db, customer.id, restaurantIds, currentUser(c).id) });
 });
 
 // ---------- Restaurants ----------

@@ -9,6 +9,7 @@ import { conflict, HttpError, notFound } from '../lib/errors.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
 import { idParam, readJson, readQuery, zId, zLat, zLng, zName, zOptionalText, zPhone, zPincode, zText } from '../lib/validate.ts';
 import { currentUser, requireRole } from '../middleware/auth.ts';
+import { visibleTo } from '../services/hiddenRestaurants.ts';
 import { changeOrderStatus, createOrder, createOrderSchema, getOrderDetail, listOrders, type Viewer } from '../services/orders.ts';
 import { cartLinesSchema, deliveryProblem, priceCart } from '../services/pricing.ts';
 import { findRestaurant, toSummary, type RestaurantRow } from '../services/restaurants.ts';
@@ -83,7 +84,7 @@ customerRoutes.delete('/addresses/:id', async (c) => {
 customerRoutes.get('/favorites', async (c) => {
   const rows = await c.var.db.query<RestaurantRow>(
     `SELECT r.* FROM favorites f JOIN restaurants r ON r.id = f.restaurant_id
-     WHERE f.user_id = $1 AND r.status = 'active' ORDER BY r.name`,
+     WHERE f.user_id = $1 AND r.status = 'active' AND ${visibleTo('$1')} ORDER BY r.name`,
     [currentUser(c).id],
   );
   return c.json({ restaurants: rows.map(toSummary) });
@@ -277,6 +278,7 @@ customerRoutes.post('/push/test', async (c) => {
     timeZone: settings.timezone,
     prefs: await getPreferences(c.var.db, user.id),
     name: user.name,
+    customerId: user.id,
   });
   const message = notificationFor(suggestion, user.name) ?? {
     title: `${settings.appName} notifications are on`,
@@ -306,6 +308,7 @@ customerRoutes.get('/meal-alerts/plan', async (c) => {
       timeZone: settings.timezone,
       prefs,
       name: user.name,
+      customerId: user.id,
       meal: mealId,
     });
     for (let day = 0; day < 7; day += 1) {

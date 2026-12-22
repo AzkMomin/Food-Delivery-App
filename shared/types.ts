@@ -472,6 +472,8 @@ export interface AdminOverview {
 
 export interface AdminUser extends User {
   restaurantName: string | null;
+  /** Customers: how many restaurants an admin has hidden from them. */
+  hiddenRestaurants: number;
   rider: (RiderProfile & { activeDeliveries: number }) | null;
 }
 

@@ -3,6 +3,7 @@
 import { DEFAULT_MEAL_ALERTS, MEALS, type Diet, type MealId, type Taste } from '../../shared/constants.ts';
 import type { Db } from '../db/types.ts';
 import type { AppEnv } from '../env.ts';
+import { hiddenRestaurantIds } from './hiddenRestaurants.ts';
 import { sendPush } from './push.ts';
 import { getSettings } from './settings.ts';
 import { loadDishes, localDay, localHour, mealSuggestion, notificationFor } from './suggestions.ts';
@@ -43,13 +44,14 @@ export async function sendMealAlerts(db: Db, env: AppEnv, now: Date): Promise<{ 
           mealAlerts: person.meal_alerts ?? [],
         }
       : null;
+    const hidden = new Set(await hiddenRestaurantIds(db, person.id));
     const suggestion = await mealSuggestion(db, {
       at: now,
       timeZone: settings.timezone,
       prefs,
       name: person.name,
       meal: meal.id,
-      dishes,
+      dishes: hidden.size ? dishes.filter((dish) => !hidden.has(dish.restaurant_id)) : dishes,
     });
     const message = notificationFor(suggestion, person.name, dayNumber);
     if (!message) continue;
