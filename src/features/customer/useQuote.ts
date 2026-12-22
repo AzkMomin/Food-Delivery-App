@@ -5,6 +5,7 @@ import { api, ApiError } from '../../api/client.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { toLineInputs, useCart } from '../../state/cart.tsx';
 import { useToast } from '../../state/toast.tsx';
+import { t, tMessage } from '../../lib/i18n.ts';
 
 /** The server's price for the current cart. Removes dishes that are no longer available. */
 export function useQuote(addressId: number | null) {
@@ -40,10 +41,10 @@ export function useQuote(addressId: number | null) {
 /** Why this cart cannot be ordered yet, or null when it can. */
 export function orderBlocker(quote: Quote | undefined, money: (n: number) => string): string | null {
   if (!quote) return null;
-  if (!quote.acceptingOrders) return 'We are not taking orders right now. Please try again later.';
-  if (!quote.restaurantOpen) return 'This restaurant is closed right now.';
-  if (quote.subtotal < quote.minOrder) return `Add ${money(quote.minOrder - quote.subtotal)} more to reach the minimum order.`;
-  if (quote.deliveryProblem) return quote.deliveryProblem;
-  if (quote.couponMessage) return `${quote.couponMessage} Remove the coupon to continue.`;
+  if (!quote.acceptingOrders) return t('We are not taking orders right now. Please try again later.');
+  if (!quote.restaurantOpen) return t('This restaurant is closed right now.');
+  if (quote.subtotal < quote.minOrder) return t('Add {0} more to reach the minimum order.', money(quote.minOrder - quote.subtotal));
+  if (quote.deliveryProblem) return tMessage(quote.deliveryProblem);
+  if (quote.couponMessage) return t('{0} Remove the coupon to continue.', tMessage(quote.couponMessage));
   return null;
 }

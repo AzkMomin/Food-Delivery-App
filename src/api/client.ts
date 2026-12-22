@@ -1,6 +1,7 @@
 // The single place where the website and the phone apps talk to the server.
 import { APP_HEADER } from '../../shared/constants.ts';
 import { API_ORIGIN, APP_KIND, IS_IOS } from '../lib/platform.ts';
+import { tMessage } from '../lib/i18n.ts';
 import { saveSession, sessionToken } from '../lib/session.ts';
 
 export class ApiError extends Error {
@@ -22,13 +23,13 @@ export function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError) || !Array.isArray(error.details)) return {};
   const result: Record<string, string> = {};
   for (const item of error.details as { field?: string; message?: string }[]) {
-    if (item?.field && item.message) result[item.field] ??= item.message;
+    if (item?.field && item.message) result[item.field] ??= tMessage(item.message);
   }
   return result;
 }
 
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+  return tMessage(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
 }
 
 interface Options {

@@ -7,15 +7,16 @@ import { formatDateTime } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export default function RiderHistoryPage() {
   const { pending } = useRiderContext();
   const { settings } = useConfig();
-  usePageTitle('Delivery history', settings.appName);
+  usePageTitle(t('Delivery history'), settings.appName);
   if (pending) return <>{pending}</>;
   return (
     <div>
-      <PageHeader title="History" subtitle="Your last 50 deliveries." />
+      <PageHeader title={t('History')} subtitle={t('Your last 50 deliveries.')} />
       <History />
     </div>
   );
@@ -35,16 +36,14 @@ function History() {
                   <strong>
                     #{order.id} {order.restaurantName}
                   </strong>
-                  <span className="muted">
-                    {formatDateTime(order.placedAt)}, order value {money(order.total ?? 0)}
-                  </span>
+                  <span className="muted">{t('{0}, order value {1}', formatDateTime(order.placedAt), money(order.total ?? 0))}</span>
                 </div>
                 <OrderStatusBadge status={order.status} hasRider />
               </li>
             ))}
           </ul>
         ) : (
-          <EmptyState title="No deliveries yet" text="Orders you deliver show up here." />
+          <EmptyState title={t('No deliveries yet')} text={t('Orders you deliver show up here.')} />
         )
       }
     </Loadable>

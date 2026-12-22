@@ -1,4 +1,4 @@
-import type { Role, UserStatus } from '../../shared/constants.ts';
+import type { Language, Role, UserStatus } from '../../shared/constants.ts';
 import type { SessionUser, User } from '../../shared/types.ts';
 import type { AuthUser } from '../context.ts';
 import type { Queryable } from '../db/types.ts';
@@ -9,12 +9,13 @@ import { iso } from './util.ts';
 export interface UserRow {
   id: number;
   name: string;
-  email: string;
+  email: string | null;
   phone: string;
   password_hash: string;
   role: Role;
   status: UserStatus;
   token_version: number;
+  language: Language;
   created_at: Date;
 }
 
@@ -22,10 +23,12 @@ export function toUser(row: UserRow): User {
   return {
     id: row.id,
     name: row.name,
-    email: row.email,
+    email: row.email ?? '',
     phone: row.phone,
     role: row.role,
     status: row.status,
+    language: row.language,
+    hasPassword: row.password_hash !== '',
     createdAt: iso(row.created_at)!,
   };
 }
@@ -42,21 +45,23 @@ export async function findUserByEmail(db: Queryable, email: string): Promise<Use
 
 export interface NewUser {
   name: string;
-  email: string;
+  /** Staff only. People who log in with a phone number may have none. */
+  email?: string;
   phone: string;
-  password: string;
+  password?: string;
   role: Role;
   status?: UserStatus;
+  language?: Language;
 }
 
 export async function createUser(db: Queryable, input: NewUser): Promise<UserRow> {
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = input.password ? await hashPassword(input.password) : '';
   const [row] = await db.query<UserRow>(
-    `INSERT INTO users (name, email, phone, password_hash, role, status)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO users (name, email, phone, password_hash, role, status, language)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT DO NOTHING
      RETURNING *`,
-    [input.name, input.email.toLowerCase(), input.phone, passwordHash, input.role, input.status ?? 'active'],
+    [input.name, input.email?.toLowerCase() ?? null, input.phone, passwordHash, input.role, input.status ?? 'active', input.language ?? 'en'],
   );
   if (!row) throw conflict('An account with this email already exists.', 'email_taken');
   return row;
@@ -78,6 +83,6 @@ export async function toSessionUser(db: Queryable, user: User): Promise<SessionU
     const [row] = await db.query<{ id: number }>('SELECT id FROM restaurants WHERE owner_user_id = $1', [user.id]);
     restaurantId = row?.id ?? null;
   }
-  const { id, name, email, phone, role, status, createdAt } = user;
-  return { id, name, email, phone, role, status, createdAt, restaurantId };
+  const { id, name, email, phone, role, status, language, hasPassword, createdAt } = user;
+  return { id, name, email, phone, role, status, language, hasPassword, createdAt, restaurantId };
 }

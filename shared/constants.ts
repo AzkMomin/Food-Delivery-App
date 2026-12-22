@@ -11,6 +11,26 @@ export const ROLE_LABELS: Record<Role, string> = {
   owner: 'Owner',
 };
 
+// ---------- Logging in with a phone number ----------
+
+/** These people log in with a phone number and an OTP. Admins and owners use email and password. */
+export const PHONE_ROLES = ['customer', 'rider', 'restaurant'] as const;
+export type PhoneRole = (typeof PHONE_ROLES)[number];
+export const isPhoneRole = (role: Role): role is PhoneRole => (PHONE_ROLES as readonly Role[]).includes(role);
+export const OTP_MINUTES = 3;
+export const OTP_TRIES = 5;
+/** Seconds before a new OTP can be asked for. */
+export const OTP_RESEND_SECONDS = 30;
+
+export const LANGUAGES = [
+  { id: 'en', label: 'English', english: 'English' },
+  { id: 'hi', label: 'हिन्दी', english: 'Hindi' },
+  { id: 'mr', label: 'मराठी', english: 'Marathi' },
+  { id: 'te', label: 'తెలుగు', english: 'Telugu' },
+] as const;
+export type Language = (typeof LANGUAGES)[number]['id'];
+export const LANGUAGE_IDS = LANGUAGES.map((l) => l.id) as [Language, ...Language[]];
+
 export const USER_STATUSES = ['active', 'pending', 'disabled'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 

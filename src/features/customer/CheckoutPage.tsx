@@ -18,6 +18,7 @@ import { useToast } from '../../state/toast.tsx';
 import { addressText, AddressDialog } from './AddressDialog.tsx';
 import { LocationHelp } from './LocationBanner.tsx';
 import { orderBlocker, useQuote } from './useQuote.ts';
+import { t } from '../../lib/i18n.ts';
 
 export default function CheckoutPage() {
   const { cart, clear, removeItems } = useCart();
@@ -35,7 +36,7 @@ export default function CheckoutPage() {
   const quoteQuery = useQuote(addressId);
   const quote = quoteQuery.data?.quote;
   const location = useCustomerLocation();
-  usePageTitle('Checkout', settings.appName);
+  usePageTitle(t('Checkout'), settings.appName);
 
   // The same order sent twice (double tap, weak network) must be created only once.
   const request = useRef({ signature: '', id: '' });
@@ -60,7 +61,7 @@ export default function CheckoutPage() {
       client.setQueryData(['order', order.id], { order });
       void client.invalidateQueries({ queryKey: ['orders'] });
       clear();
-      toast.success('Order placed');
+      toast.success(t('Order placed'));
       navigate(`/orders/${order.id}`, { replace: true });
     },
     onError: (error) => {
@@ -85,25 +86,25 @@ export default function CheckoutPage() {
 
   return (
     <div>
-      <PageHeader title="Checkout" subtitle={`From ${cart.restaurant.name}`} />
+      <PageHeader title={t('Checkout')} subtitle={t('From {0}', cart.restaurant.name)} />
       <div className="checkout-columns">
         <div className="stack">
           <section className="panel stack">
             <div className="section-head">
-              <h2>Deliver to</h2>
+              <h2>{t('Deliver to')}</h2>
               <Button variant="ghost" size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>
-                New address
+                {t('New address')}
               </Button>
             </div>
             <Loadable query={addresses}>
               {() =>
                 list.length ? (
-                  <div className="address-list" role="radiogroup" aria-label="Delivery address">
+                  <div className="address-list" role="radiogroup" aria-label={t('Delivery address')}>
                     {list.map((a) => (
                       <label key={a.id} className={`address-option ${a.id === addressId ? 'selected' : ''}`}>
                         <input type="radio" name="address" checked={a.id === addressId} onChange={() => setChosen(a.id)} />
                         <div>
-                          <strong>{a.label}</strong>
+                          <strong>{t(a.label)}</strong>
                           <span>{addressText(a)}</span>
                           <span className="muted small">
                             {a.recipientName}, {a.phone}
@@ -114,7 +115,7 @@ export default function CheckoutPage() {
                   </div>
                 ) : (
                   <Button variant="secondary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>
-                    Add your delivery address
+                    {t('Add your delivery address')}
                   </Button>
                 )
               }
@@ -122,28 +123,28 @@ export default function CheckoutPage() {
           </section>
 
           <section className="panel stack">
-            <h2>Payment</h2>
+            <h2>{t('Payment')}</h2>
             <label className="address-option selected">
               <input type="radio" name="payment" defaultChecked />
               <div>
-                <strong>Cash on delivery</strong>
-                <span className="muted small">Pay the rider when your food arrives.</span>
+                <strong>{t('Cash on delivery')}</strong>
+                <span className="muted small">{t('Pay the rider when your food arrives.')}</span>
               </div>
             </label>
             <label className="address-option disabled">
               <input type="radio" name="payment" disabled />
               <div>
                 <strong>
-                  Pay online <Badge>Coming soon</Badge>
+                  {t('Pay online')} <Badge>{t('Coming soon')}</Badge>
                 </strong>
-                <span className="muted small">Cards, UPI and wallets.</span>
+                <span className="muted small">{t('Cards, UPI and wallets.')}</span>
               </div>
             </label>
           </section>
         </div>
 
         <aside className="panel summary stack">
-          <h2>Bill</h2>
+          <h2>{t('Bill')}</h2>
           <ul className="summary-lines">
             {cart.lines.map((line) => (
               <li key={line.key}>
@@ -159,18 +160,18 @@ export default function CheckoutPage() {
           ) : quoteQuery.isError ? (
             <ErrorState error={quoteQuery.error} onRetry={() => void quoteQuery.refetch()} />
           ) : (
-            <Spinner label="Calculating your bill" />
+            <Spinner label={t('Calculating your bill')} />
           )}
           {blocker && (
             <p className="notice notice-amber">
-              {blocker} {blocker !== quote?.deliveryProblem && <Link to="/cart">Edit cart</Link>}
+              {blocker} {blocker !== quote?.deliveryProblem && <Link to="/cart">{t('Edit cart')}</Link>}
             </p>
           )}
           {!locationOn && location.status !== 'checking' && (
             <div className="stack tight">
-              <p className="notice notice-amber">Turn on your location to place the order.</p>
+              <p className="notice notice-amber">{t('Turn on your location to place the order.')}</p>
               <Button variant="secondary" onClick={() => void location.ask()}>
-                Allow location while using the app
+                {t('Allow location while using the app')}
               </Button>
               {(location.status === 'denied' || location.status === 'unavailable') && <LocationHelp status={location.status} />}
             </div>
@@ -178,12 +179,12 @@ export default function CheckoutPage() {
           <FormError message={place.isError ? errorMessage(place.error) : null} />
           <Button size="lg" block disabled={!ready} loading={place.isPending} onClick={() => place.mutate()}>
             {addressId === null
-              ? 'Add an address to continue'
+              ? t('Add an address to continue')
               : !locationOn
-                ? 'Turn on location to order'
+                ? t('Turn on location to order')
                 : quote
-                  ? `Place order, ${money(quote.total)}`
-                  : 'Place order'}
+                  ? t('Place order, {0}', money(quote.total))
+                  : t('Place order')}
           </Button>
         </aside>
       </div>

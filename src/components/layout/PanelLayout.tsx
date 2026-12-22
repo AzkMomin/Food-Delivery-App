@@ -9,6 +9,7 @@ import { Brand } from '../Logo.tsx';
 import { PageSpinner } from '../ui/Feedback.tsx';
 import { AccountMenu, useSignOut } from './AccountMenu.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export interface NavSection {
   title?: string;
@@ -35,10 +36,10 @@ export function PanelLayout({ sections }: { sections: NavSection[] }) {
   return (
     <div className="panel-app">
       <a href="#main" className="skip-link">
-        Skip to content
+        {t('Skip to content')}
       </a>
       <header className="panel-topbar">
-        <button type="button" className="icon-btn panel-menu-btn" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
+        <button type="button" className="icon-btn panel-menu-btn" aria-label={t('Open menu')} aria-expanded={open} onClick={() => setOpen(true)}>
           <Menu size={22} />
         </button>
         <span className="panel-topbar-brand">
@@ -52,11 +53,11 @@ export function PanelLayout({ sections }: { sections: NavSection[] }) {
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="sidebar-head">
           <Brand name={settings.appName} />
-          <button type="button" className="icon-btn sidebar-close" aria-label="Close menu" onClick={() => setOpen(false)}>
+          <button type="button" className="icon-btn sidebar-close" aria-label={t('Close menu')} onClick={() => setOpen(false)}>
             <X size={20} />
           </button>
         </div>
-        <nav aria-label="Main">
+        <nav aria-label={t('Main')}>
           {sections.map((section, index) => (
             <div key={section.title ?? index} className="nav-section">
               {section.title && <h2>{section.title}</h2>}
@@ -73,15 +74,15 @@ export function PanelLayout({ sections }: { sections: NavSection[] }) {
         <div className="sidebar-foot">
           <div>
             <strong>{user?.name}</strong>
-            <span>{user ? ROLE_LABELS[user.role] : ''}</span>
+            <span>{user ? t(ROLE_LABELS[user.role]) : ''}</span>
           </div>
           <Link to="/" className="sidebar-link">
             <Store size={16} aria-hidden="true" />
-            Browse food
+            {t('Browse food')}
           </Link>
           <button type="button" className="sidebar-link" onClick={signOut}>
             <LogOut size={16} aria-hidden="true" />
-            Log out
+            {t('Log out')}
           </button>
         </div>
       </aside>

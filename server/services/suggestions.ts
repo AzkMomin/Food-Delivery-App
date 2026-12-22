@@ -1,8 +1,9 @@
 // Meal-time food suggestions: what to eat now, picked from open restaurants and
 // matched to what the customer said they like (veg or non-veg, spice, taste).
-import { MEALS, TASTES, type Diet, type MealId, type SpiceLevel, type Taste } from '../../shared/constants.ts';
+import { MEALS, TASTES, type Diet, type Language, type MealId, type SpiceLevel, type Taste } from '../../shared/constants.ts';
 import { artKind } from '../../shared/foodKinds.ts';
 import type { CustomerPreferences, MealSuggestion, SuggestedDish } from '../../shared/types.ts';
+import { translator } from '../../shared/i18n/index.ts';
 import type { Queryable } from '../db/types.ts';
 import { visibleTo } from './hiddenRestaurants.ts';
 import type { PushMessage } from './push.ts';
@@ -212,8 +213,36 @@ export interface ItemRow {
   rating_avg: number;
 }
 
+const dishText = (item: ItemRow) => `${item.name} ${item.description} ${item.category} ${item.cuisines.join(' ')}`.toLowerCase();
+
+function matchesTaste(item: ItemRow, text: string, taste: Taste): boolean {
+  // A spice level set by the restaurant beats guessing from the dish's name.
+  const spiceTaste = taste === 'hot' || taste === 'medium' || taste === 'mild';
+  return spiceTaste && item.spice ? item.spice === taste : has(text, TASTE_WORDS[taste]);
+}
+
+/** How well each open restaurant's menu fits a customer's diet and tastes. Missing or 0 = no match. */
+export async function matchRestaurants(db: Queryable, prefs: CustomerPreferences, customerId: number): Promise<Map<number, number>> {
+  const menus = new Map<number, ItemRow[]>();
+  for (const item of await loadDishes(db, customerId)) menus.set(item.restaurant_id, [...(menus.get(item.restaurant_id) ?? []), item]);
+  const only = prefs.diet.length === 1 ? prefs.diet[0]! : null;
+  const result = new Map<number, number>();
+  for (const [id, menu] of menus) {
+    const eats = only ? menu.filter((item) => item.is_veg === (only === 'veg')) : menu;
+    // Each taste counts once for having it, plus up to one more for how much of the menu has it.
+    let points = 0;
+    for (const taste of prefs.tastes) {
+      const count = eats.filter((item) => matchesTaste(item, dishText(item), taste)).length;
+      if (count) points += 1 + count / menu.length;
+    }
+    if (only) points = eats.length && (points || !prefs.tastes.length) ? points + eats.length / menu.length : 0;
+    result.set(id, points);
+  }
+  return result;
+}
+
 function score(item: ItemRow, meal: Meal, prefs: CustomerPreferences | null): { points: number; reason: string } | null {
-  const text = `${item.name} ${item.description} ${item.category} ${item.cuisines.join(' ')}`.toLowerCase();
+  const text = dishText(item);
   const diet: Diet[] = prefs?.diet ?? [];
   if (diet.length === 1 && diet[0] === 'veg' && !item.is_veg) return null;
 
@@ -225,10 +254,7 @@ function score(item: ItemRow, meal: Meal, prefs: CustomerPreferences | null): { 
   }
   if (diet.length === 1 && diet[0] === 'nonveg' && !item.is_veg) points += 2;
   for (const taste of prefs?.tastes ?? []) {
-    // A spice level set by the restaurant beats guessing from the dish's name.
-    const spiceTaste = taste === 'hot' || taste === 'medium' || taste === 'mild';
-    const match = spiceTaste && item.spice ? item.spice === taste : has(text, TASTE_WORDS[taste]);
-    if (match) {
+    if (matchesTaste(item, text, taste)) {
       points += 3;
       reason = TASTE_REASON[taste];
     }
@@ -312,6 +338,7 @@ export async function mealSuggestion(
     name?: string;
     /** Leaves out restaurants hidden from this customer (ignored when `dishes` is given). */
     customerId?: number;
+    language?: Language;
     meal?: MealId;
     dishes?: ItemRow[];
   },
@@ -319,42 +346,53 @@ export async function mealSuggestion(
   const found = options.meal ? { meal: mealById(options.meal), now: true } : mealAt(options.at, options.timeZone);
   const { meal, now } = found;
   const dishes = suggestDishes(options.dishes ?? (await loadDishes(db, options.customerId)), meal, options.prefs);
-  const who = options.name ? `, ${firstName(options.name)}` : '';
+  const tr = translator(options.language);
+  const name = options.name ? firstName(options.name) : '';
   const tastes = options.prefs?.tastes ?? [];
-  const liked = TASTES.filter((t) => tastes.includes(t.id)).map((t) => t.label.toLowerCase());
+  const liked = TASTES.filter((taste) => tastes.includes(taste.id)).map((taste) => tr(taste.label).toLowerCase());
+  const only = options.prefs?.diet.length === 1 ? options.prefs.diet[0] : null;
   const subtitle = liked.length
-    ? `Picked for you: ${liked.slice(0, 2).join(' and ')}${options.prefs?.diet.length === 1 ? (options.prefs.diet[0] === 'veg' ? ', pure veg' : ', non-veg') : ''}.`
-    : 'Hot and fresh from kitchens near you.';
+    ? tr('Picked for you: {0}.', [...liked.slice(0, 2), ...(only ? [tr(only === 'veg' ? 'pure veg' : 'non-veg')] : [])].join(', '))
+    : tr('Hot and fresh from kitchens near you.');
+  const label = tr(meal.label);
   return {
     meal: meal.id,
     now,
-    title: now ? `${meal.label} time${who}! ${meal.emoji}` : `${meal.label} is coming up${who} ${meal.emoji}`,
-    subtitle: now ? subtitle : 'Order early and beat the rush.',
-    dishes,
+    title: now
+      ? name
+        ? tr('{0} time, {1}! {2}', label, name, meal.emoji)
+        : tr('{0} time! {1}', label, meal.emoji)
+      : name
+        ? tr('{0} is coming up, {1} {2}', label, name, meal.emoji)
+        : tr('{0} is coming up {1}', label, meal.emoji),
+    subtitle: now ? subtitle : tr('Order early and beat the rush.'),
+    dishes: dishes.map((dish) => ({ ...dish, reason: tr.sentence(dish.reason) })),
   };
 }
 
-const NOTIFICATION_TITLES: Record<MealId, (name: string) => string> = {
-  breakfast: (n) => `☕ Good morning${n}! Breakfast is ready to order`,
-  lunch: (n) => `🍛 Lunch time${n}!`,
-  snacks: (n) => `🥟 Chai-time cravings${n}?`,
-  dinner: (n) => `🍽️ Dinner plans${n}?`,
-  latenight: (n) => `🌙 Late-night hunger${n}?`,
+/** {0} is ", Name" or nothing. */
+const NOTIFICATION_TITLES: Record<MealId, string> = {
+  breakfast: '☕ Good morning{0}! Breakfast is ready to order',
+  lunch: '🍛 Lunch time{0}!',
+  snacks: '🥟 Chai-time cravings{0}?',
+  dinner: '🍽️ Dinner plans{0}?',
+  latenight: '🌙 Late-night hunger{0}?',
 };
 
 const rupees = (paise: number) => `₹${Math.round(paise / 100)}`;
 
 /** A meal-time notification built from a suggestion, or null when there is nothing to suggest. */
-export function notificationFor(suggestion: MealSuggestion, name: string, day = 0): PushMessage | null {
+export function notificationFor(suggestion: MealSuggestion, name: string, day = 0, language: Language = 'en'): PushMessage | null {
   if (!suggestion.dishes.length) return null;
   // A different dish each day, from the best few.
   const dish = suggestion.dishes[day % Math.min(3, suggestion.dishes.length)]!;
   const other = suggestion.dishes.find((d) => d.itemId !== dish.itemId);
   const who = name ? `, ${firstName(name)}` : '';
+  const tr = translator(language);
   const kind = artKind(dish.name, ...dish.artHints);
   return {
-    title: NOTIFICATION_TITLES[suggestion.meal](who),
-    body: `${dish.name} from ${dish.restaurantName}, ${rupees(dish.price)}. ${dish.reason}.${other ? ` Or try ${other.name}.` : ''}`,
+    title: tr(NOTIFICATION_TITLES[suggestion.meal], who),
+    body: [tr('{0} from {1}, {2}. {3}.', dish.name, dish.restaurantName, rupees(dish.price), dish.reason), other && tr('Or try {0}.', other.name)].filter(Boolean).join(' '),
     url: `/r/${dish.restaurantSlug}?item=${dish.itemId}`,
     image: `/notify/${kind}.jpg`,
     tag: `meal-${suggestion.meal}`,

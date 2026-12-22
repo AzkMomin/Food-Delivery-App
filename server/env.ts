@@ -1,4 +1,5 @@
 import { createECDH, createHmac } from 'node:crypto';
+import { SMS_PROVIDERS, type SmsConfig } from './services/sms.ts';
 import type { DemoAccount } from '../shared/types.ts';
 
 export interface AppEnv {
@@ -8,6 +9,8 @@ export interface AppEnv {
   bootstrapOwner: { email: string; password: string; name: string } | null;
   /** Shown as one-click logins on the sign-in page. Local development only. */
   demoAccounts: DemoAccount[] | null;
+  /** Sends login OTPs. Null: no SMS, the owner sees the codes instead. */
+  sms?: SmsConfig | null;
   /**
    * Keys for browser notifications. Made from JWT_SECRET unless VAPID_PUBLIC_KEY and
    * VAPID_PRIVATE_KEY are set (make a pair with: npx web-push generate-vapid-keys).
@@ -32,6 +35,7 @@ export function readEnv(
     isProduction: options.isProduction,
     bootstrapOwner: email && password ? { email, password, name: source.OWNER_NAME?.trim() || 'Owner' } : null,
     demoAccounts: options.demoAccounts ?? null,
+    sms: readSms(source),
     push: keys
       ? {
           ...keys,
@@ -40,6 +44,15 @@ export function readEnv(
         }
       : null,
   };
+}
+
+function readSms(source: Record<string, string | undefined>): SmsConfig | null {
+  const provider = source.SMS_PROVIDER?.trim().toLowerCase();
+  const apiKey = source.SMS_API_KEY?.trim();
+  if (!provider || !apiKey) return null;
+  const known = SMS_PROVIDERS.find((p) => p === provider);
+  if (!known) throw new Error(`SMS_PROVIDER must be one of: ${SMS_PROVIDERS.join(', ')}`);
+  return { provider: known, apiKey, templateId: source.SMS_TEMPLATE_ID?.trim() ?? '', senderId: source.SMS_SENDER_ID?.trim() ?? '' };
 }
 
 /**

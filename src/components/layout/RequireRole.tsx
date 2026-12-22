@@ -7,6 +7,7 @@ import { useAuth } from '../../state/auth.tsx';
 import { buttonClass } from '../ui/Button.tsx';
 import { loginPath } from './AccountMenu.tsx';
 import { EmptyState, PageSpinner } from '../ui/Feedback.tsx';
+import { currentLanguage, t } from '../../lib/i18n.ts';
 
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -15,19 +16,19 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   if (loading) return <PageSpinner />;
   if (!user) return <Navigate to={loginPath({ next: location.pathname + location.search })} replace />;
   if (!roles.includes(user.role)) {
-    const withArticle = (role: Role) => `${/^[aeiou]/i.test(ROLE_LABELS[role]) ? 'an' : 'a'} ${ROLE_LABELS[role].toLowerCase()}`;
+    const withArticle = (role: Role) => currentLanguage() === 'en' ? `${/^[aeiou]/i.test(ROLE_LABELS[role]) ? 'an' : 'a'} ${ROLE_LABELS[role].toLowerCase()}` : t(ROLE_LABELS[role]);
     return (
       <div className="container page">
         <EmptyState
-          title="This page is not for your account"
-          text={`You are logged in as ${withArticle(user.role)}. Log in with ${withArticle(roles[0]!)} account to open it.`}
+          title={t('This page is not for your account')}
+          text={t('You are logged in as {0}. Log in with {1} account to open it.', withArticle(user.role), withArticle(roles[0]!))}
           action={
             <div className="row-actions">
               <Link className={buttonClass()} to={homePathFor(user.role)}>
-                Go to my dashboard
+                {t('Go to my dashboard')}
               </Link>
               <Link className={buttonClass({ variant: 'secondary' })} to={loginPath({ role: roles[0], next: location.pathname + location.search })}>
-                Switch account
+                {t('Switch account')}
               </Link>
             </div>
           }

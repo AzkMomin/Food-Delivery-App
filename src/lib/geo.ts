@@ -1,8 +1,9 @@
+import { t } from './i18n.ts';
 /** Asks the browser for the current position, with a friendly error. */
 export function currentPosition(): Promise<{ lat: number; lng: number }> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
-      reject(new Error('This device cannot share its location.'));
+      reject(new Error(t('This device cannot share its location.')));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -11,8 +12,8 @@ export function currentPosition(): Promise<{ lat: number; lng: number }> {
         reject(
           new Error(
             error.code === error.PERMISSION_DENIED
-              ? 'Location permission is off. Allow it in your browser settings and try again.'
-              : 'Could not find your location. Please try again.',
+              ? t('Location permission is off. Allow it in your browser settings and try again.')
+              : t('Could not find your location. Please try again.'),
           ),
         ),
       // A fresh fix every time: the person tapped the button because they want where they are now.

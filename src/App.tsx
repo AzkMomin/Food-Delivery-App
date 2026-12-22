@@ -3,13 +3,11 @@ import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { homePathFor, type Role } from "../shared/constants.ts";
 import { CustomerLayout } from "./components/layout/CustomerLayout.tsx";
+import { loginPath } from "./components/layout/AccountMenu.tsx";
 import { RequireRole } from "./components/layout/RequireRole.tsx";
 import { PageSpinner } from "./components/ui/Feedback.tsx";
 import { NotFound } from "./components/ui/NotFound.tsx";
 import LoginPage from "./features/auth/LoginPage.tsx";
-import PartnerSignupPage from "./features/auth/PartnerSignupPage.tsx";
-import RegisterPage from "./features/auth/RegisterPage.tsx";
-import RiderSignupPage from "./features/auth/RiderSignupPage.tsx";
 import AccountPage from "./features/customer/AccountPage.tsx";
 import CartPage from "./features/customer/CartPage.tsx";
 import CheckoutPage from "./features/customer/CheckoutPage.tsx";
@@ -67,6 +65,7 @@ const AdminAccountPage = lazy(() => import("./features/admin/AccountPage.tsx"));
 
 const OwnerSalesPage = lazy(() => import("./features/owner/SalesPage.tsx"));
 const OwnerPayoutsPage = lazy(() => import("./features/owner/PayoutsPage.tsx"));
+const OwnerLoginCodesPage = lazy(() => import("./features/owner/LoginCodesPage.tsx"));
 const OwnerStaffPage = lazy(() => import("./features/owner/StaffPage.tsx"));
 const OwnerSettingsPage = lazy(
   () => import("./features/owner/SettingsPage.tsx"),
@@ -92,6 +91,11 @@ const HAS = {
   rider: WEB || APP_KIND === "rider",
   partner: WEB || APP_KIND === "partner",
 };
+
+function ToLogin({ role }: { role: Role }) {
+  const next = new URLSearchParams(useLocation().search).get("next");
+  return <Navigate to={loginPath({ role, next: next ?? undefined })} replace />;
+}
 
 /** The Rider and Partner apps open on the person's dashboard, or the login page. */
 function AppStart() {
@@ -135,13 +139,10 @@ export function App() {
         )}
 
         <Route path="login" element={<LoginPage />} />
-        {HAS.food && <Route path="register" element={<RegisterPage />} />}
-        {HAS.partner && (
-          <Route path="partner-signup" element={<PartnerSignupPage />} />
-        )}
-        {HAS.rider && (
-          <Route path="rider-signup" element={<RiderSignupPage />} />
-        )}
+        {/* Links to the old sign-up pages: everyone starts with their phone number now. */}
+        <Route path="register" element={<ToLogin role="customer" />} />
+        <Route path="partner-signup" element={<ToLogin role="restaurant" />} />
+        <Route path="rider-signup" element={<ToLogin role="rider" />} />
         {WEB && <Route path="rider-app" element={<GetRiderApp />} />}
         {WEB && <Route path="apps" element={<GetAppsPage />} />}
 
@@ -211,6 +212,7 @@ export function App() {
             <Route path="sales" element={<OwnerSalesPage />} />
             <Route path="payouts" element={<OwnerPayoutsPage />} />
             <Route path="staff" element={<OwnerStaffPage />} />
+            <Route path="login-codes" element={<OwnerLoginCodesPage />} />
             <Route path="settings" element={<OwnerSettingsPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>

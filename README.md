@@ -57,8 +57,22 @@ in is needed to place an order. The login page first asks who you are (customer,
 restaurant partner, rider, admin or owner), and the server checks that the account
 really has that role before opening its dashboard.
 
+- **Customers, riders and restaurants log in with their phone number.** Location on, phone
+  number, 4-digit OTP. The OTP works for 3 minutes and 5 tries. A number we know goes straight
+  to its dashboard. A new number is asked for a language (English, Hindi, Marathi, Telugu) and
+  a name; customers also pick veg, non-veg or both, and the tastes they like. Restaurants that
+  match those tastes come first; all the others are still listed.
+- Admins and owners log in with email and password. They see a customer's language, food
+  choices, tastes and addresses under Admin > Customers > Details.
 - Restaurants and riders sign up (website or app) and wait until an admin approves them.
 - Only an owner can create admins and other owners (Owner > Staff).
+
+### Languages
+
+Texts live in `shared/i18n/hi.ts`, `mr.ts` and `te.ts`: English on the left, the translation
+on the right. To change a word, edit the right side. Names of restaurants, dishes and food types stay as
+they were typed. Admin and owner screens are in English. When you add a text to a screen, wrap
+it in `t('...')` and add it to the three files; `npm test` lists any that are missing.
 
 ## Run it on your computer
 
@@ -107,6 +121,22 @@ never appear on the live site.
 
 The owner account is created once, the first time the app runs. Changing these variables
 later does not change the password. Use the Account page for that.
+
+### Sending the OTP by SMS
+
+Until you add these, no SMS goes out and the owner reads the codes under **Owner > Login codes**.
+In India you first register your business and message text on a DLT portal (your SMS company
+helps with this). The message text needs one variable, the code.
+
+| Name | Value |
+| --- | --- |
+| `SMS_PROVIDER` | `msg91`, `fast2sms` or `2factor` |
+| `SMS_API_KEY` | The key from that company's website |
+| `SMS_TEMPLATE_ID` | The approved template (msg91: template id, fast2sms: message id, 2factor: template name) |
+| `SMS_SENDER_ID` | The approved sender name (only fast2sms) |
+
+Deploy again after adding them, then try one login with your own phone. The request for each
+company is in `server/services/sms.ts`.
 
 ### Demo mode: try every role on a trial site
 
@@ -176,11 +206,10 @@ This is general information, not legal or tax advice.
 ## What is not included yet
 
 - **Online payment.** Orders are cash on delivery.
-- **SMS or email messages.** Codes are shown in the apps (and in notifications), not sent
-  by SMS. Restaurant and rider screens refresh by themselves and play a sound for new
+- **SMS or email messages about orders.** Pickup and delivery codes are shown in the apps (and
+  in notifications). Only the login OTP can go by SMS. Restaurant and rider screens refresh by themselves and play a sound for new
   orders, so they need to stay open.
-- **"Forgot password" by email.** An admin resets passwords for customers, riders and
-  restaurants. An owner resets staff passwords.
+- **"Forgot password" by email.** An owner resets staff passwords.
 - **Push notifications for riders and restaurants.** New orders show up (with a sound) only
   while their app or page is open. The rider app works only while location is on: without
   it, the screens lock and the server refuses to go online, take, pick up or deliver orders.
@@ -227,6 +256,7 @@ gateway's checkout runs a script on your pages, also allow its address in the
 
 ```
 shared/          Rules used by both sides: roles, order steps, money
+  i18n/          Hindi, Marathi and Telugu texts
 server/
   routes/        One file for each area (auth, customer, partner, rider, admin, owner)
   services/      Business logic: orders, prices, coupons, menus, reports
@@ -279,6 +309,7 @@ the `Content-Security-Policy` if needed.
 | "The database tables are missing" | Netlify: check the deploy log. Own database: `npm run db:migrate` |
 | "The server could not start" | Netlify > Logs > Functions shows the real error |
 | Owner login fails on a new site | `OWNER_PASSWORD` needs 8+ characters and `OWNER_EMAIL` must be unused. Fix, then deploy again |
+| "We could not send the OTP" | Netlify > Logs > Functions, look for `[sms]`: it shows what the SMS company answered |
 | `npm run dev` says a port is in use | Close the other copy, or set `API_PORT=8788` in a `.env` file |
 
 While developing, errors from the server include the technical detail. The live site shows

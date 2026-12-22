@@ -19,6 +19,7 @@ import { useCart, type NewCartLine } from '../../state/cart.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { useFavorites } from './favorites.ts';
 import { ItemDialog } from './ItemDialog.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export default function RestaurantPage() {
   const { slug = '' } = useParams();
@@ -27,16 +28,16 @@ export default function RestaurantPage() {
     queryKey: ['restaurant', slug],
     queryFn: () => api.get<{ restaurant: RestaurantDetail }>(`/restaurants/${encodeURIComponent(slug)}`),
   });
-  usePageTitle(query.data?.restaurant.name ?? 'Restaurant', settings.appName);
+  usePageTitle(query.data?.restaurant.name ?? t('Restaurant'), settings.appName);
 
   if (query.error instanceof ApiError && query.error.status === 404) {
     return (
       <EmptyState
-        title="Restaurant not found"
-        text="It may have been removed or is not taking orders."
+        title={t('Restaurant not found')}
+        text={t('It may have been removed or is not taking orders.')}
         action={
           <Link className={buttonClass()} to="/">
-            See other restaurants
+            {t('See other restaurants')}
           </Link>
         }
       />
@@ -72,24 +73,23 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
     .map((category) => ({
       ...category,
       items: category.items.filter(
-        (item) => (!vegOnly || item.isVeg) && (!needle || item.name.toLowerCase().includes(needle) || item.description.toLowerCase().includes(needle)),
+        (item) =>
+          (!vegOnly || item.isVeg) && (!needle || item.name.toLowerCase().includes(needle) || item.description.toLowerCase().includes(needle)),
       ),
     }))
     .filter((category) => category.items.length);
 
   const inCart = (itemId: number) =>
-    cart.cart?.restaurant.id === restaurant.id
-      ? cart.cart.lines.filter((l) => l.menuItemId === itemId).reduce((sum, l) => sum + l.quantity, 0)
-      : 0;
+    cart.cart?.restaurant.id === restaurant.id ? cart.cart.lines.filter((l) => l.menuItemId === itemId).reduce((sum, l) => sum + l.quantity, 0) : 0;
 
   function action(item: MenuItem) {
-    if (!item.isAvailable) return <span className="sold-out">Sold out</span>;
+    if (!item.isAvailable) return <span className="sold-out">{t('Sold out')}</span>;
     if (!canOrder || !restaurant.isOpen) return null;
     const count = inCart(item.id);
     if (item.optionGroups.length) {
       return (
-        <Button variant="secondary" size="sm" onClick={() => setChoosing(item)} aria-label={`Add ${item.name}`}>
-          {count ? `Add more (${count})` : 'Add'}
+        <Button variant="secondary" size="sm" onClick={() => setChoosing(item)} aria-label={t('Add {0}', item.name)}>
+          {count ? t('Add more ({0})', count) : t('Add')}
         </Button>
       );
     }
@@ -101,10 +101,12 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
       <Button
         variant="secondary"
         size="sm"
-        aria-label={`Add ${item.name}`}
-        onClick={() => addLine({ menuItemId: item.id, name: item.name, isVeg: item.isVeg, unitPrice: item.price, quantity: 1, options: [], selections: [] })}
+        aria-label={t('Add {0}', item.name)}
+        onClick={() =>
+          addLine({ menuItemId: item.id, name: item.name, isVeg: item.isVeg, unitPrice: item.price, quantity: 1, options: [], selections: [] })
+        }
       >
-        Add
+        {t('Add')}
       </Button>
     );
   }
@@ -121,7 +123,7 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
                 type="button"
                 className="fav-button inline"
                 aria-pressed={favorites.ids.has(restaurant.id)}
-                aria-label="Favourite"
+                aria-label={t('Favourite')}
                 onClick={() => favorites.toggle(restaurant)}
               >
                 <Heart size={20} />
@@ -138,31 +140,37 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
               {restaurant.ratingCount > 0 && <span className="muted"> {plural(restaurant.ratingCount, 'rating')}</span>}
             </span>
             <span>
-              <Clock size={15} aria-hidden="true" /> {restaurant.deliveryMinutes} min
+              <Clock size={15} aria-hidden="true" /> {t('{0} min', restaurant.deliveryMinutes)}
             </span>
-            {restaurant.costForTwo > 0 && <span>{money(restaurant.costForTwo)} for two</span>}
-            {restaurant.minOrder > 0 && <span>Minimum order {money(restaurant.minOrder)}</span>}
+            {restaurant.costForTwo > 0 && <span>{t('{0} for two', money(restaurant.costForTwo))}</span>}
+            {restaurant.minOrder > 0 && <span>{t('Minimum order {0}', money(restaurant.minOrder))}</span>}
           </div>
           {restaurant.offerText && <p className="offer-line">{restaurant.offerText}</p>}
-          {restaurant.fssaiNumber && <p className="muted small">FSSAI licence no. {restaurant.fssaiNumber}</p>}
+          {restaurant.fssaiNumber && <p className="muted small">{t('FSSAI licence no. {0}', restaurant.fssaiNumber)}</p>}
         </div>
       </header>
 
-      {!restaurant.isOpen && <p className="notice notice-amber">Closed right now. You can look at the menu and order when it opens.</p>}
-      {!canOrder && <p className="notice">You are logged in as staff. Log in with a customer account to order.</p>}
+      {!restaurant.isOpen && <p className="notice notice-amber">{t('Closed right now. You can look at the menu and order when it opens.')}</p>}
+      {!canOrder && <p className="notice">{t('You are logged in as staff. Log in with a customer account to order.')}</p>}
 
       <div className="rest-columns">
         <div className="rest-menu">
           <div className="menu-tools">
             <label className="search-box small">
               <Search size={18} aria-hidden="true" />
-              <input type="search" placeholder="Search this menu" aria-label="Search this menu" value={text} onChange={(e) => setText(e.target.value)} />
+              <input
+                type="search"
+                placeholder={t('Search this menu')}
+                aria-label={t('Search this menu')}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
             </label>
-            {!restaurant.isPureVeg && <Switch label="Veg only" checked={vegOnly} onChange={setVegOnly} />}
+            {!restaurant.isPureVeg && <Switch label={t('Veg only')} checked={vegOnly} onChange={setVegOnly} />}
           </div>
 
           {categories.length > 1 && (
-            <nav className="category-nav" aria-label="Menu sections">
+            <nav className="category-nav" aria-label={t('Menu sections')}>
               {categories.map((category) => (
                 <button
                   key={category.id}
@@ -181,12 +189,16 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
               <h2>{category.name}</h2>
               <ul className="dish-list">
                 {category.items.map((item) => (
-                  <li key={item.id} id={`item-${item.id}`} className={`dish ${item.id === highlight ? 'highlight' : ''} ${item.isAvailable ? '' : 'unavailable'}`}>
+                  <li
+                    key={item.id}
+                    id={`item-${item.id}`}
+                    className={`dish ${item.id === highlight ? 'highlight' : ''} ${item.isAvailable ? '' : 'unavailable'}`}
+                  >
                     <div className="dish-info">
                       <div className="dish-tags">
                         <VegMark veg={item.isVeg} />
-                        {item.isBestseller && <Badge tone="amber">Bestseller</Badge>}
-                        {item.spice && <Badge tone={item.spice === 'hot' ? 'red' : 'grey'}>{SPICE_LABELS[item.spice]}</Badge>}
+                        {item.isBestseller && <Badge tone="amber">{t('Bestseller')}</Badge>}
+                        {item.spice && <Badge tone={item.spice === 'hot' ? 'red' : 'grey'}>{t(SPICE_LABELS[item.spice])}</Badge>}
                       </div>
                       <h3>{item.name}</h3>
                       <p className="price">{money(item.price)}</p>
@@ -195,7 +207,7 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
                     <div className="dish-media">
                       <FoodArt src={item.imageUrl} name={item.name} hints={[category.name, ...restaurant.cuisines]} />
                       <div className="dish-action">{action(item)}</div>
-                      {item.optionGroups.length > 0 && item.isAvailable && <span className="dish-custom">Customisable</span>}
+                      {item.optionGroups.length > 0 && item.isAvailable && <span className="dish-custom">{t('Customisable')}</span>}
                     </div>
                   </li>
                 ))}
@@ -204,19 +216,19 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
           ))}
           {!categories.length && (
             <EmptyState
-              title={restaurant.categories.length ? 'No dishes match' : 'Menu coming soon'}
-              text={restaurant.categories.length ? 'Try a different word or turn off Veg only.' : 'This restaurant has not added dishes yet.'}
+              title={restaurant.categories.length ? t('No dishes match') : t('Menu coming soon')}
+              text={restaurant.categories.length ? t('Try a different word or turn off Veg only.') : t('This restaurant has not added dishes yet.')}
             />
           )}
 
           <Reviews restaurantId={restaurant.id} />
         </div>
 
-        <aside className="side-cart" aria-label="Your cart">
-          <h2>Your cart</h2>
+        <aside className="side-cart" aria-label={t('Your cart')}>
+          <h2>{t('Your cart')}</h2>
           {cart.cart ? (
             <>
-              {cart.cart.restaurant.id !== restaurant.id && <p className="muted small">From {cart.cart.restaurant.name}</p>}
+              {cart.cart.restaurant.id !== restaurant.id && <p className="muted small">{t('From {0}', cart.cart.restaurant.name)}</p>}
               <ul className="side-lines">
                 {cart.cart.lines.map((line) => (
                   <li key={line.key}>
@@ -229,15 +241,15 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
                 ))}
               </ul>
               <div className="side-total">
-                <span>Items</span>
+                <span>{t('Items')}</span>
                 <strong>{money(cart.subtotal)}</strong>
               </div>
               <Link to="/cart" className={buttonClass({ block: true })}>
-                Go to cart
+                {t('Go to cart')}
               </Link>
             </>
           ) : (
-            <p className="muted">Dishes you add appear here.</p>
+            <p className="muted">{t('Dishes you add appear here.')}</p>
           )}
         </aside>
       </div>
@@ -247,16 +259,16 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
           <span>
             <ShoppingBag size={18} aria-hidden="true" /> {plural(cart.count, 'item')}, {money(cart.subtotal)}
           </span>
-          <strong>View cart</strong>
+          <strong>{t('View cart')}</strong>
         </Link>
       )}
 
       {choosing && <ItemDialog item={choosing} onClose={() => setChoosing(null)} onAdd={addLine} />}
       {replacing && (
         <ConfirmDialog
-          title="Start a new cart?"
+          title={t('Start a new cart?')}
           message={`Your cart has dishes from ${cart.cart?.restaurant.name}. Adding this removes them.`}
-          confirmLabel="Start new cart"
+          confirmLabel={t('Start new cart')}
           onConfirm={() => void cart.add(cartRestaurant, replacing, { replace: true })}
           onClose={() => setReplacing(null)}
         />
@@ -274,7 +286,7 @@ function Reviews({ restaurantId }: { restaurantId: number }) {
   if (!reviews.length) return null;
   return (
     <section className="menu-section" aria-labelledby="reviews-title">
-      <h2 id="reviews-title">What customers say</h2>
+      <h2 id="reviews-title">{t('What customers say')}</h2>
       <ul className="review-list">
         {reviews.map((review) => (
           <li key={review.id}>

@@ -11,6 +11,7 @@ import { FormError, SelectField, Switch, TextAreaField, TextField } from '../../
 import { Modal } from '../../components/ui/Modal.tsx';
 import { randomId } from '../../lib/id.ts';
 import { PhotoUpload } from './PhotoUpload.tsx';
+import { t } from '../../lib/i18n.ts';
 
 interface ChoiceDraft {
   id: string;
@@ -69,16 +70,16 @@ export function DishDialog({
   const save = useMutation({
     mutationFn: async () => {
       const price = toPaise(form.price);
-      if (price === null) throw new Error('Enter the price, for example 249 or 249.50.');
+      if (price === null) throw new Error(t('Enter the price, for example 249 or 249.50.'));
       const optionGroups = groups.map((g) => {
         const choices = g.choices
           .filter((c) => c.name.trim())
           .map((c) => {
             const extra = c.price.trim() === '' ? 0 : toPaise(c.price);
-            if (extra === null) throw new Error(`Check the price of "${c.name}".`);
+            if (extra === null) throw new Error(t('Check the price of "{0}".', c.name));
             return { id: c.id, name: c.name.trim(), price: extra };
           });
-        if (!g.name.trim() || !choices.length) throw new Error('Give each option group a name and at least one choice.');
+        if (!g.name.trim() || !choices.length) throw new Error(t('Give each option group a name and at least one choice.'));
         return { id: g.id, name: g.name.trim(), min: g.pickOne ? 1 : 0, max: g.pickOne ? 1 : choices.length, choices };
       });
       const body = { ...form, price, isVeg: pureVeg || form.isVeg, optionGroups };
@@ -96,25 +97,32 @@ export function DishDialog({
 
   return (
     <Modal
-      title={item ? 'Edit dish' : 'Add dish'}
+      title={item ? t('Edit dish') : t('Add dish')}
       onClose={onClose}
       size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="dish-form" loading={save.isPending}>
-            {item ? 'Save dish' : 'Add dish'}
+            {item ? t('Save dish') : t('Add dish')}
           </Button>
         </>
       }
     >
       <form id="dish-form" className="form-grid" onSubmit={submit} onChange={() => save.isError && save.reset()} noValidate>
-        <TextField className="span-2" label="Dish name" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} maxLength={80} />
+        <TextField
+          className="span-2"
+          label={t('Dish name')}
+          value={form.name}
+          onChange={(e) => set('name', e.target.value)}
+          error={errors.name}
+          maxLength={80}
+        />
         <TextAreaField
           className="span-2"
-          label="Description"
+          label={t('Description')}
           optional
           rows={2}
           maxLength={300}
@@ -122,8 +130,15 @@ export function DishDialog({
           onChange={(e) => set('description', e.target.value)}
           error={errors.description}
         />
-        <TextField label="Price" prefix="₹" inputMode="decimal" value={form.price} onChange={(e) => set('price', e.target.value)} error={errors.price} />
-        <SelectField label="Menu section" value={form.categoryId} onChange={(e) => set('categoryId', Number(e.target.value))}>
+        <TextField
+          label={t('Price')}
+          prefix="₹"
+          inputMode="decimal"
+          value={form.price}
+          onChange={(e) => set('price', e.target.value)}
+          error={errors.price}
+        />
+        <SelectField label={t('Menu section')} value={form.categoryId} onChange={(e) => set('categoryId', Number(e.target.value))}>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -131,67 +146,81 @@ export function DishDialog({
           ))}
         </SelectField>
         <SelectField
-          label="How spicy is it?"
+          label={t('How spicy is it?')}
           optional
-          hint="Helps us suggest it to customers who like that taste."
+          hint={t('Helps us suggest it to customers who like that taste.')}
           value={form.spice}
           onChange={(e) => set('spice', e.target.value as SpiceLevel | '')}
         >
-          <option value="">Not spicy or not sure</option>
+          <option value="">{t('Not spicy or not sure')}</option>
           {SPICE_LEVELS.map((level) => (
             <option key={level} value={level}>
-              {SPICE_LABELS[level]}
+              {t(SPICE_LABELS[level])}
             </option>
           ))}
         </SelectField>
         <div className="span-2 switch-row">
-          {!pureVeg && <Switch label="Vegetarian" checked={form.isVeg} onChange={(v) => set('isVeg', v)} />}
-          <Switch label="Bestseller" checked={form.isBestseller} onChange={(v) => set('isBestseller', v)} />
-          <Switch label="Available now" checked={form.isAvailable} onChange={(v) => set('isAvailable', v)} />
+          {!pureVeg && <Switch label={t('Vegetarian')} checked={form.isVeg} onChange={(v) => set('isVeg', v)} />}
+          <Switch label={t('Bestseller')} checked={form.isBestseller} onChange={(v) => set('isBestseller', v)} />
+          <Switch label={t('Available now')} checked={form.isAvailable} onChange={(v) => set('isAvailable', v)} />
         </div>
         <div className="span-2">
-          <PhotoUpload label="Photo" name={form.name || 'dish'} value={form.imageUrl} onChange={(url) => set('imageUrl', url)} />
+          <PhotoUpload label={t('Photo')} name={form.name || 'dish'} value={form.imageUrl} onChange={(url) => set('imageUrl', url)} />
         </div>
 
         <fieldset className="span-2 options-editor">
-          <legend>Choices (size, add-ons)</legend>
+          <legend>{t('Choices (size, add-ons)')}</legend>
           {groups.map((group) => (
             <div key={group.id} className="option-editor">
               <div className="option-editor-head">
-                <TextField label="Group name" placeholder="Size" value={group.name} onChange={(e) => setGroup(group.id, { name: e.target.value })} maxLength={60} />
-                <SelectField label="Customer" value={group.pickOne ? 'one' : 'many'} onChange={(e) => setGroup(group.id, { pickOne: e.target.value === 'one' })}>
-                  <option value="one">must pick one</option>
-                  <option value="many">can add any</option>
+                <TextField
+                  label={t('Group name')}
+                  placeholder={t('Size')}
+                  value={group.name}
+                  onChange={(e) => setGroup(group.id, { name: e.target.value })}
+                  maxLength={60}
+                />
+                <SelectField
+                  label={t('Customer')}
+                  value={group.pickOne ? 'one' : 'many'}
+                  onChange={(e) => setGroup(group.id, { pickOne: e.target.value === 'one' })}
+                >
+                  <option value="one">{t('must pick one')}</option>
+                  <option value="many">{t('can add any')}</option>
                 </SelectField>
                 <Button variant="ghost" size="sm" icon={<Trash2 size={16} />} onClick={() => setGroups((l) => l.filter((g) => g.id !== group.id))}>
-                  Remove group
+                  {t('Remove group')}
                 </Button>
               </div>
               {group.choices.map((choice, index) => (
                 <div key={choice.id} className="choice-row">
                   <input
                     className="input"
-                    aria-label={`Choice ${index + 1} name`}
-                    placeholder={index === 0 ? 'Regular' : 'Large'}
+                    aria-label={t('Choice {0} name', index + 1)}
+                    placeholder={index === 0 ? t('Regular') : t('Large')}
                     maxLength={60}
                     value={choice.name}
-                    onChange={(e) => setGroup(group.id, { choices: group.choices.map((c) => (c.id === choice.id ? { ...c, name: e.target.value } : c)) })}
+                    onChange={(e) =>
+                      setGroup(group.id, { choices: group.choices.map((c) => (c.id === choice.id ? { ...c, name: e.target.value } : c)) })
+                    }
                   />
                   <div className="input-wrap">
                     <span className="input-prefix">+₹</span>
                     <input
                       className="input"
-                      aria-label={`Choice ${index + 1} extra price`}
+                      aria-label={t('Choice {0} extra price', index + 1)}
                       inputMode="decimal"
                       placeholder="0"
                       value={choice.price}
-                      onChange={(e) => setGroup(group.id, { choices: group.choices.map((c) => (c.id === choice.id ? { ...c, price: e.target.value } : c)) })}
+                      onChange={(e) =>
+                        setGroup(group.id, { choices: group.choices.map((c) => (c.id === choice.id ? { ...c, price: e.target.value } : c)) })
+                      }
                     />
                   </div>
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label={`Remove choice ${index + 1}`}
+                    aria-label={t('Remove choice {0}', index + 1)}
                     disabled={group.choices.length === 1}
                     onClick={() => setGroup(group.id, { choices: group.choices.filter((c) => c.id !== choice.id) })}
                   >
@@ -199,8 +228,13 @@ export function DishDialog({
                   </button>
                 </div>
               ))}
-              <Button variant="ghost" size="sm" icon={<Plus size={16} />} onClick={() => setGroup(group.id, { choices: [...group.choices, newChoice()] })}>
-                Add choice
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Plus size={16} />}
+                onClick={() => setGroup(group.id, { choices: [...group.choices, newChoice()] })}
+              >
+                {t('Add choice')}
               </Button>
             </div>
           ))}
@@ -211,7 +245,7 @@ export function DishDialog({
               icon={<Plus size={16} />}
               onClick={() => setGroups((l) => [...l, { id: newId(), name: '', pickOne: l.length === 0, choices: [newChoice()] }])}
             >
-              Add choice group
+              {t('Add choice group')}
             </Button>
           )}
         </fieldset>

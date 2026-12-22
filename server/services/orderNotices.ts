@@ -1,4 +1,6 @@
 // Notifications to the customer about their order (when they turned notifications on).
+import type { Language } from '../../shared/constants.ts';
+import { translator } from '../../shared/i18n/index.ts';
 import type { Queryable } from '../db/types.ts';
 import type { AppEnv } from '../env.ts';
 import { sendPush } from './push.ts';
@@ -10,32 +12,34 @@ export async function notifyCustomer(db: Queryable, env: AppEnv, orderId: number
   try {
     const [order] = await db.query<{
       customer_id: number;
+      language: Language;
       delivery_otp: string;
       restaurant: string;
       rider: string | null;
     }>(
-      `SELECT o.customer_id, o.delivery_otp, r.name AS restaurant, u.name AS rider
-       FROM orders o JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users u ON u.id = o.rider_id WHERE o.id = $1`,
+      `SELECT o.customer_id, c.language, o.delivery_otp, r.name AS restaurant, u.name AS rider
+       FROM orders o JOIN users c ON c.id = o.customer_id JOIN restaurants r ON r.id = o.restaurant_id LEFT JOIN users u ON u.id = o.rider_id WHERE o.id = $1`,
       [orderId],
     );
     if (!order) return;
-    const rider = order.rider?.split(' ')[0] ?? 'Your rider';
+    const tr = translator(order.language);
+    const rider = order.rider?.split(' ')[0] ?? tr('Your rider');
     const messages: Record<OrderNotice, { title: string; body: string }> = {
       accepted: {
-        title: `${order.restaurant} accepted your order 👨‍🍳`,
-        body: 'Your food is being prepared.',
+        title: tr('{0} accepted your order 👨‍🍳', order.restaurant),
+        body: tr('Your food is being prepared.'),
       },
       rider_assigned: {
-        title: `${rider} will deliver your order 🛵`,
-        body: `Your delivery code is ${order.delivery_otp}. Tell it to ${rider} only when you have your food.`,
+        title: tr('{0} will deliver your order 🛵', rider),
+        body: tr('Your delivery code is {0}. Tell it to {1} only when you have your food.', order.delivery_otp, rider),
       },
       picked_up: {
-        title: 'Your food is on the way 🛵',
-        body: `${rider} has picked up your order. Your delivery code is ${order.delivery_otp}.`,
+        title: tr('Your food is on the way 🛵'),
+        body: tr('{0} has picked up your order. Your delivery code is {1}.', rider, order.delivery_otp),
       },
       delivered: {
-        title: 'Delivered. Enjoy your meal! 😋',
-        body: 'Tap to rate the food and the delivery.',
+        title: tr('Delivered. Enjoy your meal! 😋'),
+        body: tr('Tap to rate the food and the delivery.'),
       },
     };
     await sendPush(db, env, order.customer_id, {

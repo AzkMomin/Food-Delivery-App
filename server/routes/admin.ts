@@ -8,7 +8,7 @@ import {
   RESTAURANT_STATUSES,
   VEHICLE_TYPES,
 } from '../../shared/constants.ts';
-import type { AdminOverview, AdminUser, Review } from '../../shared/types.ts';
+import type { Address, AdminOverview, AdminUser, CustomerDetail, Review } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import { conflict, forbidden, notFound } from '../lib/errors.ts';
 import { idParam, readJson, readQuery, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
@@ -38,6 +38,7 @@ import {
 } from '../services/restaurants.ts';
 import { updateRestaurantRating } from '../services/reviews.ts';
 import { getSettings } from '../services/settings.ts';
+import { getPreferences } from '../services/suggestions.ts';
 import { iso, likePattern } from '../services/util.ts';
 import { createUser, findUserById, setPassword, toUser, type UserRow } from '../services/users.ts';
 import { addMenuRoutes } from './menuRoutes.ts';
@@ -272,6 +273,34 @@ async function managedCustomer(c: Context<AppContext>) {
   if (user.role !== 'customer') throw notFound('Customer');
   return user;
 }
+
+/** One customer: what they told us at sign-up, their addresses and order counts. */
+adminRoutes.get('/customers/:id', async (c) => {
+  const { tokenVersion: _, ...user } = await managedCustomer(c);
+  const db = c.var.db;
+  const [orders] = await db.query<{ total: number; delivered: number; cancelled: number; last_at: Date | null }>(
+    `SELECT COUNT(*)::int AS total, (COUNT(*) FILTER (WHERE status = 'delivered'))::int AS delivered,
+       (COUNT(*) FILTER (WHERE status IN ('cancelled', 'rejected')))::int AS cancelled, MAX(placed_at) AS last_at
+     FROM orders WHERE customer_id = $1`,
+    [user.id],
+  );
+  const favourites = await db.query<{ name: string }>(
+    `SELECT r.name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.customer_id = $1 AND o.status = 'delivered'
+     GROUP BY r.id, r.name ORDER BY COUNT(*) DESC, r.name LIMIT 3`,
+    [user.id],
+  );
+  const customer: CustomerDetail = {
+    user,
+    preferences: await getPreferences(db, user.id),
+    addresses: await db.query<Address>(
+      'SELECT id, label, recipient_name AS "recipientName", phone, line1, line2, landmark, city, pincode, lat, lng FROM addresses WHERE user_id = $1 ORDER BY id DESC',
+      [user.id],
+    ),
+    orders: { total: orders!.total, delivered: orders!.delivered, cancelled: orders!.cancelled, lastAt: iso(orders!.last_at) },
+    favouriteRestaurants: favourites.map((r) => r.name),
+  };
+  return c.json({ customer });
+});
 
 adminRoutes.get('/users/:id/hidden-restaurants', async (c) => {
   const customer = await managedCustomer(c);

@@ -120,3 +120,20 @@ export async function changeSettings(app: TestApp, patch: Record<string, unknown
     ok(await owner.put('/owner/settings', settings));
   };
 }
+
+let phones = 0;
+/** A phone number no other test uses. */
+export const newPhone = () => `97${String(++phones).padStart(8, '0')}`;
+
+/** Phone number -> OTP -> the server's answer (logged in, or a ticket for a new account). */
+export async function otpLogin(db: Db, who: ReturnType<typeof client>, role: 'customer' | 'rider' | 'restaurant', phone: string) {
+  ok(await who.post('/auth/otp/send', { role, phone }));
+  const [row] = await db.query<{ code_plain: string }>('SELECT code_plain FROM otp_codes WHERE role = $1 AND phone = $2', [role, phone]);
+  return ok(await who.post('/auth/otp/verify', { role, phone, code: row!.code_plain }));
+}
+
+/** Creates a customer the way the app does, and leaves them logged in. */
+export async function signUpCustomer(db: Db, who: ReturnType<typeof client>, extra: Record<string, unknown> = {}, phone = newPhone()) {
+  const { ticket } = await otpLogin(db, who, 'customer', phone);
+  return ok(await who.post('/auth/register', { ticket, name: 'New Customer', language: 'en', diet: ['veg', 'nonveg'], tastes: [], ...extra }), 201).user;
+}

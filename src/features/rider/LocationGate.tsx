@@ -4,12 +4,13 @@ import { LocateFixed, MapPinOff } from 'lucide-react';
 import { Button } from '../../components/ui/Button.tsx';
 import { Spinner } from '../../components/ui/Feedback.tsx';
 import type { LocationState } from './useRider.ts';
+import { t } from '../../lib/i18n.ts';
 
 const TITLES: Record<Exclude<LocationState, 'on'>, string> = {
-  checking: 'Finding your location…',
-  denied: 'Location is blocked',
-  unavailable: "Turn on your phone's location",
-  unsupported: 'This browser cannot share location',
+  checking: t('Finding your location…'),
+  denied: t('Location is blocked'),
+  unavailable: t("Turn on your phone's location"),
+  unsupported: t('This browser cannot share location'),
 };
 
 export function LocationGate({
@@ -29,33 +30,27 @@ export function LocationGate({
       </span>
       <h1>{TITLES[state]}</h1>
       <p>
-        The rider app works only while your location is on. It shows customers where their food is and finds orders near you.
-        Everything continues as soon as location is back.
+        {t(
+          'The rider app works only while your location is on. It shows customers where their food is and finds orders near you. Everything continues as soon as location is back.',
+        )}
       </p>
 
       {state === 'checking' && (
         <div className="location-gate-wait">
-          <Spinner label="Finding your location" />
-          <span>
-            If your phone asks, tap <strong>Allow</strong>.
-          </span>
+          <Spinner label={t('Finding your location')} />
+          <span>{t('If your phone asks, tap Allow.')}</span>
         </div>
       )}
 
       {state === 'denied' && onOpenSettings && (
         <>
           <ol className="location-steps single">
-            <li>
-              Tap <strong>Open settings</strong> below.
-            </li>
-            <li>
-              Under <strong>Location</strong>, choose <strong>Allow all the time</strong> (Android) or <strong>Always</strong> (iPhone), and
-              turn on <strong>Precise location</strong>.
-            </li>
-            <li>Come back to the app. It continues by itself.</li>
+            <li>{t('Tap "Open settings" below.')}</li>
+            <li>{t('Under Location, choose "Allow all the time" (Android) or "Always" (iPhone), and turn on "Precise location".')}</li>
+            <li>{t('Come back to the app. It continues by itself.')}</li>
           </ol>
           <Button size="lg" onClick={onOpenSettings}>
-            Open settings
+            {t('Open settings')}
           </Button>
         </>
       )}
@@ -65,21 +60,16 @@ export function LocationGate({
           <div>
             <h2>Android (Chrome)</h2>
             <ol>
-              <li>Tap the icon to the left of the web address at the top.</li>
-              <li>
-                Tap <strong>Permissions</strong>, then <strong>Location</strong>, and choose <strong>Allow</strong>.
-              </li>
+              <li>{t('Tap the icon to the left of the web address at the top.')}</li>
+              <li>{t('Tap Permissions, then Location, and choose Allow.')}</li>
             </ol>
           </div>
           <div>
             <h2>iPhone (Safari)</h2>
             <ol>
+              <li>{t('Tap aA in the address bar, then Website Settings.')}</li>
               <li>
-                Tap <strong>aA</strong> in the address bar, then <strong>Website Settings</strong>.
-              </li>
-              <li>
-                Set <strong>Location</strong> to <strong>Allow</strong>. If it stays off: Settings, Privacy &amp; Security, Location Services,
-                Safari Websites, <strong>While Using the App</strong>.
+                {t('Set Location to Allow. If it stays off: Settings, Privacy & Security, Location Services, Safari Websites, "While Using the App".')}
               </li>
             </ol>
           </div>
@@ -88,18 +78,16 @@ export function LocationGate({
 
       {state === 'unavailable' && (
         <ol className="location-steps single">
-          <li>
-            Swipe down from the top of your phone and turn on <strong>Location</strong>.
-          </li>
-          <li>If you are indoors, move near a window or step outside for a moment.</li>
+          <li>{t('Swipe down from the top of your phone and turn on Location.')}</li>
+          <li>{t('If you are indoors, move near a window or step outside for a moment.')}</li>
         </ol>
       )}
 
-      {state === 'unsupported' && <p>Open this page in Chrome or Safari on your phone.</p>}
+      {state === 'unsupported' && <p>{t('Open this page in Chrome or Safari on your phone.')}</p>}
 
       {state !== 'checking' && (
         <Button size="lg" variant={state === 'denied' && onOpenSettings ? 'secondary' : 'primary'} onClick={onRetry}>
-          Try again
+          {t('Try again')}
         </Button>
       )}
     </section>

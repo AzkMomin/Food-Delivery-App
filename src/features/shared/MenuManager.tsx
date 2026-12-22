@@ -13,6 +13,7 @@ import { ConfirmDialog, Modal } from '../../components/ui/Modal.tsx';
 import { useMoney } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { DishDialog } from './DishDialog.tsx';
+import { t } from '../../lib/i18n.ts';
 
 type Menu = { categories: MenuCategory[] };
 type Editing =
@@ -32,11 +33,14 @@ export function MenuManager({ base, pureVeg }: { base: string; pureVeg: boolean 
   const refresh = () => client.invalidateQueries({ queryKey: key });
 
   const availability = useMutation({
-    mutationFn: ({ item, isAvailable }: { item: MenuItem; isAvailable: boolean }) => api.patch(`${base}/items/${item.id}/availability`, { isAvailable }),
+    mutationFn: ({ item, isAvailable }: { item: MenuItem; isAvailable: boolean }) =>
+      api.patch(`${base}/items/${item.id}/availability`, { isAvailable }),
     onMutate: ({ item, isAvailable }) => {
       // Flip the switch straight away; a refetch corrects it if the server disagrees.
-      client.setQueryData<Menu>(key, (menu) =>
-        menu && { categories: menu.categories.map((c) => ({ ...c, items: c.items.map((i) => (i.id === item.id ? { ...i, isAvailable } : i)) })) },
+      client.setQueryData<Menu>(
+        key,
+        (menu) =>
+          menu && { categories: menu.categories.map((c) => ({ ...c, items: c.items.map((i) => (i.id === item.id ? { ...i, isAvailable } : i)) })) },
       );
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -49,25 +53,42 @@ export function MenuManager({ base, pureVeg }: { base: string; pureVeg: boolean 
         <div className="menu-manager stack">
           <div>
             <Button icon={<Plus size={16} />} onClick={() => setEditing({ type: 'category' })}>
-              Add menu section
+              {t('Add menu section')}
             </Button>
           </div>
 
-          {!categories.length && <EmptyState title="Your menu is empty" text="Start with a section such as Starters or Main course, then add dishes to it." />}
+          {!categories.length && (
+            <EmptyState title={t('Your menu is empty')} text={t('Start with a section such as Starters or Main course, then add dishes to it.')} />
+          )}
 
           {categories.map((category) => (
             <section key={category.id} className="panel">
               <div className="section-head">
                 <h2>{category.name}</h2>
                 <div className="row-actions">
-                  <button type="button" className="icon-btn" aria-label={`Rename ${category.name}`} onClick={() => setEditing({ type: 'category', category })}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('Rename {0}', category.name)}
+                    onClick={() => setEditing({ type: 'category', category })}
+                  >
                     <Pencil size={16} />
                   </button>
-                  <button type="button" className="icon-btn" aria-label={`Delete ${category.name}`} onClick={() => setEditing({ type: 'delete-category', category })}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('Delete {0}', category.name)}
+                    onClick={() => setEditing({ type: 'delete-category', category })}
+                  >
                     <Trash2 size={16} />
                   </button>
-                  <Button variant="secondary" size="sm" icon={<Plus size={16} />} onClick={() => setEditing({ type: 'dish', categoryId: category.id })}>
-                    Add dish
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Plus size={16} />}
+                    onClick={() => setEditing({ type: 'dish', categoryId: category.id })}
+                  >
+                    {t('Add dish')}
                   </Button>
                 </div>
               </div>
@@ -81,26 +102,36 @@ export function MenuManager({ base, pureVeg }: { base: string; pureVeg: boolean 
                       </strong>
                       <span className="muted">
                         {money(item.price)}
-                        {item.optionGroups.length > 0 && ', with choices'}
+                        {item.optionGroups.length > 0 && `, ${t('with choices')}`}
                       </span>
-                      {item.isBestseller && <Badge tone="amber">Bestseller</Badge>}
+                      {item.isBestseller && <Badge tone="amber">{t('Bestseller')}</Badge>}
                     </div>
                     <Switch
-                      label={item.isAvailable ? 'Available' : 'Sold out'}
+                      label={item.isAvailable ? t('Available') : t('Sold out')}
                       checked={item.isAvailable}
                       onChange={(isAvailable) => availability.mutate({ item, isAvailable })}
                     />
                     <div className="row-actions">
-                      <button type="button" className="icon-btn" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ type: 'dish', categoryId: category.id, item })}>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={t('Edit {0}', item.name)}
+                        onClick={() => setEditing({ type: 'dish', categoryId: category.id, item })}
+                      >
                         <Pencil size={16} />
                       </button>
-                      <button type="button" className="icon-btn" aria-label={`Delete ${item.name}`} onClick={() => setEditing({ type: 'delete-dish', item })}>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={t('Delete {0}', item.name)}
+                        onClick={() => setEditing({ type: 'delete-dish', item })}
+                      >
                         <Trash2 size={16} />
                       </button>
                     </div>
                   </li>
                 ))}
-                {!category.items.length && <li className="muted">No dishes yet.</li>}
+                {!category.items.length && <li className="muted">{t('No dishes yet.')}</li>}
               </ul>
             </section>
           ))}
@@ -121,9 +152,9 @@ export function MenuManager({ base, pureVeg }: { base: string; pureVeg: boolean 
           )}
           {editing?.type === 'delete-category' && (
             <ConfirmDialog
-              title={`Delete “${editing.category.name}”?`}
-              message="A section can be deleted once it has no dishes."
-              confirmLabel="Delete section"
+              title={t('Delete “{0}”?', editing.category.name)}
+              message={t('A section can be deleted once it has no dishes.')}
+              confirmLabel={t('Delete section')}
               danger
               onClose={() => setEditing(null)}
               onConfirm={async () => {
@@ -134,9 +165,9 @@ export function MenuManager({ base, pureVeg }: { base: string; pureVeg: boolean 
           )}
           {editing?.type === 'delete-dish' && (
             <ConfirmDialog
-              title={`Delete “${editing.item.name}”?`}
-              message="Past orders keep their record. To pause it instead, switch it to Sold out."
-              confirmLabel="Delete dish"
+              title={t('Delete “{0}”?', editing.item.name)}
+              message={t('Past orders keep their record. To pause it instead, switch it to Sold out.')}
+              confirmLabel={t('Delete dish')}
               danger
               onClose={() => setEditing(null)}
               onConfirm={async () => {
@@ -179,22 +210,29 @@ function CategoryDialog({
   };
   return (
     <Modal
-      title={category ? 'Rename section' : 'New menu section'}
+      title={category ? t('Rename section') : t('New menu section')}
       size="sm"
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="category-form" loading={save.isPending}>
-            Save section
+            {t('Save section')}
           </Button>
         </>
       }
     >
       <form id="category-form" className="stack" onSubmit={submit} noValidate>
-        <TextField label="Section name" placeholder="Starters" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} data-autofocus />
+        <TextField
+          label={t('Section name')}
+          placeholder={t('Starters')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          data-autofocus
+        />
         <FormError message={save.isError ? errorMessage(save.error) : null} />
       </form>
     </Modal>

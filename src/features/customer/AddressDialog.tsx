@@ -7,6 +7,7 @@ import { FormError, SelectField, TextField } from '../../components/ui/Form.tsx'
 import { Modal } from '../../components/ui/Modal.tsx';
 import { LocationField } from '../../components/map/LocationField.tsx';
 import { useAuth } from '../../state/auth.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export function AddressDialog({ address, onClose, onSaved }: { address?: Address; onClose: () => void; onSaved?: (a: Address) => void }) {
   const { user } = useAuth();
@@ -25,7 +26,8 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
   }));
 
   const save = useMutation({
-    mutationFn: () => (address ? api.put<{ address: Address }>(`/me/addresses/${address.id}`, form) : api.post<{ address: Address }>('/me/addresses', form)),
+    mutationFn: () =>
+      address ? api.put<{ address: Address }>(`/me/addresses/${address.id}`, form) : api.post<{ address: Address }>('/me/addresses', form),
     onSuccess: async ({ address: saved }) => {
       await client.invalidateQueries({ queryKey: ['addresses'] });
       onSaved?.(saved);
@@ -46,15 +48,15 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
 
   return (
     <Modal
-      title={address ? 'Edit address' : 'Add delivery address'}
+      title={address ? t('Edit address') : t('Add delivery address')}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="address-form" loading={save.isPending}>
-            Save address
+            {t('Save address')}
           </Button>
         </>
       }
@@ -62,21 +64,23 @@ export function AddressDialog({ address, onClose, onSaved }: { address?: Address
       <form id="address-form" className="form-grid" onSubmit={submit} noValidate>
         <LocationField
           className="span-2"
-          what="your door"
+          what={t('your door')}
           value={form.lat !== null && form.lng !== null ? { lat: form.lat, lng: form.lng } : null}
           onChange={(point) => setForm((f) => ({ ...f, ...point }))}
           error={errors.lat}
         />
-        <TextField className="span-2" label="Flat / house and building" autoComplete="address-line1" {...bind('line1')} />
-        <TextField className="span-2" label="Area / street" optional autoComplete="address-line2" {...bind('line2')} />
-        <TextField label="City" autoComplete="address-level2" {...bind('city')} />
-        <TextField label="PIN code" inputMode="numeric" maxLength={6} autoComplete="postal-code" {...bind('pincode')} />
-        <TextField className="span-2" label="Landmark" optional {...bind('landmark')} />
-        <TextField label="Receiver's name" autoComplete="name" {...bind('recipientName')} />
-        <TextField label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" {...bind('phone')} />
-        <SelectField label="Save as" {...bind('label')}>
+        <TextField className="span-2" label={t('Flat / house and building')} autoComplete="address-line1" {...bind('line1')} />
+        <TextField className="span-2" label={t('Area / street')} optional autoComplete="address-line2" {...bind('line2')} />
+        <TextField label={t('City')} autoComplete="address-level2" {...bind('city')} />
+        <TextField label={t('PIN code')} inputMode="numeric" maxLength={6} autoComplete="postal-code" {...bind('pincode')} />
+        <TextField className="span-2" label={t('Landmark')} optional {...bind('landmark')} />
+        <TextField label={t("Receiver's name")} autoComplete="name" {...bind('recipientName')} />
+        <TextField label={t('Mobile number')} type="tel" inputMode="tel" autoComplete="tel" {...bind('phone')} />
+        <SelectField label={t('Save as')} {...bind('label')}>
           {[...new Set(['Home', 'Work', 'Other', form.label])].map((label) => (
-            <option key={label}>{label}</option>
+            <option key={label} value={label}>
+              {t(label)}
+            </option>
           ))}
         </SelectField>
         <div className="span-2">

@@ -1,6 +1,6 @@
 import { House, LayoutDashboard, ReceiptText, ShoppingBag, User } from "lucide-react";
 import { Suspense, useEffect } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { accountPathFor, homePathFor, POLICIES } from "../../../shared/constants.ts";
 import { useAuth } from "../../state/auth.tsx";
 import { useCart } from "../../state/cart.tsx";
@@ -13,9 +13,10 @@ import { AccountMenu, loginPath } from "./AccountMenu.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { buttonClass } from "../ui/Button.tsx";
 import { PageSpinner } from "../ui/Feedback.tsx";
+import { t } from "../../lib/i18n.ts";
 
 export function CustomerLayout() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { count } = useCart();
   const { settings, policies } = useConfig();
   const location = useLocation();
@@ -35,8 +36,13 @@ export function CustomerLayout() {
     return () => stop();
   }, [user?.id, user?.role, navigate]);
 
+  // The phone app starts with location and phone number. The website can be looked at without an account.
+  if (APP_KIND === "customer" && !loading && !user && !location.pathname.startsWith("/policies/")) {
+    return <Navigate to={loginPath({ role: "customer", next: location.pathname + location.search })} replace />;
+  }
+
   const cartBadge = count > 0 && (
-    <span className="nav-badge" aria-label={`${count} items in cart`}>
+    <span className="nav-badge" aria-label={t('{0} items in cart', count)}>
       {count > 99 ? "99+" : count}
     </span>
   );
@@ -44,24 +50,24 @@ export function CustomerLayout() {
   return (
     <div className="customer-app">
       <a href="#main" className="skip-link">
-        Skip to content
-      </a>
+        {t('Skip to content')}
+</a>
       <header className="topbar">
         <div className="container topbar-inner">
           <Link to="/" className="brand-link">
             <Brand name={settings.appName} />
           </Link>
           <span className="topbar-spacer" />
-          <nav className="topnav" aria-label="Main">
+          <nav className="topnav" aria-label={t('Main')}>
             <NavLink to="/" end>
-              Home
-            </NavLink>
-            {!staff && <NavLink to="/orders">My orders</NavLink>}
+              {t('Home')}
+</NavLink>
+            {!staff && <NavLink to="/orders">{t('My orders')}</NavLink>}
             <NavLink to="/cart" className="topnav-cart">
               <ShoppingBag size={18} aria-hidden="true" />
-              Cart
-              {cartBadge}
-            </NavLink>
+              {t('Cart')}
+          {cartBadge}
+</NavLink>
           </nav>
           {staff && (
             <Link
@@ -69,7 +75,7 @@ export function CustomerLayout() {
               to={homePathFor(user.role)}
             >
               <LayoutDashboard size={16} aria-hidden="true" />
-              <span>Dashboard</span>
+              <span>{t('Dashboard')}</span>
             </Link>
           )}
           <ThemeToggle />
@@ -91,7 +97,7 @@ export function CustomerLayout() {
             <Brand name={settings.appName} />
             <p>{settings.tagline}</p>
           </div>
-          <nav aria-label="Join us">
+          <nav aria-label={t('Join us')}>
             {APP_KIND ? (
               <>
                 <a
@@ -99,36 +105,36 @@ export function CustomerLayout() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  List your restaurant
-                </a>
+                  {t('List your restaurant')}
+</a>
                 <a
                   href={websiteUrl("/rider-signup")}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Deliver with us
-                </a>
+                  {t('Deliver with us')}
+</a>
               </>
             ) : (
               <>
-                <Link to="/apps">Get the app</Link>
-                <Link to="/partner-signup">List your restaurant</Link>
-                <Link to="/rider-signup">Deliver with us</Link>
+                <Link to="/apps">{t('Get the app')}</Link>
+                <Link to="/partner-signup">{t('List your restaurant')}</Link>
+                <Link to="/rider-signup">{t('Deliver with us')}</Link>
               </>
             )}
           </nav>
           {policies.length > 0 && (
-            <nav aria-label="Policies">
+            <nav aria-label={t('Policies')}>
               {POLICIES.filter((p) => policies.includes(p.slug)).map((p) => (
                 <Link key={p.slug} to={`/policies/${p.slug}`}>
-                  {p.title}
+                  {t(p.title)}
                 </Link>
               ))}
             </nav>
           )}
           {(settings.supportPhone || settings.supportEmail) && (
             <div>
-              <strong>Help</strong>
+              <strong>{t('Help')}</strong>
               {settings.supportPhone && (
                 <a href={`tel:${settings.supportPhone}`}>
                   {settings.supportPhone}
@@ -144,30 +150,30 @@ export function CustomerLayout() {
         </div>
       </footer>
 
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label={t('Main')}>
         <NavLink to="/" end>
           <House size={22} aria-hidden="true" />
-          Home
-        </NavLink>
+          {t('Home')}
+</NavLink>
         {staff ? (
           <NavLink to={homePathFor(user.role)}>
             <LayoutDashboard size={22} aria-hidden="true" />
-            Dashboard
-          </NavLink>
+            {t('Dashboard')}
+</NavLink>
         ) : (
           <NavLink to="/orders">
             <ReceiptText size={22} aria-hidden="true" />
-            Orders
-          </NavLink>
+            {t('Orders')}
+</NavLink>
         )}
         <NavLink to="/cart">
           <ShoppingBag size={22} aria-hidden="true" />
-          Cart
+          {t('Cart')}
           {cartBadge}
-        </NavLink>
+</NavLink>
         <NavLink to={accountLink}>
           <User size={22} aria-hidden="true" />
-          {user ? "Account" : "Log in"}
+          {user ? t('Account') : t('Log in')}
         </NavLink>
       </nav>
     </div>

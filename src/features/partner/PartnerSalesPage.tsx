@@ -12,11 +12,12 @@ import { useAuth } from '../../state/auth.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { DateRange, defaultPeriod, periodQuery } from '../shared/DateRange.tsx';
 import { PartnerPending } from './PendingNotice.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export default function PartnerSalesPage() {
   const { user } = useAuth();
   const { settings } = useConfig();
-  usePageTitle('Earnings', settings.appName);
+  usePageTitle(t('Earnings'), settings.appName);
   if (user?.status === 'pending') return <PartnerPending />;
   return <Earnings />;
 }
@@ -35,31 +36,31 @@ function Earnings() {
 
   return (
     <div>
-      <PageHeader title="Earnings" subtitle="Delivered orders only." />
+      <PageHeader title={t('Earnings')} subtitle={t('Delivered orders only.')} />
       <DateRange value={period} onChange={setPeriod} />
       <Loadable query={query}>
         {({ report }) => (
           <div className={`stack ${query.isPlaceholderData ? 'is-loading' : ''}`}>
             <div className="stats">
-              <StatTile label="Your earnings" value={money(report.totals.netEarnings)} hint="Food sales minus commission" />
-              <StatTile label="Food sales" value={money(report.totals.itemSales)} />
-              <StatTile label="Commission" value={money(report.totals.commission)} />
-              <StatTile label="Orders delivered" value={report.totals.orders} hint={`Average ${money(report.totals.averageOrderValue)}`} />
+              <StatTile label={t('Your earnings')} value={money(report.totals.netEarnings)} hint={t('Food sales minus commission')} />
+              <StatTile label={t('Food sales')} value={money(report.totals.itemSales)} />
+              <StatTile label={t('Commission')} value={money(report.totals.commission)} />
+              <StatTile label={t('Orders delivered')} value={report.totals.orders} hint={t('Average {0}', money(report.totals.averageOrderValue))} />
             </div>
 
             <section className="panel">
               <Segmented
-                label="Chart shows"
+                label={t('Chart shows')}
                 value={measure}
                 onChange={setMeasure}
                 options={[
-                  { value: 'netEarnings', label: 'Earnings' },
-                  { value: 'itemSales', label: 'Food sales' },
-                  { value: 'orders', label: 'Orders' },
+                  { value: 'netEarnings', label: t('Earnings') },
+                  { value: 'itemSales', label: t('Food sales') },
+                  { value: 'orders', label: t('Orders') },
                 ]}
               />
               <DailyChart
-                label={measure === 'orders' ? 'Orders per day' : measure === 'itemSales' ? 'Food sales per day' : 'Earnings per day'}
+                label={measure === 'orders' ? t('Orders per day') : measure === 'itemSales' ? t('Food sales per day') : t('Earnings per day')}
                 data={report.daily.map((d) => ({ date: d.date, value: d[measure] }))}
                 format={measure === 'orders' ? (v) => String(v) : money}
                 formatAxis={measure === 'orders' ? (v) => (Number.isInteger(v) ? String(v) : '') : shortMoney}
@@ -67,23 +68,23 @@ function Earnings() {
             </section>
 
             <section className="panel">
-              <h2>Balance</h2>
+              <h2>{t('Balance')}</h2>
               <div className="stats compact">
-                <StatTile label="Earned so far" value={money(report.balance.earned)} />
-                <StatTile label="Paid to you" value={money(report.balance.paid)} />
-                <StatTile label="To be paid" value={money(report.balance.outstanding)} />
+                <StatTile label={t('Earned so far')} value={money(report.balance.earned)} />
+                <StatTile label={t('Paid to you')} value={money(report.balance.paid)} />
+                <StatTile label={t('To be paid')} value={money(report.balance.outstanding)} />
               </div>
             </section>
 
             <section className="panel">
-              <h2>Best sellers</h2>
+              <h2>{t('Best sellers')}</h2>
               {report.topItems.length ? (
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Dish</th>
-                      <th className="num">Sold</th>
-                      <th className="num">Sales</th>
+                      <th>{t('Dish')}</th>
+                      <th className="num">{t('Sold')}</th>
+                      <th className="num">{t('Sales')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -101,7 +102,7 @@ function Earnings() {
                   </tbody>
                 </table>
               ) : (
-                <EmptyState title="No delivered orders in this period" />
+                <EmptyState title={t('No delivered orders in this period')} />
               )}
             </section>
           </div>

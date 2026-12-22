@@ -8,6 +8,7 @@ import { FormError, Switch, TextAreaField, TextField } from '../../components/ui
 import { LocationField } from '../../components/map/LocationField.tsx';
 import { CuisinePicker } from './CuisinePicker.tsx';
 import { PhotoUpload } from './PhotoUpload.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export function useRestaurantForm(initial?: ManagedRestaurant) {
   const [values, setValues] = useState(() => ({
@@ -33,8 +34,8 @@ export function useRestaurantForm(initial?: ManagedRestaurant) {
   function body() {
     const costForTwo = toPaise(values.costForTwo || '0');
     const minOrder = toPaise(values.minOrder || '0');
-    if (costForTwo === null) throw new Error('Enter the average cost for two as a number.');
-    if (minOrder === null) throw new Error('Enter the minimum order as a number.');
+    if (costForTwo === null) throw new Error(t('Enter the average cost for two as a number.'));
+    if (minOrder === null) throw new Error(t('Enter the minimum order as a number.'));
     return {
       ...values,
       costForTwo,
@@ -54,7 +55,9 @@ export function RestaurantFields({ form, error }: { form: ReturnType<typeof useR
   const errors = fieldErrors(error);
   // Fields may be nested under "restaurant." when sent by admins.
   const err = (key: string) => errors[key] ?? errors[`restaurant.${key}`];
-  const bind = (key: 'name' | 'phone' | 'address' | 'city' | 'pincode' | 'fssaiNumber' | 'offerText' | 'costForTwo' | 'deliveryMinutes' | 'minOrder') => ({
+  const bind = (
+    key: 'name' | 'phone' | 'address' | 'city' | 'pincode' | 'fssaiNumber' | 'offerText' | 'costForTwo' | 'deliveryMinutes' | 'minOrder',
+  ) => ({
     value: form.values[key],
     error: err(key),
     onChange: (e: { target: { value: string } }) => form.set(key, e.target.value),
@@ -62,10 +65,10 @@ export function RestaurantFields({ form, error }: { form: ReturnType<typeof useR
 
   return (
     <div className="form-grid">
-      <TextField className="span-2" label="Restaurant name" maxLength={80} {...bind('name')} />
+      <TextField className="span-2" label={t('Restaurant name')} maxLength={80} {...bind('name')} />
       <TextAreaField
         className="span-2"
-        label="Description"
+        label={t('Description')}
         optional
         rows={2}
         maxLength={400}
@@ -76,23 +79,23 @@ export function RestaurantFields({ form, error }: { form: ReturnType<typeof useR
       <div className="span-2">
         <CuisinePicker value={form.values.cuisines} onChange={(v) => form.set('cuisines', v)} error={err('cuisines')} />
       </div>
-      <TextField label="Phone number" type="tel" inputMode="tel" {...bind('phone')} />
-      <TextField label="Offer line" optional placeholder="Free dessert above ₹799" maxLength={60} {...bind('offerText')} />
+      <TextField label={t('Phone number')} type="tel" inputMode="tel" {...bind('phone')} />
+      <TextField label={t('Offer line')} optional placeholder={t('Free dessert above ₹799')} maxLength={60} {...bind('offerText')} />
       <TextField
         className="span-2"
-        label="FSSAI licence number"
+        label={t('FSSAI licence number')}
         optional
         inputMode="numeric"
         maxLength={17}
-        hint="14 digits. Shown on the restaurant page, as Indian food rules require."
+        hint={t('14 digits. Shown on the restaurant page, as Indian food rules require.')}
         {...bind('fssaiNumber')}
       />
-      <TextField className="span-2" label="Address" {...bind('address')} />
-      <TextField label="City" {...bind('city')} />
-      <TextField label="PIN code" inputMode="numeric" maxLength={6} {...bind('pincode')} />
+      <TextField className="span-2" label={t('Address')} {...bind('address')} />
+      <TextField label={t('City')} {...bind('city')} />
+      <TextField label={t('PIN code')} inputMode="numeric" maxLength={6} {...bind('pincode')} />
       <LocationField
         className="span-2"
-        what="the restaurant"
+        what={t('the restaurant')}
         value={form.values.lat !== null && form.values.lng !== null ? { lat: form.values.lat, lng: form.values.lng } : null}
         onChange={(point) => {
           form.set('lat', point.lat);
@@ -100,14 +103,19 @@ export function RestaurantFields({ form, error }: { form: ReturnType<typeof useR
         }}
         error={err('lat')}
       />
-      <TextField label="Average cost for two" prefix="₹" inputMode="decimal" {...bind('costForTwo')} />
-      <TextField label="Minimum order" prefix="₹" inputMode="decimal" {...bind('minOrder')} />
-      <TextField label="Delivery time (minutes)" type="number" inputMode="numeric" min={10} max={120} {...bind('deliveryMinutes')} />
+      <TextField label={t('Average cost for two')} prefix="₹" inputMode="decimal" {...bind('costForTwo')} />
+      <TextField label={t('Minimum order')} prefix="₹" inputMode="decimal" {...bind('minOrder')} />
+      <TextField label={t('Delivery time (minutes)')} type="number" inputMode="numeric" min={10} max={120} {...bind('deliveryMinutes')} />
       <div className="field switch-field">
-        <Switch label="Pure vegetarian" checked={form.values.isPureVeg} onChange={(v) => form.set('isPureVeg', v)} />
+        <Switch label={t('Pure vegetarian')} checked={form.values.isPureVeg} onChange={(v) => form.set('isPureVeg', v)} />
       </div>
       <div className="span-2">
-        <PhotoUpload label="Cover photo" name={form.values.name || 'restaurant'} value={form.values.imageUrl} onChange={(url) => form.set('imageUrl', url)} />
+        <PhotoUpload
+          label={t('Cover photo')}
+          name={form.values.name || 'restaurant'}
+          value={form.values.imageUrl}
+          onChange={(url) => form.set('imageUrl', url)}
+        />
       </div>
     </div>
   );

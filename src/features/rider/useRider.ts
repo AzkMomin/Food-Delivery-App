@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../api/client.ts';
 import { round } from '../../lib/geo.ts';
 import { APP_KIND } from '../../lib/platform.ts';
 import { useToast } from '../../state/toast.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export const RIDER_KEY = ['rider-me'];
 
@@ -84,7 +85,9 @@ export function useRiderLocation(online: boolean, enabled = true) {
       if (online) await m.askNotificationPermission();
       const id = await m.BackgroundGeolocation.addWatcher(
         {
-          ...(online ? { backgroundTitle: 'Wahh! Zaika Rider is online', backgroundMessage: 'Sharing your location for deliveries. Go offline to stop.' } : {}),
+          ...(online
+            ? { backgroundTitle: t('Wahh! Zaika Rider is online'), backgroundMessage: t('Sharing your location for deliveries. Go offline to stop.') }
+            : {}),
           requestPermissions: true,
           stale: false,
           distanceFilter: 0,
@@ -142,7 +145,10 @@ export function useRiderLocation(online: boolean, enabled = true) {
     const watch = navigator.geolocation.watchPosition(onPosition, onError, options);
     // A phone standing still sends no new positions, and switching GPS off is
     // not always reported, so ask again regularly.
-    const timer = window.setInterval(() => navigator.geolocation.getCurrentPosition(onPosition, onError, { ...options, maximumAge: 20_000 }), RECHECK_EVERY_MS);
+    const timer = window.setInterval(
+      () => navigator.geolocation.getCurrentPosition(onPosition, onError, { ...options, maximumAge: 20_000 }),
+      RECHECK_EVERY_MS,
+    );
     // When the rider allows location in the browser settings, carry on at once.
     let permission: PermissionStatus | null = null;
     navigator.permissions

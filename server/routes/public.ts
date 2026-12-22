@@ -11,7 +11,7 @@ import { hiddenRestaurantIds, viewerCustomerId, visibleTo } from '../services/hi
 import { getMenu } from '../services/menu.ts';
 import { toDetail, toSummary, type RestaurantRow } from '../services/restaurants.ts';
 import { getSettings, toPublicSettings } from '../services/settings.ts';
-import { getPreferences, mealSuggestion } from '../services/suggestions.ts';
+import { getPreferences, matchRestaurants, mealSuggestion } from '../services/suggestions.ts';
 import { iso, likePattern } from '../services/util.ts';
 
 export const publicRoutes = new Hono<AppContext>();
@@ -24,12 +24,13 @@ publicRoutes.get('/health', async (c) => {
 publicRoutes.get('/config', async (c) => {
   const settings = await getSettings(c.var.db);
   const policies = POLICIES.filter((p) => settings[p.field]).map((p) => p.slug);
-  const { demoAccounts, isProduction, push } = c.var.env;
+  const { demoAccounts, isProduction, push, sms } = c.var.env;
   return c.json({
     settings: toPublicSettings(settings),
     demoAccounts,
     demoOnLiveSite: Boolean(demoAccounts && isProduction),
     policies,
+    smsReady: Boolean(sms),
     pushPublicKey: push?.publicKey ?? null,
   });
 });
@@ -45,6 +46,7 @@ publicRoutes.get('/suggestions', async (c) => {
     prefs,
     name: user?.role === 'customer' ? user.name : undefined,
     customerId: viewerCustomerId(user),
+    language: user?.role === 'customer' ? user.language : 'en',
   });
   return c.json({ suggestion, personal: Boolean(prefs) });
 });
@@ -92,6 +94,12 @@ publicRoutes.get('/restaurants', async (c) => {
     [query.q, like, query.cuisine, query.veg, query.rating, query.fast, customerId],
   );
 
+  // For a customer who told us their tastes, kitchens that match come first. All others still follow.
+  const prefs = customerId && query.sort === 'relevance' ? await getPreferences(c.var.db, customerId) : null;
+  const matches = prefs ? await matchRestaurants(c.var.db, prefs, customerId) : new Map<number, number>();
+  const points = (row: RestaurantRow) => matches.get(row.id) ?? 0;
+  if (prefs) rows.sort((a, b) => Number(b.is_open) - Number(a.is_open) || points(b) - points(a)); // keeps the rating order for ties
+
   let dishes: DishHit[] = [];
   if (query.q.length >= 2) {
     dishes = await c.var.db.query<DishHit>(
@@ -111,7 +119,7 @@ publicRoutes.get('/restaurants', async (c) => {
     [customerId],
   );
 
-  return c.json({ restaurants: rows.map(toSummary), dishes, cuisines: cuisines.map((row) => row.cuisine) });
+  return c.json({ restaurants: rows.map((row) => ({ ...toSummary(row), ...(points(row) > 0 ? { forYou: true } : {}) })), dishes, cuisines: cuisines.map((row) => row.cuisine) });
 });
 
 publicRoutes.get('/restaurants/:key', async (c) => {

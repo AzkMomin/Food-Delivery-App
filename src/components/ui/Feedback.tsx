@@ -7,8 +7,9 @@ import { errorMessage } from '../../api/client.ts';
 import { BowlMark } from '../Logo.tsx';
 import { Button } from './Button.tsx';
 import { orderTone, RIDER_ASSIGNED_LABEL } from '../../lib/orderTone.ts';
+import { t } from '../../lib/i18n.ts';
 
-export function Spinner({ label = 'Loading' }: { label?: string }) {
+export function Spinner({ label = t('Loading') }: { label?: string }) {
   return (
     <div className="spinner" role="status">
       <LoaderCircle className="spin" size={28} aria-hidden="true" />
@@ -46,7 +47,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       <p>{errorMessage(error)}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
-          Try again
+          {t('Try again')}
         </Button>
       )}
     </div>
@@ -54,15 +55,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 }
 
 /** Shows a spinner or error until the data has arrived. */
-export function Loadable<T>({
-  query,
-  children,
-  skeleton,
-}: {
-  query: UseQueryResult<T>;
-  children: (data: T) => ReactNode;
-  skeleton?: ReactNode;
-}) {
+export function Loadable<T>({ query, children, skeleton }: { query: UseQueryResult<T>; children: (data: T) => ReactNode; skeleton?: ReactNode }) {
   if (query.data !== undefined) return <>{children(query.data)}</>;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <>{skeleton ?? <PageSpinner />}</>;
@@ -78,5 +71,5 @@ export function Badge({ tone = 'grey', children }: { tone?: Tone; children: Reac
 export function OrderStatusBadge({ status, hasRider = false }: { status: OrderStatus; hasRider?: boolean }) {
   const tone = orderTone(status, hasRider);
   const label = tone === 'assigned' && status !== 'ready' ? RIDER_ASSIGNED_LABEL : STATUS_LABELS[status];
-  return <span className={`badge badge-order tone-${tone}`}>{label}</span>;
+  return <span className={`badge badge-order tone-${tone}`}>{t(label)}</span>;
 }

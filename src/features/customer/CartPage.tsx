@@ -16,6 +16,7 @@ import { useCart } from '../../state/cart.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { CouponTicket } from './CouponTicket.tsx';
 import { orderBlocker, useQuote } from './useQuote.ts';
+import { t, tMessage } from '../../lib/i18n.ts';
 
 export default function CartPage() {
   const { cart, subtotal, setQuantity, setCoupon, setInstructions, clear } = useCart();
@@ -30,16 +31,16 @@ export default function CartPage() {
     queryFn: () => api.get<{ coupons: Coupon[] }>(`/coupons?restaurantId=${restaurantId}`),
     enabled: restaurantId > 0,
   });
-  usePageTitle('Cart', settings.appName);
+  usePageTitle(t('Cart'), settings.appName);
 
   if (!cart) {
     return (
       <EmptyState
-        title="Your cart is empty"
-        text="Pick a restaurant and add a few dishes."
+        title={t('Your cart is empty')}
+        text={t('Pick a restaurant and add a few dishes.')}
         action={
           <Link className={buttonClass()} to="/">
-            Browse restaurants
+            {t('Browse restaurants')}
           </Link>
         }
       />
@@ -59,11 +60,11 @@ export default function CartPage() {
   return (
     <div>
       <PageHeader
-        title="Your cart"
-        subtitle={`From ${cart.restaurant.name}`}
+        title={t('Your cart')}
+        subtitle={t('From {0}', cart.restaurant.name)}
         actions={
           <Button variant="ghost" size="sm" onClick={clear}>
-            Empty cart
+            {t('Empty cart')}
           </Button>
         }
       />
@@ -83,14 +84,14 @@ export default function CartPage() {
                 </li>
               ))}
             </ul>
-            <Link to={`/r/${cart.restaurant.slug}`}>Add more dishes</Link>
+            <Link to={`/r/${cart.restaurant.slug}`}>{t('Add more dishes')}</Link>
           </section>
 
           <section className="panel">
             <TextAreaField
-              label="Cooking instructions"
+              label={t('Cooking instructions')}
               optional
-              placeholder="Less spicy, no onion…"
+              placeholder={t('Less spicy, no onion…')}
               rows={2}
               maxLength={300}
               value={cart.instructions}
@@ -99,24 +100,31 @@ export default function CartPage() {
           </section>
 
           <section className="panel stack">
-            <h2>Coupons</h2>
+            <h2>{t('Coupons')}</h2>
             {cart.couponCode ? (
               <div className={`applied ${quote?.couponMessage ? 'invalid' : ''}`}>
                 <div>
                   <strong>{cart.couponCode}</strong>
                   <p className="small">
-                    {quote?.couponMessage ?? (quote?.discount ? `You save ${money(quote.discount)}` : isCustomer ? 'Checking…' : 'We check it when you log in.')}
+                    {(quote?.couponMessage && tMessage(quote.couponMessage)) ||
+                      (quote?.discount ? t('You save {0}', money(quote.discount)) : isCustomer ? t('Checking…') : t('We check it when you log in.'))}
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setCoupon(null)}>
-                  Remove
+                  {t('Remove')}
                 </Button>
               </div>
             ) : (
               <form className="inline-form" onSubmit={applyCode}>
-                <TextField label="Coupon code" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" maxLength={20} />
+                <TextField
+                  label={t('Coupon code')}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  autoCapitalize="characters"
+                  maxLength={20}
+                />
                 <Button type="submit" variant="secondary" disabled={!code.trim()}>
-                  Apply
+                  {t('Apply')}
                 </Button>
               </form>
             )}
@@ -128,7 +136,7 @@ export default function CartPage() {
                   coupon={coupon}
                   action={
                     <Button variant="ghost" size="sm" onClick={() => setCoupon(coupon.code)}>
-                      Apply
+                      {t('Apply')}
                     </Button>
                   }
                 />
@@ -137,45 +145,45 @@ export default function CartPage() {
         </div>
 
         <aside className="panel summary stack">
-          <h2>Bill</h2>
+          <h2>{t('Bill')}</h2>
           {isCustomer ? (
             quote ? (
               <BillSummary bill={quote} couponCode={quote.couponCode} />
             ) : quoteQuery.isError ? (
               <ErrorState error={quoteQuery.error} onRetry={() => void quoteQuery.refetch()} />
             ) : (
-              <Spinner label="Calculating your bill" />
+              <Spinner label={t('Calculating your bill')} />
             )
           ) : (
             <>
               <dl className="bill">
                 <div className="bill-total">
-                  <dt>Item total</dt>
+                  <dt>{t('Item total')}</dt>
                   <dd>{money(subtotal)}</dd>
                 </div>
               </dl>
-              <p className="muted small">Delivery fee and taxes are shown after you log in.</p>
+              <p className="muted small">{t('Delivery fee and taxes are shown after you log in.')}</p>
             </>
           )}
           {blocker && <p className="notice notice-amber">{blocker}</p>}
           {!user ? (
             <Link className={buttonClass({ size: 'lg', block: true })} to={loginPath({ role: 'customer', next: '/checkout' })}>
-              Log in to place order
+              {t('Log in to place order')}
             </Link>
           ) : !isCustomer ? (
             <>
-              <p className="notice">You are logged in as staff. Orders need a customer account.</p>
+              <p className="notice">{t('You are logged in as staff. Orders need a customer account.')}</p>
               <Link className={buttonClass({ variant: 'secondary', block: true })} to={loginPath({ role: 'customer', next: '/checkout' })}>
-                Switch to a customer account
+                {t('Switch to a customer account')}
               </Link>
             </>
           ) : blocker || !quote ? (
             <Button size="lg" block disabled>
-              Choose address
+              {t('Choose address')}
             </Button>
           ) : (
             <Link className={buttonClass({ size: 'lg', block: true })} to="/checkout">
-              Choose address
+              {t('Choose address')}
             </Link>
           )}
         </aside>

@@ -22,6 +22,7 @@ import { useConfig, useMoney } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText } from './AddressDialog.tsx';
 import { reorderLines } from './reorder.ts';
+import { t } from '../../lib/i18n.ts';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
 
@@ -33,10 +34,19 @@ export default function OrderPage() {
     queryFn: () => api.get<{ order: OrderDetail }>(`/me/orders/${Number(id) || 0}`),
     refetchInterval: (q) => (q.state.data && isActiveStatus(q.state.data.order.status) ? 6000 : false),
   });
-  usePageTitle(`Order #${id}`, settings.appName);
+  usePageTitle(t('Order #{0}', id), settings.appName);
 
   if (query.error instanceof ApiError && query.error.status === 404) {
-    return <EmptyState title="Order not found" action={<Link className={buttonClass()} to="/orders">My orders</Link>} />;
+    return (
+      <EmptyState
+        title={t('Order not found')}
+        action={
+          <Link className={buttonClass()} to="/orders">
+            {t('My orders')}
+          </Link>
+        }
+      />
+    );
   }
   return <Loadable query={query}>{({ order }) => <Order order={order} />}</Loadable>;
 }
@@ -55,7 +65,7 @@ function mapView(order: OrderDetail): { points: MapPoint[]; lines: MapLine[] } {
       label: restaurant.name,
     });
   }
-  if (home) points.push({ ...home, kind: 'home', label: 'Your address' });
+  if (home) points.push({ ...home, kind: 'home', label: t('Your address') });
   if (rider && rider.lat !== null && rider.lng !== null) {
     points.push({
       lat: rider.lat,
@@ -91,11 +101,11 @@ function Order({ order }: { order: OrderDetail }) {
     mutationFn: () => reorderLines(order),
     onSuccess: ({ restaurant, lines, skipped }) => {
       if (!lines.length) {
-        toast.error('None of these dishes are available right now.');
+        toast.error(t('None of these dishes are available right now.'));
         return;
       }
       cart.replace(restaurant, lines);
-      if (skipped) toast.info('Some dishes are no longer available, so they were left out.');
+      if (skipped) toast.info(t('Some dishes are no longer available, so they were left out.'));
       navigate('/cart');
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -107,10 +117,12 @@ function Order({ order }: { order: OrderDetail }) {
         <div>
           <h1>{statusHeadline(order)}</h1>
           <p>
-            Order #{order.id} from <Link to={`/r/${order.restaurant.slug}`}>{order.restaurant.name}</Link>, {formatDateTime(order.placedAt)}
+            {t('Order #{0}', order.id)}, <Link to={`/r/${order.restaurant.slug}`}>{order.restaurant.name}</Link>, {formatDateTime(order.placedAt)}
           </p>
-          {active && order.status !== 'picked_up' && <p className="muted">Expected by {formatTime(expected.toISOString())}</p>}
-          {(order.status === 'cancelled' || order.status === 'rejected') && order.cancelReason && <p className="notice notice-red">{order.cancelReason}</p>}
+          {active && order.status !== 'picked_up' && <p className="muted">{t('Expected by {0}', formatTime(expected.toISOString()))}</p>}
+          {(order.status === 'cancelled' || order.status === 'rejected') && order.cancelReason && (
+            <p className="notice notice-red">{order.cancelReason}</p>
+          )}
         </div>
       </header>
 
@@ -122,36 +134,38 @@ function Order({ order }: { order: OrderDetail }) {
               <div className="stack">
                 {order.deliveryOtp && (
                   <div className="otp-card">
-                    <span>Your delivery code</span>
+                    <span>{t('Your delivery code')}</span>
                     <strong>{order.deliveryOtp}</strong>
-                    <p className="small">The rider types this code to finish the delivery. Tell it only when you have your food.</p>
+                    <p className="small">{t('The rider types this code to finish the delivery. Tell it only when you have your food.')}</p>
                   </div>
                 )}
                 {order.rider && (
                   <div className="rider-card">
                     <div>
                       <strong>{order.rider.name}</strong>
-                      <span className="muted small">Your delivery rider{order.rider.vehicleNumber ? `, ${order.rider.vehicleNumber}` : ''}</span>
+                      <span className="muted small">
+                        {[t('Your delivery rider'), order.rider.vehicleNumber].filter(Boolean).join(', ')}
+                      </span>
                       <span className="small">{riderLine(order)}</span>
                       {order.rider.lat !== null && order.rider.locationUpdatedAt && (
-                        <span className="muted small">Location updated {freshness(order.rider.locationUpdatedAt)}</span>
+                        <span className="muted small">{t('Location updated {0}', freshness(order.rider.locationUpdatedAt))}</span>
                       )}
                     </div>
                     {order.rider.phone && (
                       <a className={buttonClass({ variant: 'secondary', size: 'sm' })} href={`tel:${order.rider.phone}`}>
-                        <Phone size={16} aria-hidden="true" /> Call
+                        <Phone size={16} aria-hidden="true" /> {t('Call')}
                       </a>
                     )}
                   </div>
                 )}
                 {active && order.restaurant.phone && (
                   <a className="small" href={`tel:${order.restaurant.phone}`}>
-                    Call the restaurant
+                    {t('Call the restaurant')}
                   </a>
                 )}
                 {order.status === 'placed' && (
                   <Button variant="ghost" size="sm" onClick={() => setCancelling(true)}>
-                    Cancel order
+                    {t('Cancel order')}
                   </Button>
                 )}
                 {order.status === 'picked_up' && <ConfirmWithRiderCode order={order} onDone={update} />}
@@ -161,7 +175,7 @@ function Order({ order }: { order: OrderDetail }) {
 
           {view.points.length > 1 && (
             <Suspense fallback={<Skeleton className="live-map" />}>
-              <LiveMap points={view.points} lines={view.lines} label="Where your order is" />
+              <LiveMap points={view.points} lines={view.lines} label={t('Where your order is')} />
             </Suspense>
           )}
 
@@ -169,7 +183,7 @@ function Order({ order }: { order: OrderDetail }) {
         </div>
 
         <aside className="panel summary stack">
-          <h2>Order details</h2>
+          <h2>{t('Order details')}</h2>
           <ul className="summary-lines">
             {order.items.map((item, index) => (
               <li key={index}>
@@ -181,26 +195,31 @@ function Order({ order }: { order: OrderDetail }) {
               </li>
             ))}
           </ul>
-          <BillSummary bill={order.bill} couponCode={order.couponCode} totalLabel={order.paymentStatus === 'paid' ? 'Paid' : 'To pay'} />
-          {order.paymentStatus !== 'paid' && active && <p className="small">Cash on delivery: keep {money(order.bill.total)} ready.</p>}
+          <BillSummary bill={order.bill} couponCode={order.couponCode} totalLabel={order.paymentStatus === 'paid' ? t('Paid') : t('To pay')} />
+          {order.paymentStatus !== 'paid' && active && <p className="small">{t('Cash on delivery: keep {0} ready.', money(order.bill.total))}</p>}
           <div>
-            <strong>Delivering to</strong>
+            <strong>{t('Delivering to')}</strong>
             <p className="muted small">{addressText(order.address)}</p>
           </div>
           {order.instructions && (
             <div>
-              <strong>Your note</strong>
+              <strong>{t('Your note')}</strong>
               <p className="muted small">{order.instructions}</p>
             </div>
           )}
           {!active && (
-            <Button variant="secondary" icon={<RotateCcw size={16} />} loading={reorder.isPending} onClick={() => (cart.cart ? setConfirmReorder(true) : reorder.mutate())}>
-              Order again
+            <Button
+              variant="secondary"
+              icon={<RotateCcw size={16} />}
+              loading={reorder.isPending}
+              onClick={() => (cart.cart ? setConfirmReorder(true) : reorder.mutate())}
+            >
+              {t('Order again')}
             </Button>
           )}
           {settings.supportPhone && (
             <p className="small muted">
-              Problem with this order? Call <a href={`tel:${settings.supportPhone}`}>{settings.supportPhone}</a>
+              {t('Problem with this order? Call')} <a href={`tel:${settings.supportPhone}`}>{settings.supportPhone}</a>
             </p>
           )}
         </aside>
@@ -208,15 +227,15 @@ function Order({ order }: { order: OrderDetail }) {
 
       {cancelling && (
         <ConfirmDialog
-          title="Cancel this order?"
-          message="You can cancel only until the restaurant accepts it."
-          confirmLabel="Cancel order"
+          title={t('Cancel this order?')}
+          message={t('You can cancel only until the restaurant accepts it.')}
+          confirmLabel={t('Cancel order')}
           danger
           onClose={() => setCancelling(false)}
           onConfirm={async () => {
             try {
               update(await api.post<{ order: OrderDetail }>(`/me/orders/${order.id}/cancel`));
-              toast.success('Order cancelled');
+              toast.success(t('Order cancelled'));
             } finally {
               void client.invalidateQueries({ queryKey: ['order', order.id] });
             }
@@ -225,9 +244,9 @@ function Order({ order }: { order: OrderDetail }) {
       )}
       {confirmReorder && (
         <ConfirmDialog
-          title="Replace your cart?"
-          message={`Your cart has dishes from ${cart.cart?.restaurant.name}. Ordering again replaces them.`}
-          confirmLabel="Replace cart"
+          title={t('Replace your cart?')}
+          message={t('Your cart has dishes from {0}. Ordering again replaces them.', cart.cart?.restaurant.name)}
+          confirmLabel={t('Replace cart')}
           onClose={() => setConfirmReorder(false)}
           onConfirm={() => reorder.mutate()}
         />
@@ -239,12 +258,12 @@ function Order({ order }: { order: OrderDetail }) {
 /** What the rider is doing now, in a few words. */
 function riderLine(order: OrderDetail): string {
   const first = order.rider!.name.split(' ')[0];
-  if (order.status === 'delivered') return `${first} delivered your order`;
-  if (order.status === 'cancelled' || order.status === 'rejected') return `${first} was your rider`;
+  if (order.status === 'delivered') return t('{0} delivered your order', first);
+  if (order.status === 'cancelled' || order.status === 'rejected') return t('{0} was your rider', first);
   if (order.status === 'picked_up') {
-    return order.milestones.reachedCustomerAt ? `${first} is at your door` : `${first} is on the way with your food`;
+    return order.milestones.reachedCustomerAt ? t('{0} is at your door', first) : t('{0} is on the way with your food', first);
   }
-  return order.milestones.reachedRestaurantAt ? `${first} is at the restaurant` : `${first} is heading to the restaurant`;
+  return order.milestones.reachedRestaurantAt ? t('{0} is at the restaurant', first) : t('{0} is heading to the restaurant', first);
 }
 
 /** If the rider cannot type the customer's code, the customer types the rider's code instead. */
@@ -256,13 +275,13 @@ function ConfirmWithRiderCode({ order, onDone }: { order: OrderDetail; onDone: (
     mutationFn: () => api.post<{ order: OrderDetail }>(`/me/orders/${order.id}/confirm-delivery`, { code }),
     onSuccess: (data) => {
       onDone(data);
-      toast.success('Delivery confirmed. Enjoy your meal!');
+      toast.success(t('Delivery confirmed. Enjoy your meal!'));
     },
   });
   if (!open) {
     return (
       <button type="button" className="link-button small" onClick={() => setOpen(true)}>
-        Rider cannot enter your code? Enter the rider's code
+        {t("Rider cannot enter your code? Enter the rider's code")}
       </button>
     );
   }
@@ -276,8 +295,8 @@ function ConfirmWithRiderCode({ order, onDone }: { order: OrderDetail; onDone: (
       }}
     >
       <TextField
-        label="Rider's code"
-        hint="Ask the rider for the 4-digit code in their app. Enter it only when you have your food."
+        label={t("Rider's code")}
+        hint={t('Ask the rider for the 4-digit code in their app. Enter it only when you have your food.')}
         inputMode="numeric"
         autoComplete="off"
         maxLength={4}
@@ -286,7 +305,7 @@ function ConfirmWithRiderCode({ order, onDone }: { order: OrderDetail; onDone: (
       />
       <FormError message={confirm.isError ? errorMessage(confirm.error) : null} />
       <Button type="submit" block disabled={code.length !== 4} loading={confirm.isPending}>
-        I have my food
+        {t('I have my food')}
       </Button>
     </form>
   );
@@ -301,17 +320,15 @@ function ReviewSection({ order, onSaved }: { order: OrderDetail; onSaved: (data:
     mutationFn: () => api.post<{ order: OrderDetail }>(`/me/orders/${order.id}/review`, { rating, riderRating: riderRating || null, comment }),
     onSuccess: (data) => {
       onSaved(data);
-      toast.success('Thanks for your rating');
+      toast.success(t('Thanks for your rating'));
     },
   });
 
   if (order.review) {
     return (
       <section className="panel">
-        <h2>Your rating</h2>
-        <p>
-          Food: {order.review.rating} of 5{order.review.riderRating ? `, delivery: ${order.review.riderRating} of 5` : ''}
-        </p>
+        <h2>{t('Your rating')}</h2>
+        <p>{order.review.riderRating ? t('Food: {0} of 5, delivery: {1} of 5', order.review.rating, order.review.riderRating) : t('Food: {0} of 5', order.review.rating)}</p>
         {order.review.comment && <p className="muted">{order.review.comment}</p>}
       </section>
     );
@@ -324,21 +341,28 @@ function ReviewSection({ order, onSaved }: { order: OrderDetail; onSaved: (data:
 
   return (
     <form className="panel stack" onSubmit={submit}>
-      <h2>How was it?</h2>
+      <h2>{t('How was it?')}</h2>
       <div className="rate-row">
-        <span>Food from {order.restaurant.name}</span>
-        <StarInput label="Food rating" value={rating} onChange={setRating} />
+        <span>{t('Food from {0}', order.restaurant.name)}</span>
+        <StarInput label={t('Food rating')} value={rating} onChange={setRating} />
       </div>
       {order.rider && (
         <div className="rate-row">
-          <span>Delivery by {order.rider.name.split(' ')[0]}</span>
-          <StarInput label="Delivery rating" value={riderRating} onChange={setRiderRating} />
+          <span>{t('Delivery by {0}', order.rider.name.split(' ')[0])}</span>
+          <StarInput label={t('Delivery rating')} value={riderRating} onChange={setRiderRating} />
         </div>
       )}
-      <TextAreaField label="Tell others about the food" optional rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+      <TextAreaField
+        label={t('Tell others about the food')}
+        optional
+        rows={2}
+        maxLength={500}
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+      />
       <FormError message={save.isError ? errorMessage(save.error) : null} />
       <Button type="submit" disabled={!rating} loading={save.isPending}>
-        Submit rating
+        {t('Submit rating')}
       </Button>
     </form>
   );

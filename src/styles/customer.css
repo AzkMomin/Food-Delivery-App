@@ -1537,6 +1537,7 @@
   overflow-x: auto;
   list-style: none;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--page-pad, 16px);
   scrollbar-width: thin;
 }
 .meal-picks-rail li {
@@ -1612,4 +1613,19 @@
 }
 .order-row[class*='tone-'] {
   border-left: 5px solid var(--tone);
+}
+
+.rcard-foryou {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--accent-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* My account: even space between the boxes. */
+.account-page > * + .panel {
+  margin-top: 1rem;
 }

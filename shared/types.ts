@@ -1,20 +1,6 @@
 // The shape of the data that travels between the server and the website.
 
-import type {
-  Diet,
-  EventKind,
-  HandoverMethod,
-  MealId,
-  OrderStatus,
-  PolicySlug,
-  RestaurantStatus,
-  RiderStatus,
-  Role,
-  SpiceLevel,
-  Taste,
-  UserStatus,
-  VehicleType,
-} from './constants.ts';
+import type { Diet, EventKind, HandoverMethod, Language, MealId, OrderStatus, PhoneRole, PolicySlug, RestaurantStatus, RiderStatus, Role, SpiceLevel, Taste, UserStatus, VehicleType } from './constants.ts';
 
 export interface User {
   id: number;
@@ -23,7 +9,30 @@ export interface User {
   phone: string;
   role: Role;
   status: UserStatus;
+  language: Language;
+  /** False for people who joined with only a phone number. */
+  hasPassword: boolean;
   createdAt: string;
+}
+
+/** An OTP waiting to be typed, shown to the owner while no SMS service is set up. */
+export interface LoginCode {
+  role: PhoneRole;
+  phone: string;
+  code: string;
+  /** Null for someone new. */
+  name: string | null;
+  expiresAt: string;
+}
+
+/** Everything an admin or owner sees about one customer. */
+export interface CustomerDetail {
+  user: User;
+  preferences: CustomerPreferences | null;
+  addresses: Address[];
+  orders: { total: number; delivered: number; cancelled: number; lastAt: string | null };
+  /** Names of the restaurants ordered from most, best first. */
+  favouriteRestaurants: string[];
 }
 
 export interface SessionUser extends User {
@@ -84,6 +93,8 @@ export interface AppConfig {
   /** Policy pages that have text. */
   policies: PolicySlug[];
   /** For browser notifications; null when the server has no notification keys. */
+  /** False while no SMS service is set up: the owner reads the OTPs out. */
+  smsReady: boolean;
   pushPublicKey: string | null;
 }
 
@@ -124,6 +135,8 @@ export interface MenuCategory {
 }
 
 export interface RestaurantSummary {
+  /** Matches the signed-in customer's tastes. */
+  forYou?: boolean;
   id: number;
   slug: string;
   name: string;

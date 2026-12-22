@@ -1,6 +1,6 @@
 // Sends meal-time suggestions as notifications. Runs at the meal alert times (see
 // netlify/functions/meal-alerts.mts); does something only at a meal's alert hour.
-import { DEFAULT_MEAL_ALERTS, MEALS, type Diet, type MealId, type Taste } from '../../shared/constants.ts';
+import { DEFAULT_MEAL_ALERTS, MEALS, type Diet, type Language, type MealId, type Taste } from '../../shared/constants.ts';
 import type { Db } from '../db/types.ts';
 import type { AppEnv } from '../env.ts';
 import { hiddenRestaurantIds } from './hiddenRestaurants.ts';
@@ -20,11 +20,12 @@ export async function sendMealAlerts(db: Db, env: AppEnv, now: Date): Promise<{ 
   const people = await db.query<{
     id: number;
     name: string;
+    language: Language;
     diet: Diet[] | null;
     tastes: Taste[] | null;
     meal_alerts: MealId[] | null;
   }>(
-    `SELECT u.id, u.name, p.diet, p.tastes, p.meal_alerts
+    `SELECT u.id, u.name, u.language, p.diet, p.tastes, p.meal_alerts
      FROM users u LEFT JOIN customer_preferences p ON p.user_id = u.id
      WHERE u.role = 'customer' AND u.status = 'active'
        AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id)
@@ -50,10 +51,11 @@ export async function sendMealAlerts(db: Db, env: AppEnv, now: Date): Promise<{ 
       timeZone: settings.timezone,
       prefs,
       name: person.name,
+      language: person.language,
       meal: meal.id,
       dishes: hidden.size ? dishes.filter((dish) => !hidden.has(dish.restaurant_id)) : dishes,
     });
-    const message = notificationFor(suggestion, person.name, dayNumber);
+    const message = notificationFor(suggestion, person.name, dayNumber, person.language);
     if (!message) continue;
     // Claim the slot first, so two runs never send the same notification twice.
     const [claimed] = await db.query(

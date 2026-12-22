@@ -2,6 +2,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
+import { t } from '../../lib/i18n.ts';
 
 export interface LatLng {
   lat: number;
@@ -50,7 +51,7 @@ export default function LiveMap({
   points,
   lines = [],
   trail = [],
-  label = 'Delivery map',
+  label = t('Delivery map'),
   className = '',
   center,
 }: {

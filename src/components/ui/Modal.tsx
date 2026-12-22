@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { errorMessage } from '../../api/client.ts';
 import { Button } from './Button.tsx';
 import { TextAreaField } from './Form.tsx';
+import { t } from '../../lib/i18n.ts';
 
 const openDialogs: HTMLElement[] = [];
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -63,7 +64,7 @@ export function Modal({ title, onClose, children, footer, size = 'md' }: ModalPr
       <div className={`modal modal-${size}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}>
             <X size={20} />
           </button>
         </header>
@@ -99,7 +100,7 @@ export function ConfirmDialog({
 
   async function confirm() {
     if (reasonLabel && !reason.trim()) {
-      setError('Please give a reason.');
+      setError(t('Please give a reason.'));
       return;
     }
     setBusy(true);
@@ -121,7 +122,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Go back
+            {t('Go back')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={confirm} loading={busy}>
             {confirmLabel}

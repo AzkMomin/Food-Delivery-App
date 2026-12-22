@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import type { Db } from '../server/db/types.ts';
-import { changeSettings, client, fails, ok, startTestApp, type TestApp } from './helpers.ts';
+import { changeSettings, client, fails, ok, signUpCustomer, startTestApp, type TestApp } from './helpers.ts';
 
 let db: Db;
 let app: TestApp;
@@ -26,7 +26,7 @@ async function newRider(email: string) {
 /** A placed and accepted order, ready for a rider. */
 async function acceptedOrder(tag: string) {
   const customer = newClient();
-  ok(await customer.post('/auth/register', { name: 'Hungry', email: `${tag}@eat.com`, phone: '9811122233', password: 'password123' }), 201);
+  await signUpCustomer(db, customer, { name: 'Hungry' });
   const { address } = ok(
     await customer.post('/me/addresses', {
       label: 'Home',

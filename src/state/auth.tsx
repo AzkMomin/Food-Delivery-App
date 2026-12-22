@@ -1,9 +1,11 @@
 // Who is signed in. The server keeps the session in a secure cookie; the page
 // only ever learns the user's name and role.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { isPhoneRole } from '../../shared/constants.ts';
 import type { SessionUser } from '../../shared/types.ts';
 import { api } from '../api/client.ts';
+import { changeLanguage } from '../lib/i18n.ts';
 import { saveSession } from '../lib/session.ts';
 
 interface AuthApi {
@@ -40,6 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveSession(null);
     setUser(null);
   }, [setUser]);
+
+  // The screens use the account's language. Admin and owner screens are in English.
+  const signedIn = query.data?.user;
+  useEffect(() => {
+    if (signedIn) changeLanguage(isPhoneRole(signedIn.role) ? signedIn.language : 'en');
+  }, [signedIn]);
 
   const { refetch } = query;
   const value = useMemo<AuthApi>(

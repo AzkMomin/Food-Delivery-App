@@ -14,17 +14,18 @@ import { disablePush, enablePush, pushState, type PushState } from '../../lib/pu
 import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { usePreferences } from './preferences.ts';
+import { t } from '../../lib/i18n.ts';
 
-const DIET_LABEL = { veg: 'Veg', nonveg: 'Non-veg' } as const;
+const DIET_LABEL = { veg: t('Veg'), nonveg: t('Non-veg') } as const;
 
 export function FoodPreferences() {
   const query = usePreferences();
   return (
     <section className="panel stack">
       <div className="section-head">
-        <h2>Your food preferences</h2>
+        <h2>{t('Your food preferences')}</h2>
         <Link className="small" to="/welcome?next=/account">
-          Change
+          {t('Change')}
         </Link>
       </div>
       <Loadable query={query}>
@@ -33,7 +34,7 @@ export function FoodPreferences() {
             <Summary preferences={preferences} />
           ) : (
             <p className="muted">
-              Not set yet. <Link to="/welcome?next=/account">Tell us what you like</Link> and we will suggest food to match.
+              {t('Not set yet.')} <Link to="/welcome?next=/account">{t('Tell us what you like')}</Link> {t('and we will suggest food to match.')}
             </p>
           )
         }
@@ -45,17 +46,17 @@ export function FoodPreferences() {
 
 function Summary({ preferences }: { preferences: CustomerPreferences }) {
   const diet = DIETS.filter((d) => preferences.diet.includes(d)).map((d) => DIET_LABEL[d]);
-  const tastes = TASTES.filter((t) => preferences.tastes.includes(t.id));
+  const tastes = TASTES.filter((taste) => preferences.tastes.includes(taste.id));
   return (
     <div className="pref-summary">
       <p>
-        <strong>You like:</strong> {diet.join(' and ')}
+        <strong>{t('You like:')}</strong> {diet.join(', ')}
       </p>
       {tastes.length > 0 && (
         <ul className="pref-tags">
-          {tastes.map((t) => (
-            <li key={t.id}>
-              <span aria-hidden="true">{t.emoji}</span> {t.label}
+          {tastes.map((taste) => (
+            <li key={taste.id}>
+              <span aria-hidden="true">{taste.emoji}</span> {t(taste.label)}
             </li>
           ))}
         </ul>
@@ -79,7 +80,7 @@ function Notifications() {
     mutationFn: async () => (APP_KIND === 'customer' ? ((await enableNativeAlerts()) ? 'native-on' : 'denied') : enablePush(pushPublicKey)),
     onSuccess: (next) => {
       setState(next);
-      if (next === 'on' || next === 'native-on') toast.success('Meal-time notifications are on');
+      if (next === 'on' || next === 'native-on') toast.success(t('Meal-time notifications are on'));
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -90,7 +91,7 @@ function Notifications() {
   const test = useMutation({
     mutationFn: () => api.post<{ sent: number; message: { title: string; body: string } }>('/me/push/test'),
     onSuccess: ({ sent, message }) => {
-      if (sent) toast.success('Sent. Check your notifications.');
+      if (sent) toast.success(t('Sent. Check your notifications.'));
       else toast.info(`${message.title} ${message.body}`);
       void client.invalidateQueries({ queryKey: ['suggestions'] });
     },
@@ -102,35 +103,35 @@ function Notifications() {
     <div className="pref-alerts">
       <BellRing size={20} aria-hidden="true" />
       <div className="stack tight">
-        <strong>Meal-time suggestions</strong>
+        <strong>{t('Meal-time suggestions')}</strong>
         {state === 'on' || state === 'native-on' ? (
           <>
-            <span className="muted small">On. We send one suggestion at the meal times you chose.</span>
+            <span className="muted small">{t('On. We send one suggestion at the meal times you chose.')}</span>
             <div className="row-actions">
               {state === 'on' && (
                 <Button size="sm" variant="secondary" loading={test.isPending} onClick={() => test.mutate()}>
-                  Send me one now
+                  {t('Send me one now')}
                 </Button>
               )}
               {state === 'on' && (
                 <Button size="sm" variant="ghost" loading={turnOff.isPending} onClick={() => turnOff.mutate()}>
-                  Turn off
+                  {t('Turn off')}
                 </Button>
               )}
             </div>
           </>
         ) : state === 'needs-home-screen' ? (
           <span className="muted small">
-            On iPhone: tap Share, then Add to Home Screen, and open Wahh! Zaika from your Home Screen. Then turn notifications on here.
+            {t('On iPhone: tap Share, then Add to Home Screen, and open Wahh! Zaika from your Home Screen. Then turn notifications on here.')}
           </span>
         ) : state === 'denied' ? (
-          <span className="muted small">Notifications are blocked. Allow them in your browser or phone settings, then come back.</span>
+          <span className="muted small">{t('Notifications are blocked. Allow them in your browser or phone settings, then come back.')}</span>
         ) : state === 'unsupported' ? (
-          <span className="muted small">This browser cannot show notifications. Suggestions still appear on the home page.</span>
+          <span className="muted small">{t('This browser cannot show notifications. Suggestions still appear on the home page.')}</span>
         ) : (
           <div className="row-actions">
             <Button size="sm" loading={turnOn.isPending} onClick={() => turnOn.mutate()}>
-              Turn on notifications
+              {t('Turn on notifications')}
             </Button>
           </div>
         )}

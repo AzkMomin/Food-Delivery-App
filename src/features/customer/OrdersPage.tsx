@@ -12,6 +12,7 @@ import { formatDateTime } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { orderTone } from '../../lib/orderTone.ts';
+import { t } from '../../lib/i18n.ts';
 
 export default function OrdersPage() {
   const { settings } = useConfig();
@@ -23,11 +24,11 @@ export default function OrdersPage() {
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.items.some((o) => isActiveStatus(o.status)) ? 15_000 : false),
   });
-  usePageTitle('My orders', settings.appName);
+  usePageTitle(t('My orders'), settings.appName);
 
   return (
     <div>
-      <PageHeader title="My orders" />
+      <PageHeader title={t('My orders')} />
       <Loadable query={query}>
         {({ items, total }) =>
           items.length ? (
@@ -42,14 +43,16 @@ export default function OrdersPage() {
                         <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
                       </div>
                       <p>{order.itemsSummary}</p>
-                      <p className="muted small">
-                        {formatDateTime(order.placedAt)}, order #{order.id}
-                      </p>
+                      <p className="muted small">{t('{0}, order #{1}', formatDateTime(order.placedAt), order.id)}</p>
                     </div>
                     <div className="order-row-side">
                       <strong>{money(order.total ?? 0)}</strong>
                       <Link className={buttonClass({ variant: 'secondary', size: 'sm' })} to={`/orders/${order.id}`}>
-                        {isActiveStatus(order.status) ? 'Track order' : order.status === 'delivered' && !order.hasReview ? 'Rate and reorder' : 'View details'}
+                        {isActiveStatus(order.status)
+                          ? t('Track order')
+                          : order.status === 'delivered' && !order.hasReview
+                            ? t('Rate and reorder')
+                            : t('View details')}
                       </Link>
                     </div>
                   </li>
@@ -59,11 +62,11 @@ export default function OrdersPage() {
             </>
           ) : (
             <EmptyState
-              title="No orders yet"
-              text="Your orders and their progress will show here."
+              title={t('No orders yet')}
+              text={t('Your orders and their progress will show here.')}
               action={
                 <Link className={buttonClass()} to="/">
-                  Find food
+                  {t('Find food')}
                 </Link>
               }
             />

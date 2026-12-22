@@ -6,6 +6,7 @@ import type { AppConfig } from '../../shared/types.ts';
 import { api, errorMessage } from '../api/client.ts';
 import { Button } from '../components/ui/Button.tsx';
 import { Spinner } from '../components/ui/Feedback.tsx';
+import { t } from '../lib/i18n.ts';
 
 const ConfigContext = createContext<AppConfig | null>(null);
 
@@ -22,14 +23,14 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     <div className="boot-screen">
       {query.isError ? (
         <>
-          <h1>We could not start the app</h1>
+          <h1>{t('We could not start the app')}</h1>
           <p>{errorMessage(query.error)}</p>
           <Button onClick={() => void query.refetch()} loading={query.isFetching}>
-            Try again
+            {t('Try again')}
           </Button>
         </>
       ) : (
-        <Spinner label="Loading" />
+        <Spinner label={t('Loading')} />
       )}
     </div>
   );

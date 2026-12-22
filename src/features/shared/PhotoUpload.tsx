@@ -4,6 +4,7 @@ import { errorMessage } from '../../api/client.ts';
 import { FoodArt } from '../../components/food/FoodArt.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { uploadPhoto } from '../../lib/image.ts';
+import { t } from '../../lib/i18n.ts';
 
 export function PhotoUpload({ label, value, onChange, name }: { label: string; value: string; onChange: (url: string) => void; name: string }) {
   const id = useId();
@@ -33,12 +34,12 @@ export function PhotoUpload({ label, value, onChange, name }: { label: string; v
         <div className="photo-actions">
           <label htmlFor={id} className={`btn btn-secondary btn-sm ${busy ? 'disabled' : ''}`}>
             <ImagePlus size={16} aria-hidden="true" />
-            <span>{busy ? 'Uploading…' : value ? 'Change photo' : 'Upload photo'}</span>
+            <span>{busy ? t('Uploading…') : value ? t('Change photo') : t('Upload photo')}</span>
           </label>
           <input id={id} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} disabled={busy} />
           {value && (
             <Button variant="ghost" size="sm" icon={<Trash2 size={16} />} onClick={() => onChange('')}>
-              Remove
+              {t('Remove')}
             </Button>
           )}
         </div>

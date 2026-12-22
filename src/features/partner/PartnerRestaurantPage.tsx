@@ -7,14 +7,15 @@ import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { RestaurantFields, RestaurantFormShell, useRestaurantForm } from '../shared/RestaurantForm.tsx';
 import { PARTNER_KEY, usePartnerRestaurant, type PartnerRestaurant } from './usePartnerRestaurant.ts';
+import { t } from '../../lib/i18n.ts';
 
 export default function PartnerRestaurantPage() {
   const { settings } = useConfig();
   const query = usePartnerRestaurant();
-  usePageTitle('Restaurant', settings.appName);
+  usePageTitle(t('Restaurant'), settings.appName);
   return (
     <div>
-      <PageHeader title="Restaurant details" subtitle="This is what customers see." />
+      <PageHeader title={t('Restaurant details')} subtitle={t('This is what customers see.')} />
       <Loadable query={query}>{(data) => <Details key={data.restaurant.id} data={data} />}</Loadable>
     </div>
   );
@@ -28,16 +29,14 @@ function Details({ data }: { data: PartnerRestaurant }) {
     mutationFn: async () => api.put<PartnerRestaurant>('/partner/restaurant', form.body()),
     onSuccess: (saved) => {
       client.setQueryData(PARTNER_KEY, saved);
-      toast.success('Restaurant details saved');
+      toast.success(t('Restaurant details saved'));
     },
   });
   return (
     <>
-      <p className="notice">
-        Platform commission: <strong>{data.commissionRate}%</strong> of the food total on delivered orders.
-      </p>
+      <p className="notice">{t('Platform commission: {0}% of the food total on delivered orders.', data.commissionRate)}</p>
       <div className="panel">
-        <RestaurantFormShell onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel="Save details">
+        <RestaurantFormShell onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel={t('Save details')}>
           <RestaurantFields form={form} error={save.error} />
         </RestaurantFormShell>
       </div>

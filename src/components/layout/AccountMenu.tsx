@@ -10,6 +10,7 @@ import { APP_KIND } from '../../lib/platform.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { buttonClass } from '../ui/Button.tsx';
+import { t } from '../../lib/i18n.ts';
 
 /** The login page, optionally with a role already chosen and a page to return to. */
 export function loginPath({ role, next }: { role?: Role; next?: string } = {}): string {
@@ -68,7 +69,7 @@ export function AccountMenu({ storeLink = false }: { storeLink?: boolean }) {
   if (!user) {
     return (
       <Link className={`${buttonClass({ size: 'sm' })} account-login`} to={loginPath({ next: location.pathname })}>
-        Log in
+        {t('Log in')}
       </Link>
     );
   }
@@ -85,7 +86,7 @@ export function AccountMenu({ storeLink = false }: { storeLink?: boolean }) {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`Account menu for ${user.name}`}
+        aria-label={t('Account menu for {0}', user.name)}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="avatar" aria-hidden="true">
@@ -98,33 +99,33 @@ export function AccountMenu({ storeLink = false }: { storeLink?: boolean }) {
         <div className="account-pop" id={menuId}>
           <div className="account-who">
             <strong>{user.name}</strong>
-            <span>{ROLE_LABELS[user.role]}</span>
-            <span className="account-email">{user.email}</span>
+            <span>{t(ROLE_LABELS[user.role])}</span>
+            <span className="account-email">{user.email || user.phone}</span>
           </div>
           {staff ? (
             <Link to={homePathFor(user.role)}>
               <LayoutDashboard size={18} aria-hidden="true" />
-              Dashboard
+              {t('Dashboard')}
             </Link>
           ) : (
             <Link to="/orders">
               <ReceiptText size={18} aria-hidden="true" />
-              My orders
+              {t('My orders')}
             </Link>
           )}
           <Link to={accountPathFor(user.role)}>
             <User size={18} aria-hidden="true" />
-            My account
+            {t('My account')}
           </Link>
           {storeLink && (!APP_KIND || APP_KIND === 'customer') && (
             <Link to="/">
               <Store size={18} aria-hidden="true" />
-              Browse food
+              {t('Browse food')}
             </Link>
           )}
           <button type="button" className="account-logout" onClick={() => void signOut()}>
             <LogOut size={18} aria-hidden="true" />
-            Log out
+            {t('Log out')}
           </button>
         </div>
       )}

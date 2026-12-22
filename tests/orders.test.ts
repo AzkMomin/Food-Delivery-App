@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import type { Db } from '../server/db/types.ts';
-import { changeSettings, client, fails, ok, startTestApp, type TestApp } from './helpers.ts';
+import { changeSettings, client, fails, ok, signUpCustomer, startTestApp, type TestApp } from './helpers.ts';
 
 let db: Db;
 let app: TestApp;
@@ -25,9 +25,9 @@ async function menuOf(slug: string) {
   return { restaurant, item: (name: string) => items.find((i: any) => i.name === name) };
 }
 
-async function newCustomer(email: string) {
+async function newCustomer(_tag: string) {
   const customer = newClient();
-  ok(await customer.post('/auth/register', { name: 'New Customer', email, phone: '9812345678', password: 'password123' }), 201);
+  await signUpCustomer(db, customer);
   const { address } = ok(
     await customer.post('/me/addresses', {
       label: 'Home',
@@ -211,7 +211,7 @@ describe('order life cycle', () => {
 
     const [mine] = ok(await rider.get('/rider/orders/active')).orders.filter((o: any) => o.id === id);
     assert.equal(mine.address.line1, 'Flat 9, Secret Towers');
-    assert.equal(mine.customer.phone, '9812345678');
+    assert.match(mine.customer.phone, /^97\d{8}$/);
     assert.equal(mine.deliveryOtp, null, "the rider never sees the customer's code");
     assert.equal(mine.pickupCode, null, "or the restaurant's code");
     assert.match(mine.riderCode, /^\d{4}$/);
@@ -462,7 +462,7 @@ describe('order life cycle', () => {
     assert.equal(live.status, 'accepted');
     assert.equal(live.rider, null);
     assert.equal(live.warning, 'No rider assigned');
-    assert.equal(live.customer.phone, '9812345678');
+    assert.equal(live.customer.phone, '9812345678', 'the phone given with the delivery address');
     assert.equal(typeof live.restaurant.lat, 'number');
     assert.ok(board.riders.some((r: any) => r.name === 'Ravi Jadhav' && r.phone && typeof r.lat === 'number'));
     fails(await customer.get('/admin/live'), 403);

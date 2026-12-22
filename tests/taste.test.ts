@@ -4,11 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { after, before, describe, test } from 'node:test';
 import type { Db } from '../server/db/types.ts';
 import webpush from 'web-push';
+import { hashPassword } from '../server/lib/password.ts';
 import { readEnv, vapidKeysFrom } from '../server/env.ts';
 import { removeDemoData, seedDemoData } from '../server/seed/demo.ts';
 import { sendMealAlerts } from '../server/services/mealAlerts.ts';
 import { mealAt, notificationFor, suggestDishes, type ItemRow } from '../server/services/suggestions.ts';
-import { changeSettings, client, fails, ok, startTestApp, type TestApp } from './helpers.ts';
+import { changeSettings, client, fails, ok, signUpCustomer, startTestApp, type TestApp } from './helpers.ts';
 
 let db: Db;
 let app: TestApp;
@@ -18,17 +19,11 @@ after(() => db.close());
 let ip = 0;
 const newClient = () => client(app, `10.7.0.${++ip}`);
 
-async function newCustomer(email: string) {
+/** A customer without saved preferences, like accounts from before the questions existed. */
+async function newCustomer(_tag: string) {
   const customer = newClient();
-  ok(
-    await customer.post('/auth/register', {
-      name: 'Arham Momin',
-      email,
-      phone: '9812345670',
-      password: 'password123',
-    }),
-    201,
-  );
+  const { id } = await signUpCustomer(db, customer, { name: 'Arham Momin' });
+  await db.query('DELETE FROM customer_preferences WHERE user_id = $1', [id]);
   return customer;
 }
 
@@ -261,7 +256,8 @@ describe('delivery area', () => {
 
 describe('going live', () => {
   test('the demo clean-up removes demo data and keeps real accounts', async () => {
-    const real = await newCustomer('real.person@gmail.com');
+    const real = await newCustomer('real');
+    await db.query("UPDATE users SET email = 'real.person@gmail.com' WHERE name = 'Arham Momin' AND id = (SELECT MAX(id) FROM users)");
     ok(await real.get('/me/orders'));
     const sql = await readFile(new URL('../netlify/database/migrations/20261218000001_remove_demo_data.sql', import.meta.url), 'utf8');
     await db.exec(sql);
@@ -297,7 +293,7 @@ describe('going live', () => {
 
   test('an owner can clear all test data before launch; owners and admins stay', async () => {
     await db.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Boss', 'boss@real.com', $1, 'owner')`, [
-      (await db.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE email = 'real.person@gmail.com'"))[0]!.password_hash,
+      await hashPassword('password123'),
     ]);
     const owner = await newClient().login('boss@real.com', 'password123');
     const { counts } = ok(await owner.get('/owner/test-data'));

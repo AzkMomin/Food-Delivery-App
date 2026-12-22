@@ -1,6 +1,7 @@
 import { Check, Copy } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Coupon } from '../../../shared/types.ts';
+import { t } from '../../lib/i18n.ts';
 
 /** A coupon drawn as a tear-off ticket. */
 export function CouponTicket({ coupon, action }: { coupon: Coupon; action?: ReactNode }) {
@@ -23,9 +24,9 @@ export function CouponTicket({ coupon, action }: { coupon: Coupon; action?: Reac
         <p>{coupon.description}</p>
       </div>
       {action ?? (
-        <button type="button" className="ticket-copy" onClick={copy} aria-label={`Copy code ${coupon.code}`}>
+        <button type="button" className="ticket-copy" onClick={copy} aria-label={t('Copy code {0}', coupon.code)}>
           {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('Copied') : t('Copy')}
         </button>
       )}
     </div>

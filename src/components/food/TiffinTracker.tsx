@@ -2,34 +2,35 @@
 import type { OrderStatus } from '../../../shared/constants.ts';
 import type { OrderDetail } from '../../../shared/types.ts';
 import { formatTime } from '../../lib/format.ts';
+import { t } from '../../lib/i18n.ts';
 
 const TIERS: { label: string; statuses: OrderStatus[] }[] = [
-  { label: 'Order placed', statuses: ['placed'] },
-  { label: 'Accepted', statuses: ['accepted'] },
-  { label: 'Cooking', statuses: ['preparing', 'ready'] },
-  { label: 'On the way', statuses: ['picked_up'] },
-  { label: 'Delivered', statuses: ['delivered'] },
+  { label: t('Order placed'), statuses: ['placed'] },
+  { label: t('Accepted'), statuses: ['accepted'] },
+  { label: t('Cooking'), statuses: ['preparing', 'ready'] },
+  { label: t('On the way'), statuses: ['picked_up'] },
+  { label: t('Delivered'), statuses: ['delivered'] },
 ];
 
 export function statusHeadline(order: OrderDetail): string {
   const rider = order.rider?.name.split(' ')[0];
   switch (order.status) {
     case 'placed':
-      return 'Waiting for the restaurant to accept';
+      return t('Waiting for the restaurant to accept');
     case 'accepted':
-      return 'The restaurant accepted your order';
+      return t('The restaurant accepted your order');
     case 'preparing':
-      return 'Your food is being cooked';
+      return t('Your food is being cooked');
     case 'ready':
-      return rider ? `Packed. ${rider} is picking it up` : 'Packed and waiting for a rider';
+      return rider ? t('Packed. {0} is picking it up', rider) : t('Packed and waiting for a rider');
     case 'picked_up':
-      return rider ? `${rider} is bringing your food` : 'Your food is on the way';
+      return rider ? t('{0} is bringing your food', rider) : t('Your food is on the way');
     case 'delivered':
-      return 'Delivered. Enjoy your meal!';
+      return t('Delivered. Enjoy your meal!');
     case 'cancelled':
-      return 'This order was cancelled';
+      return t('This order was cancelled');
     case 'rejected':
-      return 'The restaurant could not take this order';
+      return t('The restaurant could not take this order');
   }
 }
 
@@ -39,7 +40,7 @@ export function TiffinTracker({ order }: { order: OrderDetail }) {
   return (
     <div className="tiffin">
       <div className="tiffin-handle" aria-hidden="true" />
-      <ol aria-label="Order progress">
+      <ol aria-label={t('Order progress')}>
         {TIERS.map((tier, index) => {
           const state = order.status === 'delivered' || index < reached ? 'done' : index === reached ? 'current' : 'todo';
           const event = state === 'todo' ? undefined : order.events.find((e) => tier.statuses.includes(e.status));
@@ -47,7 +48,7 @@ export function TiffinTracker({ order }: { order: OrderDetail }) {
             <li key={tier.label} className={`tier tier-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
               <span>{tier.label}</span>
               {event && <time dateTime={event.at}>{formatTime(event.at)}</time>}
-              <span className="sr-only">{state === 'done' ? '(done)' : state === 'current' ? '(now)' : '(not yet)'}</span>
+              <span className="sr-only">{state === 'done' ? t('(done)') : state === 'current' ? t('(now)') : t('(not yet)')}</span>
             </li>
           );
         })}

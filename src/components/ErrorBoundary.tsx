@@ -1,6 +1,7 @@
 // Last line of defence: a friendly screen instead of a blank page.
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from './ui/Button.tsx';
+import { t } from '../lib/i18n.ts';
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   override state: { error: Error | null } = { error: null };
@@ -17,9 +18,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     if (!this.state.error) return this.props.children;
     return (
       <div className="boot-screen">
-        <h1>Something went wrong</h1>
-        <p>Please reload the page. If it keeps happening, contact support.</p>
-        <Button onClick={() => window.location.reload()}>Reload</Button>
+        <h1>{t('Something went wrong')}</h1>
+        <p>{t('Please reload the page. If it keeps happening, contact support.')}</p>
+        <Button onClick={() => window.location.reload()}>{t('Reload')}</Button>
       </div>
     );
   }

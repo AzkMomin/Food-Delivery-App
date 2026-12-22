@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { createApp } from '../server/app.ts';
-import { client, fails, ok, startTestApp, type TestApp } from './helpers.ts';
+import { sendOtp } from '../server/services/otp.ts';
+import { sendOtpSms, smsRequest } from '../server/services/sms.ts';
+import { client, fails, ok, otpLogin, signUpCustomer, startTestApp, type TestApp } from './helpers.ts';
 import type { Db } from '../server/db/types.ts';
 
 let db: Db;
@@ -9,30 +11,157 @@ let app: TestApp;
 before(async () => ({ db, app } = await startTestApp()));
 after(() => db.close());
 
-const newCustomer = { name: 'Test Person', email: 'Test.Person@Example.com', phone: '98765 43210', password: 'password123' };
+const setCode = (role: string, phone: string, sql: string) => db.query(`UPDATE otp_codes SET ${sql} WHERE role = $1 AND phone = $2`, [role, phone]);
+const codeOf = async (role: string, phone: string) =>
+  (await db.query<{ code_plain: string }>('SELECT code_plain FROM otp_codes WHERE role = $1 AND phone = $2', [role, phone]))[0]!.code_plain;
+const wrongCode = (code: string) => (code === '0000' ? '1111' : '0000');
+
+describe('phone number and OTP', () => {
+  const phone = '9876543210';
+
+  test('a new number answers the questions once; the next login goes straight in', async () => {
+    const who = client(app, '10.1.0.1');
+    ok(await who.post('/auth/otp/send', { role: 'customer', phone: '+91 98765 43210' }));
+    const code = await codeOf('customer', phone);
+    assert.match(code, /^\d{4}$/);
+    const first = ok(await who.post('/auth/otp/verify', { role: 'customer', phone, code }));
+    assert.equal(first.isNew, true);
+    assert.equal(ok(await who.get('/auth/me')).user, null, 'not logged in before the account exists');
+    const body = { ticket: first.ticket, name: 'Test Person', language: 'te', diet: ['veg'], tastes: ['hot'] };
+    const { user } = ok(await who.post('/auth/register', body), 201);
+    assert.deepEqual([user.role, user.phone, user.language, user.email, user.hasPassword], ['customer', phone, 'te', '', false]);
+    assert.deepEqual(ok(await who.get('/me/preferences')).preferences.tastes, ['hot']);
+    // The form sent twice does not make two accounts.
+    assert.equal(ok(await client(app, '10.1.0.2').post('/auth/register', body), 201).user.id, user.id);
+
+    // The same code cannot be used again.
+    fails(await who.post('/auth/otp/verify', { role: 'customer', phone, code }), 400, 'otp_expired');
+    const newInstall = client(app, '10.1.0.9');
+    const again = await otpLogin(db, newInstall, 'customer', phone);
+    assert.equal(again.isNew, false);
+    assert.equal(again.user.id, user.id);
+    assert.equal(ok(await newInstall.get('/auth/me')).user.name, 'Test Person');
+  });
+
+  test('wrong, expired and guessed codes are refused', async () => {
+    const who = client(app, '10.1.0.3');
+    const number = '9800011122';
+    const send = () => who.post('/auth/otp/send', { role: 'customer', phone: number });
+    const verify = (code: string) => who.post('/auth/otp/verify', { role: 'customer', phone: number, code });
+    ok(await send());
+    const code = await codeOf('customer', number);
+    ok(await send());
+    assert.equal(await codeOf('customer', number), code, 'asking again at once does not change the code');
+    assert.match(fails(await verify(wrongCode(code)), 400, 'invalid_otp').message, /Invalid OTP/);
+    // Another role's code does not work here.
+    fails(await who.post('/auth/otp/verify', { role: 'restaurant', phone: number, code }), 400, 'otp_expired');
+    await setCode('customer', number, "expires_at = now() - interval '1 second'");
+    fails(await verify(code), 400, 'otp_expired');
+    await setCode('customer', number, "expires_at = now() + interval '3 minutes', attempts = 5");
+    fails(await verify(code), 400, 'otp_locked');
+    fails(await who.post('/auth/otp/send', { role: 'customer', phone: '12345' }), 400, 'validation_failed');
+    fails(await who.post('/auth/otp/send', { role: 'owner', phone: number }), 400, 'validation_failed');
+  });
+
+  test('a number cannot be asked for codes without end', async () => {
+    const who = client(app, '10.1.0.12');
+    const send = () => who.post('/auth/otp/send', { role: 'customer', phone: '9800011133' });
+    for (let i = 0; i < 6; i++) {
+      ok(await send());
+      await setCode('customer', '9800011133', "created_at = now() - interval '1 minute'");
+    }
+    fails(await send(), 429);
+  });
+
+  test('nobody can sign up without proving the number', async () => {
+    const who = client(app, '10.1.0.4');
+    const body = { name: 'Sneaky', language: 'en', diet: ['veg'], tastes: [] };
+    fails(await who.post('/auth/register', { ...body, ticket: 'made-up' }), 400, 'ticket_expired');
+    const { ticket } = await otpLogin(db, who, 'customer', '9800011144');
+    fails(await who.post('/auth/register/rider', { ...body, ticket, vehicleType: 'bicycle' }), 400, 'ticket_expired');
+    who.setCookie(`session=${ticket}`);
+    assert.equal(ok(await who.get('/auth/me')).user, null, 'the ticket is not a login');
+  });
+
+  test('older accounts are found by their number, and disabled ones stay out', async () => {
+    const [sara] = await db.query<{ id: number; phone: string }>("SELECT id, phone FROM users WHERE email = 'sara@demo.com'");
+    const found = await otpLogin(db, client(app, '10.1.0.13'), 'customer', sara!.phone);
+    assert.equal(found.user.id, sara!.id);
+    await db.query("UPDATE users SET status = 'disabled' WHERE id = $1", [sara!.id]);
+    const who = client(app, '10.1.0.14');
+    ok(await who.post('/auth/otp/send', { role: 'customer', phone: sara!.phone }));
+    fails(await who.post('/auth/otp/verify', { role: 'customer', phone: sara!.phone, code: await codeOf('customer', sara!.phone) }), 403);
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [sara!.id]);
+  });
+
+  test('the owner sees waiting codes only while there is no SMS service; admins never do', async () => {
+    ok(await client(app, '10.1.0.15').post('/auth/otp/send', { role: 'customer', phone: '9800011155' }));
+    const owner = await client(app, '10.1.0.23').login('owner@demo.com');
+    const { codes, smsReady } = ok(await owner.get('/owner/login-codes'));
+    assert.equal(smsReady, false);
+    assert.equal(codes.find((c: any) => c.phone === '9800011155').code, await codeOf('customer', '9800011155'));
+    fails(await (await client(app, '10.1.0.24').login('admin@demo.com')).get('/owner/login-codes'), 403);
+    // With an SMS service the plain code is never stored.
+    await setCode('customer', '9800011155', "created_at = now() - interval '1 minute'");
+    const env = { jwtSecret: 'test-secret-that-is-long-enough', isProduction: false, bootstrapOwner: null, demoAccounts: null };
+    const sms = { provider: 'msg91' as const, apiKey: 'k', templateId: 't', senderId: '' };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response('{"type":"success"}')) as typeof fetch;
+    try {
+      await sendOtp(db, { ...env, sms }, 'customer', '9800011155');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal(await codeOf('customer', '9800011155'), null);
+  });
+
+  test('the phone number cannot be changed in the profile, the language can', async () => {
+    const who = client(app, '10.1.0.16');
+    const user = await signUpCustomer(db, who);
+    fails(await who.patch('/auth/profile', { name: 'New Name', phone: '9800000001' }), 409, 'phone_locked');
+    assert.equal(ok(await who.patch('/auth/profile', { name: 'New Name', phone: user.phone })).user.name, 'New Name');
+    ok(await who.put('/auth/language', { language: 'mr' }));
+    assert.equal(ok(await who.get('/auth/me')).user.language, 'mr');
+    fails(await who.put('/auth/language', { language: 'fr' }), 400);
+  });
+
+  test('admins and owners see what a customer told us', async () => {
+    const user = await signUpCustomer(db, client(app, '10.1.0.17'), { name: 'Detail Person', language: 'hi', diet: ['nonveg'], tastes: ['hot', 'crispy'] });
+    for (const email of ['admin@demo.com', 'owner@demo.com']) {
+      const { customer } = ok(await (await client(app, '10.1.0.18').login(email)).get(`/admin/customers/${user.id}`));
+      assert.deepEqual([customer.user.language, customer.user.phone, customer.preferences.diet, customer.preferences.tastes], ['hi', user.phone, ['nonveg'], ['hot', 'crispy']]);
+      assert.equal(customer.orders.total, 0);
+    }
+    fails(await client(app, '10.1.0.19').get(`/admin/customers/${user.id}`), 401);
+  });
+
+  test('restaurants that match a customer come first, and all others still show', async () => {
+    const everyone = ok(await client(app, '10.1.0.21').get('/restaurants')).restaurants;
+    const sweet = client(app, '10.1.0.22');
+    await signUpCustomer(db, sweet, { tastes: ['sweet'] });
+    const list = ok(await sweet.get('/restaurants')).restaurants;
+    assert.equal(list.length, everyone.length);
+    assert.equal(list[0].forYou, true);
+    assert.equal(list[0].slug, 'sweet-tooth-bakehouse');
+    const open = list.filter((r: any) => r.isOpen);
+    const firstOther = open.findIndex((r: any) => !r.forYou);
+    assert.ok(firstOther === -1 || open.slice(firstOther).every((r: any) => !r.forYou), 'matches are all on top');
+  });
+
+  test('each SMS company gets the request it expects', async () => {
+    const base = { apiKey: 'key', templateId: 'T1', senderId: 'WAHZKA' };
+    const msg91 = smsRequest({ ...base, provider: 'msg91' }, phone, '0427');
+    assert.match(msg91.url, /mobile=919876543210&otp=0427/);
+    const fast = JSON.parse(String(smsRequest({ ...base, provider: 'fast2sms' }, phone, '0427').init.body));
+    assert.deepEqual([fast.numbers, fast.variables_values, fast.message], [phone, '0427', 'T1']);
+    assert.match(smsRequest({ ...base, provider: '2factor' }, phone, '0427').url, /\/key\/SMS\/9876543210\/0427\/T1$/);
+    const reply = (body: unknown) => (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
+    await sendOtpSms({ ...base, provider: 'msg91' }, phone, '0427', reply({ type: 'success' }));
+    await assert.rejects(sendOtpSms({ ...base, provider: 'msg91' }, phone, '0427', reply({ type: 'error' })), /could not send the OTP/);
+  });
+});
 
 describe('accounts', () => {
-  test('customers can register, sign out and sign in again', async () => {
-    const user = client(app, '10.1.0.1');
-    const registered = ok(await user.post('/auth/register', newCustomer), 201);
-    assert.equal(registered.user.role, 'customer');
-    assert.equal(registered.user.email, 'test.person@example.com');
-    assert.equal(registered.user.phone, '9876543210');
-    ok(await user.post('/auth/logout'));
-    assert.equal(ok(await user.get('/auth/me')).user, null);
-    await user.login('test.person@example.com', 'password123');
-    assert.equal(ok(await user.get('/auth/me')).user.name, 'Test Person');
-  });
-
-  test('duplicate email, weak password and bad input are rejected with clear messages', async () => {
-    const user = client(app, '10.1.0.2');
-    fails(await user.post('/auth/register', newCustomer), 409, 'email_taken');
-    const weak = fails(await user.post('/auth/register', { ...newCustomer, email: 'x@y.com', password: 'short' }), 400, 'validation_failed');
-    assert.match(weak.message, /at least 8/);
-    fails(await user.post('/auth/register', { ...newCustomer, email: 'not-an-email' }), 400);
-    fails(await user.send('POST', '/auth/register', undefined), 400);
-  });
-
   test('the session cookie is httpOnly and requests without the app header are refused', async () => {
     const user = client(app, '10.1.0.3');
     const res = await user.post('/auth/login', { email: 'customer@demo.com', password: 'demo1234' });
@@ -67,14 +196,16 @@ describe('accounts', () => {
 
   test('new riders and restaurant partners wait for approval', async () => {
     const rider = client(app, '10.1.0.6');
-    ok(await rider.post('/auth/register/rider', { ...newCustomer, email: 'fast@rider.com', vehicleType: 'motorbike', vehicleNumber: 'MH12 XY 1' }), 201);
+    rider.asApp('rider');
+    const riderTicket = (await otpLogin(db, rider, 'rider', '9800022211')).ticket;
+    ok(await rider.post('/auth/register/rider', { ticket: riderTicket, name: 'Fast Rider', vehicleType: 'motorbike', vehicleNumber: 'MH12 XY 1' }), 201);
     fails(await rider.get('/rider/orders/available'), 403, 'account_pending');
 
     const partner = client(app, '10.1.0.7');
     ok(
       await partner.post('/auth/register/restaurant', {
-        ...newCustomer,
-        email: 'new@kitchen.com',
+        ticket: (await otpLogin(db, partner, 'restaurant', '9800022212')).ticket,
+        name: 'Kitchen Owner',
         restaurantName: 'New Kitchen',
         address: '1 Main Road',
         city: 'Bhiwandi',
@@ -104,8 +235,8 @@ describe('accounts', () => {
     const partner = client(app, '10.1.0.20');
     const res = fails(
       await partner.post('/auth/register/restaurant', {
-        ...newCustomer,
-        email: 'short@kitchen.com',
+        ticket: (await otpLogin(db, partner, 'restaurant', '9800022213')).ticket,
+        name: 'Kitchen Owner',
         restaurantName: 'Short Number',
         address: '1 Main Road',
         city: 'Bhiwandi',

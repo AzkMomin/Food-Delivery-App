@@ -7,7 +7,7 @@ import type { Db } from '../server/db/types.ts';
 import type { AppEnv } from '../server/env.ts';
 import { isDemoEmail } from '../server/lib/demo.ts';
 import { DEMO_ACCOUNTS, seedDemoData } from '../server/seed/demo.ts';
-import { client, createMigratedDatabase, fails, ok } from './helpers.ts';
+import { client, createMigratedDatabase, fails, ok, signUpCustomer } from './helpers.ts';
 
 const liveEnv: AppEnv = {
   jwtSecret: 'test-secret-that-is-long-enough',
@@ -68,7 +68,8 @@ describe('demo mode on a live site', () => {
     const app = createApp({ db, env: liveEnv });
     const realOwner = (await db.query<{ id: number }>("SELECT id FROM users WHERE email = 'real.owner@shop.com'"))[0]!.id;
     const demoAdmin = (await db.query<{ id: number }>("SELECT id FROM users WHERE email = 'admin@demo.com'"))[0]!.id;
-    const realCustomer = ok(await client(app, '10.9.1.1').post('/auth/register', { name: 'Real Person', email: 'real@person.com', phone: '9876500000', password: 'real-pass-123' }), 201).user.id;
+    const realPerson = client(app, '10.9.1.1');
+    const realCustomer = (await signUpCustomer(db, realPerson, { name: 'Real Person' })).id;
 
     const demoOwner = client(app, '10.9.1.2');
     await demoOwner.login('owner@demo.com');
@@ -82,7 +83,7 @@ describe('demo mode on a live site', () => {
     ok(await demoOwner.post(`/owner/staff/${demoAdmin}/password`, { password: 'demo1234' }));
 
     await client(app, '10.9.1.3').login('real.owner@shop.com', 'real-owner-pass');
-    await client(app, '10.9.1.4').login('real@person.com', 'real-pass-123');
+    assert.equal(ok(await realPerson.get('/auth/me')).user.name, 'Real Person');
   });
 });
 

@@ -7,11 +7,12 @@ import { Modal } from '../../components/ui/Modal.tsx';
 import { Stepper } from '../../components/ui/Misc.tsx';
 import { useMoney } from '../../state/config.tsx';
 import type { NewCartLine } from '../../state/cart.tsx';
+import { t } from '../../lib/i18n.ts';
 
 function groupHint(group: OptionGroup) {
-  if (group.min === 1 && group.max === 1) return 'Required';
-  if (group.min > 0) return `Choose at least ${group.min}`;
-  return group.max >= group.choices.length ? 'Optional' : `Choose up to ${group.max}`;
+  if (group.min === 1 && group.max === 1) return t('Required');
+  if (group.min > 0) return t('Choose at least {0}', group.min);
+  return group.max >= group.choices.length ? t('Optional') : t('Choose up to {0}', group.max);
 }
 
 export function ItemDialog({ item, onClose, onAdd }: { item: MenuItem; onClose: () => void; onAdd: (line: NewCartLine) => void }) {
@@ -58,7 +59,7 @@ export function ItemDialog({ item, onClose, onAdd }: { item: MenuItem; onClose: 
         <>
           <Stepper value={quantity} onChange={setQuantity} min={1} label={item.name} />
           <Button onClick={add} disabled={!complete}>
-            Add for {money(unitPrice * quantity)}
+            {t('Add for {0}', money(unitPrice * quantity))}
           </Button>
         </>
       }

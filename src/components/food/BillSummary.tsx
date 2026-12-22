@@ -1,33 +1,34 @@
 import type { Bill } from '../../../shared/types.ts';
 import { useMoney } from '../../state/config.tsx';
+import { t } from '../../lib/i18n.ts';
 
-export function BillSummary({ bill, couponCode, totalLabel = 'To pay' }: { bill: Bill; couponCode?: string | null; totalLabel?: string }) {
+export function BillSummary({ bill, couponCode, totalLabel = t('To pay') }: { bill: Bill; couponCode?: string | null; totalLabel?: string }) {
   const money = useMoney();
   return (
     <dl className="bill">
       <div>
-        <dt>Item total</dt>
+        <dt>{t('Item total')}</dt>
         <dd>{money(bill.subtotal)}</dd>
       </div>
       {bill.discount > 0 && (
         <div className="bill-discount">
-          <dt>Discount{couponCode ? ` (${couponCode})` : ''}</dt>
+          <dt>{couponCode ? `${t('Discount')} (${couponCode})` : t('Discount')}</dt>
           <dd>-{money(bill.discount)}</dd>
         </div>
       )}
       <div>
-        <dt>Delivery fee</dt>
-        <dd>{bill.deliveryFee ? money(bill.deliveryFee) : 'Free'}</dd>
+        <dt>{t('Delivery fee')}</dt>
+        <dd>{bill.deliveryFee ? money(bill.deliveryFee) : t('Free')}</dd>
       </div>
       {bill.platformFee > 0 && (
         <div>
-          <dt>Platform fee</dt>
+          <dt>{t('Platform fee')}</dt>
           <dd>{money(bill.platformFee)}</dd>
         </div>
       )}
       {bill.tax > 0 && (
         <div>
-          <dt>Taxes</dt>
+          <dt>{t('Taxes')}</dt>
           <dd>{money(bill.tax)}</dd>
         </div>
       )}

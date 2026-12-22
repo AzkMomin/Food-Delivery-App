@@ -1,6 +1,7 @@
 // One measure per day, as columns. Hover, tap or use the arrow keys for values.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { formatDay } from '../../lib/format.ts';
+import { t } from '../../lib/i18n.ts';
 
 export interface DailyPoint {
   date: string;
@@ -82,7 +83,7 @@ export function DailyChart({
       <figcaption>
         <strong id={titleId}>{label}</strong>
         <button type="button" className="link-button" onClick={() => setAsTable((v) => !v)}>
-          {asTable ? 'Show chart' : 'Show table'}
+          {asTable ? t('Show chart') : t('Show table')}
         </button>
       </figcaption>
       {asTable ? (
@@ -90,7 +91,7 @@ export function DailyChart({
           <table>
             <thead>
               <tr>
-                <th scope="col">Day</th>
+                <th scope="col">{t('Day')}</th>
                 <th scope="col">{label}</th>
               </tr>
             </thead>
@@ -131,7 +132,7 @@ export function DailyChart({
               ))}
               {empty && (
                 <text x={PAD.left + plotWidth / 2} y={PAD.top + plotHeight / 2} textAnchor="middle">
-                  Nothing in this period yet
+                  {t('Nothing in this period yet')}
                 </text>
               )}
               {data.map((d, index) => {
@@ -140,9 +141,20 @@ export function DailyChart({
                 return (
                   <g key={d.date}>
                     {d.value !== 0 && (
-                      <path d={column(x, barWidth, y(0), y(d.value))} className={`bar ${d.value < 0 ? 'negative' : ''} ${index === active ? 'active' : ''}`} />
+                      <path
+                        d={column(x, barWidth, y(0), y(d.value))}
+                        className={`bar ${d.value < 0 ? 'negative' : ''} ${index === active ? 'active' : ''}`}
+                      />
                     )}
-                    <rect x={PAD.left + index * band} y={PAD.top} width={band} height={plotHeight} fill="transparent" onPointerEnter={() => setActive(index)} onPointerDown={() => setActive(index)} />
+                    <rect
+                      x={PAD.left + index * band}
+                      y={PAD.top}
+                      width={band}
+                      height={plotHeight}
+                      fill="transparent"
+                      onPointerEnter={() => setActive(index)}
+                      onPointerDown={() => setActive(index)}
+                    />
                     {showLabel && (
                       <text x={Math.min(width - 20, x + barWidth / 2)} y={HEIGHT - 6} textAnchor="middle">
                         {formatDay(d.date)}

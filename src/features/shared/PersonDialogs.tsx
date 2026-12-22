@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button.tsx';
 import { FormError, PasswordField, SelectField, TextField } from '../../components/ui/Form.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
 import { useToast } from '../../state/toast.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export interface PersonValues {
   name: string;
@@ -35,7 +36,7 @@ export function AddPersonDialog({
   const save = useMutation({
     mutationFn: () => onSave(values),
     onSuccess: () => {
-      toast.success('Account created');
+      toast.success(t('Account created'));
       onClose();
     },
   });
@@ -57,30 +58,44 @@ export function AddPersonDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="person-form" loading={save.isPending}>
-            Create account
+            {t('Create account')}
           </Button>
         </>
       }
     >
       <form id="person-form" className="stack" onSubmit={submit} noValidate>
         {extra}
-        <TextField label="Full name" autoComplete="off" data-autofocus {...bind('name')} />
-        <TextField label="Mobile number" type="tel" inputMode="tel" autoComplete="off" {...bind('phone')} />
-        <TextField label="Email" type="email" autoComplete="off" {...bind('email')} />
-        <PasswordField label="Temporary password" autoComplete="new-password" hint="At least 8 characters. Ask them to change it." {...bind('password')} />
+        <TextField label={t('Full name')} autoComplete="off" data-autofocus {...bind('name')} />
+        <TextField label={t('Mobile number')} type="tel" inputMode="tel" autoComplete="off" {...bind('phone')} />
+        <TextField label={t('Email')} type="email" autoComplete="off" {...bind('email')} />
+        <PasswordField
+          label={t('Temporary password')}
+          autoComplete="new-password"
+          hint={t('At least 8 characters. Ask them to change it.')}
+          {...bind('password')}
+        />
         {vehicle && (
           <>
-            <SelectField label="Vehicle" value={values.vehicleType} onChange={(e) => setValues((v) => ({ ...v, vehicleType: e.target.value as VehicleType }))}>
+            <SelectField
+              label={t('Vehicle')}
+              value={values.vehicleType}
+              onChange={(e) => setValues((v) => ({ ...v, vehicleType: e.target.value as VehicleType }))}
+            >
               {VEHICLE_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {type[0]!.toUpperCase() + type.slice(1)}
                 </option>
               ))}
             </SelectField>
-            <TextField label="Vehicle number" optional={values.vehicleType === 'bicycle'} autoCapitalize="characters" {...bind('vehicleNumber')} />
+            <TextField
+              label={t('Vehicle number')}
+              optional={values.vehicleType === 'bicycle'}
+              autoCapitalize="characters"
+              {...bind('vehicleNumber')}
+            />
           </>
         )}
         <FormError message={save.error && !Object.keys(errors).length ? errorMessage(save.error) : null} />
@@ -95,7 +110,7 @@ export function ResetPasswordDialog({ name, path, onClose }: { name: string; pat
   const save = useMutation({
     mutationFn: () => api.post(path, { password }),
     onSuccess: () => {
-      toast.success('Password reset. Share the new password with them.');
+      toast.success(t('Password reset. Share the new password with them.'));
       onClose();
     },
   });
@@ -105,25 +120,25 @@ export function ResetPasswordDialog({ name, path, onClose }: { name: string; pat
   };
   return (
     <Modal
-      title={`Reset password for ${name}`}
+      title={t('Reset password for {0}', name)}
       size="sm"
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="reset-form" loading={save.isPending}>
-            Set password
+            {t('Set password')}
           </Button>
         </>
       }
     >
       <form id="reset-form" className="stack" onSubmit={submit} noValidate>
         <PasswordField
-          label="New password"
+          label={t('New password')}
           autoComplete="new-password"
-          hint="At least 8 characters"
+          hint={t('At least 8 characters')}
           data-autofocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}

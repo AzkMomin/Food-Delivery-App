@@ -5,6 +5,7 @@ import { FoodArt } from '../../components/food/FoodArt.tsx';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { RatingPill } from '../../components/ui/Misc.tsx';
 import { useMoney } from '../../state/config.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export function RestaurantCard({
   restaurant,
@@ -28,21 +29,26 @@ export function RestaurantCard({
               {r.offerText}
             </span>
           )}
-          {!r.isOpen && <span className="rcard-closed">Closed right now</span>}
+          {!r.isOpen && <span className="rcard-closed">{t('Closed right now')}</span>}
         </div>
         <div className="rcard-title">
           <h3>{r.name}</h3>
           <RatingPill rating={r.ratingAvg} count={r.ratingCount} />
         </div>
+        {r.forYou && (
+          <p className="rcard-foryou">
+            <Heart size={14} aria-hidden="true" /> {t('Matches your taste')}
+          </p>
+        )}
         <p className="rcard-cuisines">
           {r.isPureVeg && <VegMark veg />}
           {r.cuisines.join(', ')}
         </p>
         <p className="rcard-meta">
           <span>
-            <Clock size={14} aria-hidden="true" /> {r.deliveryMinutes} min
+            <Clock size={14} aria-hidden="true" /> {t('{0} min', r.deliveryMinutes)}
           </span>
-          {r.costForTwo > 0 && <span>{money(r.costForTwo)} for two</span>}
+          {r.costForTwo > 0 && <span>{t('{0} for two', money(r.costForTwo))}</span>}
         </p>
       </Link>
       {onToggleFavorite && (
@@ -50,7 +56,7 @@ export function RestaurantCard({
           type="button"
           className="fav-button"
           aria-pressed={favorite}
-          aria-label={favorite ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
+          aria-label={favorite ? t('Remove {0} from favourites', r.name) : t('Add {0} to favourites', r.name)}
           onClick={onToggleFavorite}
         >
           <Heart size={18} />

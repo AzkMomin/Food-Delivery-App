@@ -1361,3 +1361,43 @@ ol.location-steps.single {
   flex: 1;
   min-width: 0;
 }
+
+/* Owner: OTPs during testing. Admin: customer details. */
+.login-code {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  letter-spacing: 0.2em;
+}
+.name-button {
+  align-self: flex-start;
+  font-weight: 700;
+  text-align: left;
+}
+.detail-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+.detail-list > div {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+}
+.detail-list dt {
+  color: var(--ink-2);
+}
+.detail-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.detail-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 480px) {
+  .detail-list > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

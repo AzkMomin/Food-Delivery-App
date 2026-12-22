@@ -8,6 +8,7 @@ import { FoodArt } from '../../components/food/FoodArt.tsx';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { useAuth } from '../../state/auth.tsx';
 import { useMoney } from '../../state/config.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export function MealSuggestions() {
   const { user } = useAuth();
@@ -30,7 +31,7 @@ export function MealSuggestions() {
         </div>
         {user?.role === 'customer' && !personal && (
           <Link className="meal-picks-setup" to="/welcome">
-            <Sparkles size={16} aria-hidden="true" /> Tell us what you like
+            <Sparkles size={16} aria-hidden="true" /> {t('Tell us what you like')}
           </Link>
         )}
       </div>

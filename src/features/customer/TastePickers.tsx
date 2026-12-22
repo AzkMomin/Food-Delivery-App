@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ALERT_MEALS, MEALS, TASTES, type Diet, type MealId, type Taste } from '../../../shared/constants.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
+import { t } from '../../lib/i18n.ts';
 
 function toggle<T>(list: T[], item: T, on: boolean): T[] {
   return on ? [...new Set([...list, item])] : list.filter((x) => x !== item);
@@ -49,16 +50,16 @@ export function DietPicker({ value, onChange }: { value: Diet[]; onChange: (diet
         checked={value.includes('veg')}
         onChange={(on) => onChange(toggle(value, 'veg', on))}
         icon={<VegMark veg />}
-        title="Veg"
-        detail="Paneer, dal, sabzi, dosa and more"
+        title={t('Veg')}
+        detail={t('Paneer, dal, sabzi, dosa and more')}
       />
       <ChoiceCard
         tone="nonveg"
         checked={value.includes('nonveg')}
         onChange={(on) => onChange(toggle(value, 'nonveg', on))}
         icon={<VegMark veg={false} />}
-        title="Non-veg"
-        detail="Chicken, mutton, fish and egg"
+        title={t('Non-veg')}
+        detail={t('Chicken, mutton, fish and egg')}
       />
     </div>
   );
@@ -76,8 +77,8 @@ export function TastePicker({ value, onChange }: { value: Taste[]; onChange: (ta
               {taste.emoji}
             </span>
             <span className="taste-text">
-              <strong>{taste.label}</strong>
-              <span>{taste.hint}</span>
+              <strong>{t(taste.label)}</strong>
+              <span>{t(taste.hint)}</span>
             </span>
           </label>
         );
@@ -87,10 +88,10 @@ export function TastePicker({ value, onChange }: { value: Taste[]; onChange: (ta
 }
 
 const TIMES: Record<MealId, string> = {
-  breakfast: '8:30 am',
-  lunch: '12:30 pm',
-  snacks: '5:30 pm',
-  dinner: '8:30 pm',
+  breakfast: t('8:30 am'),
+  lunch: t('12:30 pm'),
+  snacks: t('5:30 pm'),
+  dinner: t('8:30 pm'),
   latenight: '',
 };
 
@@ -103,8 +104,8 @@ export function MealAlertPicker({ value, onChange }: { value: MealId[]; onChange
           checked={value.includes(meal.id)}
           onChange={(on) => onChange(toggle(value, meal.id, on))}
           icon={<span className="meal-emoji">{meal.emoji}</span>}
-          title={meal.label}
-          detail={`Around ${TIMES[meal.id]}`}
+          title={t(meal.label)}
+          detail={t('Around {0}', TIMES[meal.id])}
         />
       ))}
     </div>

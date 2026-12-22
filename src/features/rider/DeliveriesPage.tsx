@@ -21,13 +21,14 @@ import { addressText } from '../customer/AddressDialog.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
 import { useRiderProfile, useSetRiderStatus } from './useRider.ts';
 import { orderTone } from '../../lib/orderTone.ts';
+import { t } from '../../lib/i18n.ts';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
 
 export default function DeliveriesPage() {
   const { pending } = useRiderContext();
   const { settings } = useConfig();
-  usePageTitle('Deliveries', settings.appName);
+  usePageTitle(t('Deliveries'), settings.appName);
   return pending ? <>{pending}</> : <Deliveries />;
 }
 
@@ -62,13 +63,13 @@ function Deliveries() {
     <div className="stack">
       <section className={`online-card ${status === 'online' ? 'on' : status === 'break' ? 'paused' : ''}`}>
         <div>
-          <h1>{status === 'online' ? 'You are online' : status === 'break' ? 'You are on a break' : 'You are offline'}</h1>
+          <h1>{status === 'online' ? t('You are online') : status === 'break' ? t('You are on a break') : t('You are offline')}</h1>
           <StatusLine status={status} breakStartedAt={profile.data?.profile.breakStartedAt ?? null} />
         </div>
         <div className="online-actions">
           {status === 'offline' && (
             <Button size="lg" onClick={() => setStatus.mutate('online')} loading={busy && setStatus.variables === 'online'} disabled={busy}>
-              Go online
+              {t('Go online')}
             </Button>
           )}
           {status === 'online' && (
@@ -80,25 +81,25 @@ function Deliveries() {
                 disabled={busy || activeCount > 0}
                 loading={busy && setStatus.variables === 'break'}
               >
-                Take a break
+                {t('Take a break')}
               </Button>
               <Button variant="ghost" onClick={() => setStatus.mutate('offline')} disabled={busy || activeCount > 0}>
-                Go offline
+                {t('Go offline')}
               </Button>
             </>
           )}
           {status === 'break' && (
             <>
               <Button onClick={() => setStatus.mutate('online')} loading={busy && setStatus.variables === 'online'} disabled={busy}>
-                End break
+                {t('End break')}
               </Button>
               <Button variant="ghost" onClick={() => setStatus.mutate('offline')} disabled={busy}>
-                Go offline
+                {t('Go offline')}
               </Button>
             </>
           )}
         </div>
-        {status === 'online' && activeCount > 0 && <p className="online-note">Finish your current delivery to take a break or go offline.</p>}
+        {status === 'online' && activeCount > 0 && <p className="online-note">{t('Finish your current delivery to take a break or go offline.')}</p>}
       </section>
 
       <Loadable query={active}>
@@ -114,21 +115,21 @@ function Deliveries() {
       {incoming && <IncomingOrder order={incoming} position={position()} onClose={dismissIncoming} />}
 
       {status === 'break' && activeCount === 0 && (
-        <EmptyState title="Enjoy your break" text="New orders are paused. Tap End break when you are ready to deliver again." />
+        <EmptyState title={t('Enjoy your break')} text={t('New orders are paused. Tap End break when you are ready to deliver again.')} />
       )}
 
       {online && !selfAssign && activeCount === 0 && (
         <EmptyState
-          title="Waiting for your next order"
-          text="When the admin assigns you an order, it appears here with a sound. Keep this page open and your location on."
+          title={t('Waiting for your next order')}
+          text={t('When the admin assigns you an order, it appears here with a sound. Keep this page open and your location on.')}
         />
       )}
 
       {online && selfAssign && (
         <section className="stack">
-          <h2>Orders near you</h2>
+          <h2>{t('Orders near you')}</h2>
           {activeCount >= LIMITS.maxActiveDeliveriesPerRider ? (
-            <p className="notice">Finish a delivery to take another one.</p>
+            <p className="notice">{t('Finish a delivery to take another one.')}</p>
           ) : (
             <Loadable query={jobs}>
               {({ jobs }) =>
@@ -139,7 +140,7 @@ function Deliveries() {
                     ))}
                   </>
                 ) : (
-                  <EmptyState title="No orders waiting" text="New orders appear here by themselves. Stay online." />
+                  <EmptyState title={t('No orders waiting')} text={t('New orders appear here by themselves. Stay online.')} />
                 )
               }
             </Loadable>
@@ -154,18 +155,14 @@ function StatusLine({ status, breakStartedAt }: { status: RiderStatus; breakStar
   const now = useNow(30_000);
   if (status === 'break' && breakStartedAt) {
     const minutes = Math.max(0, Math.floor((now - new Date(breakStartedAt).getTime()) / 60_000));
-    return (
-      <p>
-        Since {formatTime(breakStartedAt)}, {minutes < 1 ? 'just now' : plural(minutes, 'minute')}. New orders are paused.
-      </p>
-    );
+    return <p>{t('Since {0}, {1}. New orders are paused.', formatTime(breakStartedAt), minutes < 1 ? t('just now') : plural(minutes, 'minute'))}</p>;
   }
-  if (status !== 'online') return <p>Go online to start getting orders.</p>;
+  if (status !== 'online') return <p>{t('Go online to start getting orders.')}</p>;
   return (
     <p>
       {Capacitor.isNativePlatform()
-        ? 'Location on, even with your phone locked. New orders show up here while the app is open.'
-        : 'Location on. New orders show up here with a sound. Keep this page open.'}
+        ? t('Location on, even with your phone locked. New orders show up here while the app is open.')
+        : t('Location on. New orders show up here with a sound. Keep this page open.')}
     </p>
   );
 }
@@ -208,8 +205,8 @@ async function notifyInBackground(order: OrderDetail) {
       notifications: [
         {
           id: 7000 + (order.id % 1000),
-          title: `New order #${order.id} for you`,
-          body: `Pick up at ${order.restaurant.name}. Open the app to see the route.`,
+          title: t('New order #{0} for you', order.id),
+          body: t('Pick up at {0}. Open the app to see the route.', order.restaurant.name),
         },
       ],
     });
@@ -227,14 +224,13 @@ function IncomingOrder({ order, position, onClose }: { order: OrderDetail; posit
         <span className="incoming-bell" aria-hidden="true">
           <BellRing size={40} />
         </span>
-        <h2 id="incoming-title">New order #{order.id}</h2>
+        <h2 id="incoming-title">{t('New order #{0}', order.id)}</h2>
         <p id="incoming-text">
-          Pick up at <strong>{shop.name}</strong>
-          {away !== null ? `, ${formatDistance(away)} from you` : ''}.
+          {away !== null ? t('Pick up at {0}, {1} from you.', shop.name, formatDistance(away)) : t('Pick up at {0}.', shop.name)}
         </p>
         <p className="muted small">{shop.address}</p>
         <Button size="lg" onClick={onClose} autoFocus>
-          Got it
+          {t('Got it')}
         </Button>
       </div>
     </div>
@@ -275,7 +271,7 @@ function JobCard({ job }: { job: RiderJob }) {
   const claim = useMutation({
     mutationFn: () => api.post(`/rider/orders/${job.id}/claim`),
     onSuccess: () => {
-      toast.success('Order is yours. Head to the restaurant.');
+      toast.success(t('Order is yours. Head to the restaurant.'));
       // The delivery now shows at the top of the page, above the list that was tapped.
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -291,33 +287,33 @@ function JobCard({ job }: { job: RiderJob }) {
         </div>
         <div className="job-pay">
           <strong>{money(job.payout)}</strong>
-          <span className="muted small">you earn</span>
+          <span className="muted small">{t('you earn')}</span>
         </div>
       </header>
       <dl className="job-facts">
         <div>
-          <dt>Drop</dt>
+          <dt>{t('Drop')}</dt>
           <dd>{job.dropArea}</dd>
         </div>
         {job.distanceKm !== null && (
           <div>
-            <dt>To restaurant</dt>
+            <dt>{t('To restaurant')}</dt>
             <dd>{formatDistance(job.distanceKm)}</dd>
           </div>
         )}
         <div>
-          <dt>Order</dt>
+          <dt>{t('Order')}</dt>
           <dd>
             {plural(job.itemCount, 'item')}, {timeAgo(job.placedAt, now)}
           </dd>
         </div>
         <div>
-          <dt>Payment</dt>
-          <dd>{job.paymentMethod === 'cod' ? `Collect ${money(job.total)} cash` : 'Paid online'}</dd>
+          <dt>{t('Payment')}</dt>
+          <dd>{job.paymentMethod === 'cod' ? t('Collect {0} cash', money(job.total)) : t('Paid online')}</dd>
         </div>
       </dl>
       <Button block onClick={() => claim.mutate()} loading={claim.isPending}>
-        Take this order
+        {t('Take this order')}
       </Button>
     </article>
   );
@@ -343,27 +339,27 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
   return (
     <article className={`delivery-card tone-${orderTone(order.status, true)}`}>
       <header>
-        <h2>Order #{order.id}</h2>
+        <h2>{t('Order #{0}', order.id)}</h2>
         <OrderStatusBadge status={order.status} hasRider />
       </header>
 
       {order.riderCode && (
         <div className="rider-code">
-          <span>Your code for this order</span>
+          <span>{t('Your code for this order')}</span>
           <strong>{order.riderCode}</strong>
-          <p className="small">If a code does not work, the restaurant or the customer can type this code in their app instead.</p>
+          <p className="small">{t('If a code does not work, the restaurant or the customer can type this code in their app instead.')}</p>
         </div>
       )}
 
       <ol className="delivery-steps">
-        <li className={pickedUp ? 'done' : 'current'}>{pickedUp ? 'Picked up' : 'Go to the restaurant'}</li>
-        <li className={pickedUp ? 'current' : ''}>Deliver to the customer</li>
+        <li className={pickedUp ? 'done' : 'current'}>{pickedUp ? t('Picked up') : t('Go to the restaurant')}</li>
+        <li className={pickedUp ? 'current' : ''}>{t('Deliver to the customer')}</li>
       </ol>
 
       <RouteMap order={order} me={me} />
       {away !== null && (
         <p className="route-line">
-          <Navigation size={16} aria-hidden="true" /> {target.name} is <strong>{formatDistance(Math.round(away * 10) / 10)}</strong> away
+          <Navigation size={16} aria-hidden="true" /> {t('{0} is {1} away', target.name, formatDistance(Math.round(away * 10) / 10))}
         </p>
       )}
 
@@ -371,7 +367,7 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
         <>
           <Stop
             icon={<Store size={18} aria-hidden="true" />}
-            title={`Pick up from ${restaurant.name}`}
+            title={t('Pick up from {0}', restaurant.name)}
             detail={`${restaurant.address}, ${restaurant.city}`}
             phone={restaurant.phone}
             directions={routeUrl(
@@ -388,17 +384,17 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
           <CodeForm
             order={order}
             path="pickup"
-            label="Pickup code from the restaurant"
-            hint="Ask the restaurant for the 4-digit pickup code on their order screen."
-            submit="Confirm pickup"
-            done="Picked up. Now head to the customer."
+            label={t('Pickup code from the restaurant')}
+            hint={t('Ask the restaurant for the 4-digit pickup code on their order screen.')}
+            submit={t('Confirm pickup')}
+            done={t('Picked up. Now head to the customer.')}
           />
         </>
       ) : (
         <>
           <Stop
             icon={<MapPin size={18} aria-hidden="true" />}
-            title={`Deliver to ${address.recipientName || customer.name}`}
+            title={t('Deliver to {0}', address.recipientName || customer.name)}
             detail={addressText(address)}
             phone={address.phone || customer.phone}
             directions={routeUrl(
@@ -415,25 +411,33 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
           <p className={`cash-line ${collectCash ? '' : 'paid'}`}>
             {collectCash ? (
               <>
-                Collect cash <strong>{money(order.bill.total)}</strong>
+                {t('Collect cash')} <strong>{money(order.bill.total)}</strong>
               </>
             ) : (
-              'Already paid. Nothing to collect.'
+              t('Already paid. Nothing to collect.')
             )}
           </p>
           <CodeForm
             order={order}
             path="deliver"
-            label="Delivery code from the customer"
-            hint="Ask the customer for the 4-digit code in their app, after they have the food."
-            submit="Mark delivered"
-            done="Delivered. Nice work."
+            label={t('Delivery code from the customer')}
+            hint={t('Ask the customer for the 4-digit code in their app, after they have the food.')}
+            submit={t('Mark delivered')}
+            done={t('Delivered. Nice work.')}
           />
         </>
       )}
 
       <details className="delivery-items">
-        <summary>{plural(order.items.reduce((n, i) => n + i.quantity, 0), 'item')} to carry</summary>
+        <summary>
+          {t(
+            '{0} to carry',
+            plural(
+              order.items.reduce((n, i) => n + i.quantity, 0),
+              'item',
+            ),
+          )}
+        </summary>
         <ul className="ticket-items">
           {order.items.map((item, index) => (
             <li key={index}>
@@ -450,10 +454,10 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
         <LifeBuoy size={16} aria-hidden="true" />
         {settings.supportPhone ? (
           <>
-            Problem with this order? <a href={`tel:${settings.supportPhone}`}>Call support</a>
+            {t('Problem with this order?')} <a href={`tel:${settings.supportPhone}`}>{t('Call support')}</a>
           </>
         ) : (
-          'Problem with this order? Contact the admin.'
+          t('Problem with this order? Contact the admin.')
         )}
       </p>
     </article>
@@ -467,20 +471,20 @@ function RouteMap({ order, me }: { order: OrderDetail; me: { lat: number; lng: n
   const { restaurant, address } = order;
   const shop = restaurant.lat !== null && restaurant.lng !== null ? { lat: restaurant.lat, lng: restaurant.lng } : null;
   const home = address.lat !== null && address.lng !== null ? { lat: address.lat, lng: address.lng } : null;
-  if (me) points.push({ ...me, kind: 'me', label: 'You' });
+  if (me) points.push({ ...me, kind: 'me', label: t('You') });
   if (shop)
     points.push({
       ...shop,
       kind: 'restaurant',
       label: restaurant.name,
-      tag: order.status === 'picked_up' ? undefined : 'Pickup',
+      tag: order.status === 'picked_up' ? undefined : t('Pickup'),
     });
   if (home)
     points.push({
       ...home,
       kind: 'home',
-      label: 'Customer',
-      tag: order.status === 'picked_up' ? 'Drop' : undefined,
+      label: t('Customer'),
+      tag: order.status === 'picked_up' ? t('Drop') : undefined,
     });
   if (order.status !== 'picked_up') {
     if (me && shop) lines.push({ from: me, to: shop });
@@ -491,15 +495,15 @@ function RouteMap({ order, me }: { order: OrderDetail; me: { lat: number; lng: n
   if (points.length < 2) return null;
   return (
     <Suspense fallback={<Skeleton className="live-map" />}>
-      <LiveMap points={points} lines={lines} label="Your route" />
+      <LiveMap points={points} lines={lines} label={t('Your route')} />
     </Suspense>
   );
 }
 
 function KitchenHint({ order }: { order: OrderDetail }) {
-  if (order.status === 'accepted') return <p className="muted small">The kitchen has accepted the order and will start cooking soon.</p>;
-  if (order.status === 'preparing') return <p className="muted small">The food is being cooked.</p>;
-  if (order.status === 'ready') return <p className="notice small">The food is ready for pickup.</p>;
+  if (order.status === 'accepted') return <p className="muted small">{t('The kitchen has accepted the order and will start cooking soon.')}</p>;
+  if (order.status === 'preparing') return <p className="muted small">{t('The food is being cooked.')}</p>;
+  if (order.status === 'ready') return <p className="notice small">{t('The food is ready for pickup.')}</p>;
   return null;
 }
 
@@ -516,13 +520,14 @@ function ReachedButton({ order, where }: { order: OrderDetail; where: 'restauran
   if (at) {
     return (
       <p className="reached-line small">
-        <CheckCircle2 size={16} aria-hidden="true" /> Reached {where === 'restaurant' ? 'the restaurant' : 'the customer'} at {formatTime(at)}
+        <CheckCircle2 size={16} aria-hidden="true" />{' '}
+        {t('Reached {0} at {1}', where === 'restaurant' ? t('the restaurant') : t('the customer'), formatTime(at))}
       </p>
     );
   }
   return (
     <Button variant="secondary" block onClick={() => reach.mutate()} loading={reach.isPending}>
-      I have reached {where === 'restaurant' ? 'the restaurant' : 'the customer'}
+      {t('I have reached {0}', where === 'restaurant' ? t('the restaurant') : t('the customer'))}
     </Button>
   );
 }
@@ -568,7 +573,7 @@ function CodeForm({
         inputMode="numeric"
         autoComplete="off"
         maxLength={4}
-        placeholder="4 digits"
+        placeholder={t('4 digits')}
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
       />
@@ -606,12 +611,12 @@ function Stop({
             {phone && (
               <a className={buttonClass({ variant: 'secondary', size: 'sm' })} href={`tel:${phone}`}>
                 <Phone size={15} aria-hidden="true" />
-                <span>Call</span>
+                <span>{t('Call')}</span>
               </a>
             )}
             <a className={buttonClass({ variant: 'secondary', size: 'sm' })} href={directions} target="_blank" rel="noreferrer">
               <Navigation size={15} aria-hidden="true" />
-              <span>Directions</span>
+              <span>{t('Directions')}</span>
             </a>
           </div>
         )}

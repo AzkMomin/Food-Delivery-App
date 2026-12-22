@@ -7,15 +7,16 @@ import { plural } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export default function RiderEarningsPage() {
   const { pending } = useRiderContext();
   const { settings } = useConfig();
-  usePageTitle('Earnings', settings.appName);
+  usePageTitle(t('Earnings'), settings.appName);
   if (pending) return <>{pending}</>;
   return (
     <div>
-      <PageHeader title="Earnings" />
+      <PageHeader title={t('Earnings')} />
       <Earnings />
     </div>
   );
@@ -31,32 +32,32 @@ function Earnings() {
           <div className="stats">
             {(
               [
-                ['Today', earnings.today],
-                ['Last 7 days', earnings.week],
-                ['Last 30 days', earnings.month],
-                ['All time', earnings.allTime],
+                [t('Today'), earnings.today],
+                [t('Last 7 days'), earnings.week],
+                [t('Last 30 days'), earnings.month],
+                [t('All time'), earnings.allTime],
               ] as const
             ).map(([label, period]) => (
               <StatTile key={label} label={label} value={money(period.earnings)} hint={plural(period.deliveries, 'delivery', 'deliveries')} />
             ))}
           </div>
           <section className="panel">
-            <h2>Settlement</h2>
+            <h2>{t('Settlement')}</h2>
             <dl className="bill">
               <div>
-                <dt>Earnings not yet paid to you</dt>
+                <dt>{t('Earnings not yet paid to you')}</dt>
                 <dd>{money(earnings.unpaid)}</dd>
               </div>
               <div>
-                <dt>Earnings already paid</dt>
+                <dt>{t('Earnings already paid')}</dt>
                 <dd>{money(earnings.paidOut)}</dd>
               </div>
               <div>
-                <dt>Cash you hold from customers</dt>
+                <dt>{t('Cash you hold from customers')}</dt>
                 <dd>{money(earnings.cashInHand)}</dd>
               </div>
             </dl>
-            <p className="muted small">Hand collected cash to the office. It is recorded against your account there.</p>
+            <p className="muted small">{t('Hand collected cash to the office. It is recorded against your account there.')}</p>
           </section>
         </div>
       )}

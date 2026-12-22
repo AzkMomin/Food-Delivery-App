@@ -749,3 +749,100 @@ img.get-app-icon {
 .role-chosen span span {
   color: var(--ink-2);
 }
+
+/* ---------- Phone number, OTP and language ---------- */
+.otp-input {
+  max-width: 240px;
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.6em;
+  text-align: center;
+  text-indent: 0.6em;
+}
+.otp-sent {
+  margin: 0;
+}
+.otp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.auth-card .welcome-art {
+  margin: 0 auto;
+}
+.auth-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.language-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.language-menu:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.language-menu select {
+  min-height: 42px;
+  border: 0;
+  outline: 0;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.language-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.language-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-height: 84px;
+  padding: 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.language-choice strong {
+  font-size: 1.25rem;
+}
+.language-choice.chosen {
+  border-color: var(--brand);
+  background: var(--muted-bg);
+}
+.language-choice svg {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  color: var(--accent-text);
+}
+/* Small phones: the logo and the language and light/dark buttons share one row. */
+@media (max-width: 479px) {
+  .auth-page .brand-link {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    min-height: 44px;
+  }
+  .auth-page .brand-tagline,
+  .language-menu > svg {
+    display: none;
+  }
+}

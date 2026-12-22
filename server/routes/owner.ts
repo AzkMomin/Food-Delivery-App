@@ -7,6 +7,7 @@ import { conflict, notFound } from '../lib/errors.ts';
 import { idParam, rangeQuery, readJson, readQuery, zAmount, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
 import { assertMayChangeAccount, assertMayCreateAccounts, currentUser, requireRole } from '../middleware/auth.ts';
 import { addLedgerEntry, listLedger, payoutsSummary, resolveRange, salesCsv, salesReport } from '../services/reports.ts';
+import { waitingCodes } from '../services/otp.ts';
 import { getSettings, saveSettings, settingsSchema } from '../services/settings.ts';
 import { createUser, findUserById, setPassword, toUser, type UserRow } from '../services/users.ts';
 
@@ -124,6 +125,9 @@ ownerRoutes.get('/test-data', async (c) => c.json({ counts: await testDataCounts
  * Deletes every order, restaurant, coupon, payout record and customer, rider and
  * restaurant account, for a clean start after testing. Owners, admins and Settings stay.
  */
+/** OTPs waiting to be typed, while no SMS service is set up. */
+ownerRoutes.get('/login-codes', async (c) => c.json({ smsReady: Boolean(c.var.env.sms), codes: c.var.env.sms ? [] : await waitingCodes(c.var.db) }));
+
 ownerRoutes.post('/test-data/clear', async (c) => {
   assertMayCreateAccounts(c);
   const { confirm } = await readJson(c, z.object({ confirm: z.string() }));
@@ -137,6 +141,7 @@ ownerRoutes.post('/test-data/clear', async (c) => {
       DELETE FROM restaurants;
       DELETE FROM users WHERE role IN ('customer', 'rider', 'restaurant');
       DELETE FROM images;
+      DELETE FROM otp_codes;
       DELETE FROM meal_notifications;
       DELETE FROM rate_limits;
     `);

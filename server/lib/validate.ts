@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { LIMITS } from '../../shared/constants.ts';
+import { DIETS, LIMITS, TASTE_IDS } from '../../shared/constants.ts';
 import { badRequest, HttpError, notFound } from './errors.ts';
 
 function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
@@ -62,6 +62,15 @@ export const zPhone = z
   .string()
   .transform((value) => value.replace(/[\s()-]/g, ''))
   .pipe(z.string().regex(/^\+?\d{10,13}$/, 'Enter a valid 10-digit phone number'));
+
+/** An Indian mobile number, however it is typed. Gives the 10 digits. */
+export const zMobile = z
+  .string()
+  .transform((value) => value.replace(/\D/g, '').replace(/^(?:0|91)(?=\d{10}$)/, ''))
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'));
+
+export const zDiet = z.array(z.enum(DIETS)).min(1, 'Choose veg, non-veg or both').max(2);
+export const zTastes = z.array(z.enum(TASTE_IDS)).max(TASTE_IDS.length).default([]);
 
 export const zPassword = z
   .string()

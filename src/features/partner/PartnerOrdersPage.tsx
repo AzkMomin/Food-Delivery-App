@@ -21,20 +21,21 @@ import { useToast } from '../../state/toast.tsx';
 import { PartnerPending } from './PendingNotice.tsx';
 import { PARTNER_KEY, usePartnerRestaurant, type PartnerRestaurant } from './usePartnerRestaurant.ts';
 import { orderTone } from '../../lib/orderTone.ts';
+import { t } from '../../lib/i18n.ts';
 
 type Board = Page<OrderListItem> & { details: OrderDetail[] };
 
 // `tab` is the shorter name used by the tabs on small screens.
 const COLUMNS: { key: 'new' | 'cooking' | 'ready'; title: string; tab: string; statuses: OrderStatus[] }[] = [
-  { key: 'new', title: 'New', tab: 'New', statuses: ['placed'] },
-  { key: 'cooking', title: 'In the kitchen', tab: 'Cooking', statuses: ['accepted', 'preparing'] },
-  { key: 'ready', title: 'Ready and on the way', tab: 'Ready', statuses: ['ready', 'picked_up'] },
+  { key: 'new', title: t('New'), tab: t('New'), statuses: ['placed'] },
+  { key: 'cooking', title: t('In the kitchen'), tab: t('Cooking'), statuses: ['accepted', 'preparing'] },
+  { key: 'ready', title: t('Ready and on the way'), tab: t('Ready'), statuses: ['ready', 'picked_up'] },
 ];
 
 export default function PartnerOrdersPage() {
   const { user } = useAuth();
   const { settings } = useConfig();
-  usePageTitle('Orders', settings.appName);
+  usePageTitle(t('Orders'), settings.appName);
   if (user?.status === 'pending') return <PartnerPending />;
   return <Orders />;
 }
@@ -48,7 +49,7 @@ function Orders() {
     mutationFn: (isOpen: boolean) => api.patch<PartnerRestaurant>('/partner/restaurant/open', { isOpen }),
     onSuccess: (data) => {
       client.setQueryData(PARTNER_KEY, data);
-      toast.success(data.restaurant.isOpen ? 'You are open for orders' : 'You are closed. No new orders will come in.');
+      toast.success(data.restaurant.isOpen ? t('You are open for orders') : t('You are closed. No new orders will come in.'));
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -56,12 +57,12 @@ function Orders() {
   return (
     <div>
       <PageHeader
-        title="Orders"
+        title={t('Orders')}
         subtitle={restaurant.data?.restaurant.name}
         actions={
           restaurant.data && (
             <Switch
-              label={restaurant.data.restaurant.isOpen ? 'Open for orders' : 'Closed'}
+              label={restaurant.data.restaurant.isOpen ? t('Open for orders') : t('Closed')}
               checked={restaurant.data.restaurant.isOpen}
               disabled={open.isPending}
               onChange={(isOpen) => open.mutate(isOpen)}
@@ -71,12 +72,12 @@ function Orders() {
       />
       <div className="toolbar">
         <Segmented
-          label="Orders shown"
+          label={t('Orders shown')}
           value={view}
           onChange={setView}
           options={[
-            { value: 'live', label: 'Live' },
-            { value: 'past', label: 'Past' },
+            { value: 'live', label: t('Live') },
+            { value: 'past', label: t('Past') },
           ]}
         />
       </div>
@@ -96,7 +97,7 @@ function useNewOrderAlert(orders: OrderDetail[] | undefined) {
     const placed = orders.filter((o) => o.status === 'placed').map((o) => o.id);
     if (known.current && placed.some((id) => !known.current!.has(id))) {
       if (soundOn) playChime();
-      toast.info('New order received');
+      toast.info(t('New order received'));
     }
     known.current = new Set([...(known.current ?? []), ...placed]);
   }, [orders]);
@@ -137,7 +138,8 @@ function LiveBoard() {
 
   const refresh = () => client.invalidateQueries({ queryKey: ['partner-orders'] });
   const change = useMutation({
-    mutationFn: ({ id, status, reason }: { id: number; status: OrderStatus; reason?: string }) => api.post(`/partner/orders/${id}/status`, { status, reason }),
+    mutationFn: ({ id, status, reason }: { id: number; status: OrderStatus; reason?: string }) =>
+      api.post(`/partner/orders/${id}/status`, { status, reason }),
     // On a phone only one column shows: follow the order to its new column.
     onSuccess: (_, { status }) => {
       const column = COLUMNS.find((c) => c.statuses.includes(status));
@@ -155,10 +157,10 @@ function LiveBoard() {
         return (
           <>
             <Button variant="ghost" size="sm" onClick={() => setAsking({ order, status: 'rejected' })}>
-              Reject
+              {t('Reject')}
             </Button>
             <Button onClick={() => set('accepted')} loading={busy(order.id)}>
-              Accept order
+              {t('Accept order')}
             </Button>
           </>
         );
@@ -167,15 +169,15 @@ function LiveBoard() {
         return (
           <>
             <Button variant="ghost" size="sm" onClick={() => setAsking({ order, status: 'cancelled' })}>
-              Cancel
+              {t('Cancel')}
             </Button>
             {order.status === 'accepted' && (
               <Button variant="secondary" size="sm" onClick={() => set('preparing')} loading={busy(order.id)}>
-                Start cooking
+                {t('Start cooking')}
               </Button>
             )}
             <Button onClick={() => set('ready')} loading={busy(order.id)}>
-              Food is ready
+              {t('Food is ready')}
             </Button>
           </>
         );
@@ -193,13 +195,13 @@ function LiveBoard() {
           <>
             <div className="board-tools">
               <Segmented
-                label="Order stage"
+                label={t('Order stage')}
                 value={tab}
                 onChange={setPicked}
                 options={COLUMNS.map((c) => ({ value: c.key, label: c.tab, count: inColumn(c.statuses).length }))}
               />
               <Button variant="ghost" size="sm" icon={alerts.soundOn ? <Bell size={16} /> : <BellOff size={16} />} onClick={alerts.toggle}>
-                {alerts.soundOn ? 'Sound on' : 'Sound off'}
+                {alerts.soundOn ? t('Sound on') : t('Sound off')}
               </Button>
             </div>
             <div className="board">
@@ -210,7 +212,7 @@ function LiveBoard() {
                     <h2>
                       {column.title} <span className="count">{orders.length}</span>
                     </h2>
-                    {!orders.length && <p className="muted board-empty">Nothing here.</p>}
+                    {!orders.length && <p className="muted board-empty">{t('Nothing here.')}</p>}
                     {orders.map((order) => (
                       <Ticket key={order.id} order={order} now={now}>
                         {actions(order)}
@@ -222,10 +224,10 @@ function LiveBoard() {
             </div>
             {asking && (
               <ConfirmDialog
-                title={asking.status === 'rejected' ? `Reject order #${asking.order.id}?` : `Cancel order #${asking.order.id}?`}
-                message="The customer will see your reason."
-                reasonLabel="Reason"
-                confirmLabel={asking.status === 'rejected' ? 'Reject order' : 'Cancel order'}
+                title={asking.status === 'rejected' ? t('Reject order #{0}?', asking.order.id) : t('Cancel order #{0}?', asking.order.id)}
+                message={t('The customer will see your reason.')}
+                reasonLabel={t('Reason')}
+                confirmLabel={asking.status === 'rejected' ? t('Reject order') : t('Cancel order')}
                 danger
                 onClose={() => setAsking(null)}
                 onConfirm={async (reason) => {
@@ -245,7 +247,9 @@ function Ticket({ order, now, children }: { order: OrderDetail; now: number; chi
   const money = useMoney();
   const waiting = minutesSince(order.placedAt, now);
   return (
-    <article className={`ticket-card tone-${orderTone(order.status, Boolean(order.rider))} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}>
+    <article
+      className={`ticket-card tone-${orderTone(order.status, Boolean(order.rider))} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}
+    >
       <header>
         <strong>#{order.id}</strong>
         <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
@@ -270,24 +274,24 @@ function Ticket({ order, now, children }: { order: OrderDetail; now: number; chi
       {order.rider ? (
         <p className="ticket-rider small">
           <span>
-            Rider: <strong>{order.rider.name}</strong>
+            {t('Rider:')} <strong>{order.rider.name}</strong>
             {order.rider.vehicleNumber ? `, ${order.rider.vehicleNumber}` : ''}
-            <span className="block muted">{order.milestones.reachedRestaurantAt ? 'Rider is here' : 'Rider is on the way to you'}</span>
+            <span className="block muted">{order.milestones.reachedRestaurantAt ? t('Rider is here') : t('Rider is on the way to you')}</span>
           </span>
           {order.rider.phone && (
-            <a href={`tel:${order.rider.phone}`} aria-label={`Call rider ${order.rider.name}`}>
-              <Phone size={14} aria-hidden="true" /> Call
+            <a href={`tel:${order.rider.phone}`} aria-label={t('Call rider {0}', order.rider.name)}>
+              <Phone size={14} aria-hidden="true" /> {t('Call')}
             </a>
           )}
         </p>
       ) : (
-        order.status !== 'placed' && <p className="muted small">Waiting for a rider to be assigned</p>
+        order.status !== 'placed' && <p className="muted small">{t('Waiting for a rider to be assigned')}</p>
       )}
       {order.pickupCode && order.rider && order.status !== 'placed' && (
         <div className="pickup-code">
-          <span>Pickup code</span>
+          <span>{t('Pickup code')}</span>
           <strong>{order.pickupCode}</strong>
-          <p className="small">Tell this code to the rider when you hand over the food. The rider types it to pick up.</p>
+          <p className="small">{t('Tell this code to the rider when you hand over the food. The rider types it to pick up.')}</p>
         </div>
       )}
       {order.rider && order.status !== 'placed' && order.status !== 'picked_up' && <HandoverWithRiderCode order={order} />}
@@ -305,14 +309,14 @@ function HandoverWithRiderCode({ order }: { order: OrderDetail }) {
   const handover = useMutation({
     mutationFn: () => api.post(`/partner/orders/${order.id}/handover`, { code }),
     onSuccess: async () => {
-      toast.success(`Order #${order.id} handed over to the rider`);
+      toast.success(t('Order #{0} handed over to the rider', order.id));
       await client.invalidateQueries({ queryKey: ['partner-orders'] });
     },
   });
   if (!open) {
     return (
       <button type="button" className="link-button small" onClick={() => setOpen(true)}>
-        Rider cannot type the code? Enter the rider's code
+        {t("Rider cannot type the code? Enter the rider's code")}
       </button>
     );
   }
@@ -326,8 +330,8 @@ function HandoverWithRiderCode({ order }: { order: OrderDetail }) {
       }}
     >
       <TextField
-        label="Rider's code"
-        hint="Ask the rider for the 4-digit code in their app."
+        label={t("Rider's code")}
+        hint={t('Ask the rider for the 4-digit code in their app.')}
         inputMode="numeric"
         autoComplete="off"
         maxLength={4}
@@ -336,7 +340,7 @@ function HandoverWithRiderCode({ order }: { order: OrderDetail }) {
       />
       <FormError message={handover.isError ? errorMessage(handover.error) : null} />
       <Button type="submit" block disabled={code.length !== 4} loading={handover.isPending}>
-        Hand over the food
+        {t('Hand over the food')}
       </Button>
     </form>
   );
@@ -358,18 +362,20 @@ function PastOrders() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Order</th>
-                  <th>Date</th>
-                  <th>Items</th>
-                  <th>Status</th>
-                  <th className="num">Food total</th>
+                  <th>{t('Order')}</th>
+                  <th>{t('Date')}</th>
+                  <th>{t('Items')}</th>
+                  <th>{t('Status')}</th>
+                  <th className="num">{t('Food total')}</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((order) => (
                   <tr key={order.id}>
                     <td data-label="Order">#{order.id}</td>
-                    <td data-label="Date" className="nowrap">{formatDateTime(order.placedAt)}</td>
+                    <td data-label="Date" className="nowrap">
+                      {formatDateTime(order.placedAt)}
+                    </td>
                     <td data-label="Items">{order.itemsSummary}</td>
                     <td data-label="Status">
                       <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
@@ -384,7 +390,7 @@ function PastOrders() {
             <Pagination page={page} pageSize={30} total={total} onChange={setPage} />
           </div>
         ) : (
-          <EmptyState title="No past orders yet" />
+          <EmptyState title={t('No past orders yet')} />
         )
       }
     </Loadable>

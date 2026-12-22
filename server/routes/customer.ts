@@ -1,13 +1,13 @@
 // Signed-in customers: addresses, favourites, checkout, orders and reviews.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ALERT_MEALS, DIETS, LIMITS, TASTE_IDS, type MealId } from '../../shared/constants.ts';
+import { ALERT_MEALS, LIMITS, type MealId } from '../../shared/constants.ts';
 import type { Address, CustomerPreferences, Quote } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import type { Queryable } from '../db/types.ts';
 import { conflict, HttpError, notFound } from '../lib/errors.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
-import { idParam, readJson, readQuery, zId, zLat, zLng, zName, zOptionalText, zPhone, zPincode, zText } from '../lib/validate.ts';
+import { idParam, readJson, readQuery, zDiet, zId, zLat, zLng, zName, zOptionalText, zPhone, zPincode, zTastes, zText } from '../lib/validate.ts';
 import { currentUser, requireRole } from '../middleware/auth.ts';
 import { visibleTo } from '../services/hiddenRestaurants.ts';
 import { changeOrderStatus, createOrder, createOrderSchema, getOrderDetail, listOrders, type Viewer } from '../services/orders.ts';
@@ -226,8 +226,8 @@ customerRoutes.post('/orders/:id/review', async (c) => {
 // ---------- What the customer likes, and meal-time notifications ----------
 
 const preferencesSchema = z.object({
-  diet: z.array(z.enum(DIETS)).min(1, 'Choose veg, non-veg or both').max(2),
-  tastes: z.array(z.enum(TASTE_IDS)).max(TASTE_IDS.length).default([]),
+  diet: zDiet,
+  tastes: zTastes,
   mealAlerts: z
     .array(z.enum(ALERT_MEALS as [MealId, ...MealId[]]))
     .max(ALERT_MEALS.length)
@@ -279,8 +279,9 @@ customerRoutes.post('/push/test', async (c) => {
     prefs: await getPreferences(c.var.db, user.id),
     name: user.name,
     customerId: user.id,
+    language: user.language,
   });
-  const message = notificationFor(suggestion, user.name) ?? {
+  const message = notificationFor(suggestion, user.name, 0, user.language) ?? {
     title: `${settings.appName} notifications are on`,
     body: 'We will suggest something tasty at meal times.',
     url: '/',
@@ -309,10 +310,11 @@ customerRoutes.get('/meal-alerts/plan', async (c) => {
       prefs,
       name: user.name,
       customerId: user.id,
+      language: user.language,
       meal: mealId,
     });
     for (let day = 0; day < 7; day += 1) {
-      const message = notificationFor(suggestion, user.name, day);
+      const message = notificationFor(suggestion, user.name, day, user.language);
       if (!message) continue;
       const at = zonedTime(localDay(new Date(now + day * 86_400_000), settings.timezone), meal.alertHour, 30, settings.timezone);
       if (at.getTime() > now + 60_000)

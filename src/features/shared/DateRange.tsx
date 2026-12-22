@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Segmented } from '../../components/ui/Misc.tsx';
 import { TextField } from '../../components/ui/Form.tsx';
+import { t } from '../../lib/i18n.ts';
 
 export interface Period {
   preset: '7' | '30' | '90' | 'custom';
@@ -40,7 +41,7 @@ export function DateRange({ value, onChange }: { value: Period; onChange: (p: Pe
   return (
     <div className="date-range">
       <Segmented
-        label="Period"
+        label={t('Period')}
         value={value.preset}
         onChange={(preset) => {
           if (preset !== 'custom') onChange({ ...value, preset });
@@ -49,16 +50,16 @@ export function DateRange({ value, onChange }: { value: Period; onChange: (p: Pe
           else apply(isoDay(29), isoDay(0));
         }}
         options={[
-          { value: '7', label: '7 days' },
-          { value: '30', label: '30 days' },
-          { value: '90', label: '90 days' },
-          { value: 'custom', label: 'Dates' },
+          { value: '7', label: t('7 days') },
+          { value: '30', label: t('30 days') },
+          { value: '90', label: t('90 days') },
+          { value: 'custom', label: t('Dates') },
         ]}
       />
       {value.preset === 'custom' && (
         <div className="date-fields">
-          <TextField label="From" type="date" value={from} max={to || undefined} onChange={(e) => apply(e.target.value, to)} />
-          <TextField label="To" type="date" value={to} min={from || undefined} onChange={(e) => apply(from, e.target.value)} />
+          <TextField label={t('From')} type="date" value={from} max={to || undefined} onChange={(e) => apply(e.target.value, to)} />
+          <TextField label={t('To')} type="date" value={to} min={from || undefined} onChange={(e) => apply(from, e.target.value)} />
         </div>
       )}
     </div>

@@ -3,14 +3,15 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import { tileLayer, type LatLng } from './LiveMap.tsx';
+import { t } from '../../lib/i18n.ts';
 
-const PIN = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 22s7-6.4 7-12.2A7 7 0 0 0 5 9.8C5 15.6 12 22 12 22z" fill="currentColor" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="9.6" r="2.6" fill="#fff"/></svg>`;
+const PIN = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 22s7-6.4 7-12.2A7 7 0 0 0 5 9.8C5 15.6 12 22 12 22z" fill="currentColor" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="9.6" r="2.6" fill="#fff"/></svg>';
 
 export default function PinPicker({
   value,
   onChange,
   area,
-  label = 'Location on the map',
+  label = t('Location on the map'),
   zoom = 17,
   fitArea = false,
 }: {
@@ -55,8 +56,8 @@ export default function PinPicker({
         iconSize: [30, 30],
         iconAnchor: [15, 29],
       }),
-      title: 'Drag me to the right place',
-      alt: 'Your pin',
+      title: t('Drag me to the right place'),
+      alt: t('Your pin'),
     }).addTo(instance);
     pin.on('dragend', () => {
       const p = pin.getLatLng();

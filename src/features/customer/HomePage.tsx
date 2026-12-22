@@ -26,6 +26,7 @@ import { LocationBanner } from "./LocationBanner.tsx";
 import { MealSuggestions } from "./MealSuggestions.tsx";
 import { useFavorites } from "./favorites.ts";
 import { RestaurantCard } from "./RestaurantCard.tsx";
+import { t } from "../../lib/i18n.ts";
 
 interface SearchResult {
   restaurants: RestaurantSummary[];
@@ -121,8 +122,8 @@ export default function HomePage() {
     <div className="home">
       {!settings.acceptingOrders && (
         <p className="notice notice-amber" role="status">
-          We are not taking orders right now. You can still browse the menus.
-        </p>
+          {t('We are not taking orders right now. You can still browse the menus.')}
+</p>
       )}
 
       <LocationBanner />
@@ -131,11 +132,10 @@ export default function HomePage() {
         <div className="hero-top">
           <div className="hero-copy">
             <p className="hero-tagline">{settings.tagline}</p>
-            <h1>Kuch zaikedaar ho jaaye?</h1>
+            <h1>{t('Kuch zaikedaar ho jaaye?')}</h1>
             <p className="hero-sub">
-              Hot, fresh food from the best kitchens near you, at your door in
-              minutes.
-            </p>
+              {t('Hot, fresh food from the best kitchens near you, at your door in minutes.')}
+</p>
           </div>
           <div className="hero-plates" aria-hidden="true">
             <FoodArt name="Biryani" className="plate-1" />
@@ -151,8 +151,8 @@ export default function HomePage() {
           <Search size={20} aria-hidden="true" />
           <input
             type="search"
-            aria-label="Search restaurants, cuisines or dishes"
-            placeholder="Search dishes, cuisines or restaurants"
+            aria-label={t('Search restaurants, cuisines or dishes')}
+            placeholder={t('Search dishes, cuisines or restaurants')}
             value={text}
             maxLength={60}
             onChange={(e) => setText(e.target.value)}
@@ -162,7 +162,7 @@ export default function HomePage() {
             <button
               type="button"
               className="search-clear"
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
               onClick={() => setText("")}
             >
               <X size={18} />
@@ -171,7 +171,7 @@ export default function HomePage() {
         </form>
         <div className="filters">
           <Switch
-            label="Veg only"
+            label={t('Veg only')}
             checked={veg}
             onChange={(on) => set("veg", on ? "1" : "")}
           />
@@ -181,16 +181,16 @@ export default function HomePage() {
             aria-pressed={rating}
             onClick={() => set("rating", rating ? "" : "4")}
           >
-            Rated 4.0+
-          </button>
+            {t('Rated 4.0+')}
+</button>
           <button
             type="button"
             className="chip"
             aria-pressed={fast}
             onClick={() => set("fast", fast ? "" : "1")}
           >
-            30 min or less
-          </button>
+            {t('30 min or less')}
+</button>
           {favorites.enabled && (
             <button
               type="button"
@@ -198,11 +198,11 @@ export default function HomePage() {
               aria-pressed={onlyFavorites}
               onClick={() => set("fav", onlyFavorites ? "" : "1")}
             >
-              Favourites
-            </button>
+              {t('Favourites')}
+</button>
           )}
           <label className="sort-select">
-            <span className="sr-only">Sort by</span>
+            <span className="sr-only">{t('Sort by')}</span>
             <select
               value={sort}
               onChange={(e) =>
@@ -212,11 +212,11 @@ export default function HomePage() {
                 )
               }
             >
-              <option value="relevance">Sort: Recommended</option>
-              <option value="rating">Sort: Top rated</option>
-              <option value="delivery_time">Sort: Fastest</option>
-              <option value="cost_low">Sort: Cost, low to high</option>
-              <option value="cost_high">Sort: Cost, high to low</option>
+              <option value="relevance">{t('Sort: Recommended')}</option>
+              <option value="rating">{t('Sort: Top rated')}</option>
+              <option value="delivery_time">{t('Sort: Fastest')}</option>
+              <option value="cost_low">{t('Sort: Cost, low to high')}</option>
+              <option value="cost_high">{t('Sort: Cost, high to low')}</option>
             </select>
           </label>
         </div>
@@ -242,8 +242,8 @@ export default function HomePage() {
 
               {!q && data.cuisines.length > 1 && (
                 <section aria-labelledby="cravings-title">
-                  <h2 id="cravings-title">Pick a craving</h2>
-                  <nav className="cuisine-rail" aria-label="Cuisines">
+                  <h2 id="cravings-title">{t('Pick a craving')}</h2>
+                  <nav className="cuisine-rail" aria-label={t('Cuisines')}>
                     {data.cuisines.map((name) => (
                       <button
                         key={name}
@@ -263,7 +263,7 @@ export default function HomePage() {
 
               {!filtering && offers.data && offers.data.coupons.length > 0 && (
                 <section aria-labelledby="offers-title">
-                  <h2 id="offers-title">Offers for you</h2>
+                  <h2 id="offers-title">{t('Offers for you')}</h2>
                   <div className="ticket-rail">
                     {offers.data.coupons.map((coupon) => (
                       <CouponTicket key={coupon.id} coupon={coupon} />
@@ -274,7 +274,7 @@ export default function HomePage() {
 
               {data.dishes.length > 0 && (
                 <section aria-labelledby="dishes-title">
-                  <h2 id="dishes-title">Dishes matching “{q}”</h2>
+                  <h2 id="dishes-title">{t('Dishes matching “{0}”', q)}</h2>
                   <ul className="dish-hits">
                     {data.dishes.map((dish) => (
                       <li key={dish.itemId}>
@@ -305,8 +305,8 @@ export default function HomePage() {
                 <div className="section-head">
                   <h2 id="restaurants-title">
                     {filtering
-                      ? `${plural(restaurants.length, "restaurant")} found`
-                      : "Restaurants near you"}
+                      ? t('{0} found', plural(restaurants.length, "restaurant"))
+                      : t('Restaurants near you')}
                   </h2>
                   {filtering && (
                     <Button
@@ -317,8 +317,8 @@ export default function HomePage() {
                         clear();
                       }}
                     >
-                      Clear filters
-                    </Button>
+                      {t('Clear filters')}
+</Button>
                   )}
                 </div>
                 {restaurants.length ? (
@@ -342,17 +342,17 @@ export default function HomePage() {
                   <EmptyState
                     title={
                       onlyFavorites
-                        ? "No favourites here yet"
+                        ? t('No favourites here yet')
                         : filtering
-                          ? "No restaurants match"
-                          : "No restaurants yet"
+                          ? t('No restaurants match')
+                          : t('No restaurants yet')
                     }
                     text={
                       onlyFavorites
-                        ? "Tap the heart on a restaurant to save it."
+                        ? t('Tap the heart on a restaurant to save it.')
                         : filtering
                           ? "Try another search or remove a filter."
-                          : "Restaurants show up here as soon as they join."
+                          : t('Restaurants show up here as soon as they join.')
                     }
                     action={
                       filtering ? (
@@ -362,8 +362,8 @@ export default function HomePage() {
                             clear();
                           }}
                         >
-                          Show all restaurants
-                        </Button>
+                          {t('Show all restaurants')}
+</Button>
                       ) : APP_KIND ? (
                         <a
                           className={buttonClass()}
@@ -371,12 +371,12 @@ export default function HomePage() {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          List your restaurant
-                        </a>
+                          {t('List your restaurant')}
+</a>
                       ) : (
                         <Link className={buttonClass()} to="/partner-signup">
-                          List your restaurant
-                        </Link>
+                          {t('List your restaurant')}
+</Link>
                       )
                     }
                   />

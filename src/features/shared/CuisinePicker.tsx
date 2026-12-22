@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { CUISINE_OPTIONS } from '../../../shared/constants.ts';
+import { t } from '../../lib/i18n.ts';
 
 export function CuisinePicker({ value, onChange, error }: { value: string[]; onChange: (v: string[]) => void; error?: string }) {
   const id = useId();
@@ -8,7 +9,7 @@ export function CuisinePicker({ value, onChange, error }: { value: string[]; onC
   return (
     <div className={`field ${error ? 'has-error' : ''}`} role="group" aria-labelledby={id}>
       <span id={id} className="label">
-        Cuisines <span className="optional">(up to 6)</span>
+        {t('Cuisines')} <span className="optional">{t('(up to 6)')}</span>
       </span>
       <div className="chip-set">
         {options.map((cuisine) => {

@@ -12,6 +12,7 @@ import { formatDate, plural } from '../../lib/format.ts';
 import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
+import { CustomerDialog } from './CustomerDialog.tsx';
 import { HideRestaurantsDialog } from './HideRestaurantsDialog.tsx';
 import { AddPersonDialog, ResetPasswordDialog } from '../shared/PersonDialogs.tsx';
 
@@ -26,6 +27,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
   const q = useDebounced(search.trim());
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [viewing, setViewing] = useState<AdminUser | null>(null);
   const [hiding, setHiding] = useState<AdminUser | null>(null);
   const [disabling, setDisabling] = useState<AdminUser | null>(null);
   const query = useQuery({
@@ -65,7 +67,13 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
               {users.map((user) => (
                 <li key={user.id}>
                   <div className="manage-main">
-                    <strong>{user.name}</strong>
+                    {role === 'customer' ? (
+                      <button type="button" className="link-button name-button" onClick={() => setViewing(user)}>
+                        {user.name}
+                      </button>
+                    ) : (
+                      <strong>{user.name}</strong>
+                    )}
                     <span className="muted">
                       {[user.phone, user.email].filter(Boolean).join(', ')}
                     </span>
@@ -87,6 +95,11 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                     {user.status !== 'disabled' && (
                       <Button size="sm" variant="ghost" onClick={() => setDisabling(user)}>
                         {user.status === 'pending' ? 'Reject' : 'Disable'}
+                      </Button>
+                    )}
+                    {role === 'customer' && (
+                      <Button size="sm" variant="secondary" onClick={() => setViewing(user)}>
+                        Details
                       </Button>
                     )}
                     {role === 'customer' && (
@@ -119,6 +132,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
         />
       )}
       {resetting && <ResetPasswordDialog name={resetting.name} path={`/admin/users/${resetting.id}/password`} onClose={() => setResetting(null)} />}
+      {viewing && <CustomerDialog id={viewing.id} name={viewing.name} onClose={() => setViewing(null)} />}
       {hiding && <HideRestaurantsDialog customer={hiding} onClose={() => setHiding(null)} onSaved={refresh} />}
       {disabling && (
         <ConfirmDialog

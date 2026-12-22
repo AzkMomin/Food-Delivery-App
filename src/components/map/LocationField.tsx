@@ -9,6 +9,7 @@ import { useToast } from '../../state/toast.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Skeleton } from '../ui/Feedback.tsx';
 import type { LatLng } from './LiveMap.tsx';
+import { t } from '../../lib/i18n.ts';
 
 const PinPicker = lazy(() => import('./PinPicker.tsx'));
 
@@ -54,29 +55,35 @@ export function LocationField({
   return (
     <div className={`location-field ${className}`}>
       <div className="location-row">
-        <strong>Pin {what} on the map</strong>
+        <strong>{t('Pin {0} on the map', what)}</strong>
         <Button variant="secondary" size="sm" onClick={locate} loading={locating} icon={<LocateFixed size={16} />}>
-          Use my current location
+          {t('Use my current location')}
         </Button>
       </div>
       <Suspense fallback={<Skeleton className="live-map pin-picker" />}>
-        <PinPicker value={value} onChange={onChange} area={area} label={`Pin ${what}`} />
+        <PinPicker value={value} onChange={onChange} area={area} label={t('Pin {0}', what)} />
       </Suspense>
       {shownError ? (
         <p className="field-error" role="alert">
           {shownError}
         </p>
       ) : !check ? (
-        <p className="muted small">Drag the pin to {what}, or tap the map. Riders use this pin to find you.</p>
+        <p className="muted small">{t('Drag the pin to {0}, or tap the map. Riders use this pin to find you.', what)}</p>
       ) : check.inside ? (
         <p className="area-ok small">
-          <CircleCheck size={16} aria-hidden="true" /> Inside {settings.serviceAreaName}
-          {settings.serviceAreaKm > 0 ? `, ${check.km} km from the centre` : ''}
+          <CircleCheck size={16} aria-hidden="true" />{' '}
+          {settings.serviceAreaKm > 0 ? t('Inside {0}, {1} km from the centre', settings.serviceAreaName, check.km) : t('Inside {0}', settings.serviceAreaName)}
         </p>
       ) : (
         <p className="area-bad small" role="alert">
-          <CircleAlert size={16} aria-hidden="true" /> Outside {settings.serviceAreaName}. We deliver within {settings.serviceAreaKm} km of{' '}
-          {settings.serviceAreaName} centre; this pin is {check.km} km away.
+          <CircleAlert size={16} aria-hidden="true" />{' '}
+          {t(
+            'Outside {0}. We deliver within {1} km of {2} centre; this pin is {3} km away.',
+            settings.serviceAreaName,
+            settings.serviceAreaKm,
+            settings.serviceAreaName,
+            check.km,
+          )}
         </p>
       )}
     </div>

@@ -1,10 +1,10 @@
-// Log in in two steps: choose who you are, then enter email and password.
-// The server checks that the account really has the chosen role.
+// Choose who you are, then log in: customers, riders and restaurants with their phone
+// number and an OTP (PhoneLogin.tsx), admins and owners with email and password.
 import { useMutation } from '@tanstack/react-query';
 import { Bike, ChefHat, ChevronRight, Crown, ShieldCheck, ShoppingBag, type LucideIcon } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { ROLE_LABELS, ROLES, type Role } from '../../../shared/constants.ts';
+import { isPhoneRole, ROLE_LABELS, ROLES, type Role } from '../../../shared/constants.ts';
 import type { SessionUser } from '../../../shared/types.ts';
 import { ApiError, api, errorMessage, fieldErrors } from '../../api/client.ts';
 import { loginPath, useSignOut } from '../../components/layout/AccountMenu.tsx';
@@ -16,41 +16,32 @@ import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import GetRiderApp from '../rider/GetRiderApp.tsx';
 import { AuthShell, pathAfterSignIn } from './AuthShell.tsx';
+import { PhoneLogin } from './PhoneLogin.tsx';
+import { t } from '../../lib/i18n.ts';
 
 interface RoleInfo {
   icon: LucideIcon;
   /** What this person does in the app, shown under the role name. */
   does: string;
-  /** Where someone without an account goes. */
-  join: ReactNode;
+  /** For staff: how accounts are made. */
+  join?: string;
 }
 
 const ROLE_INFO: Record<Role, RoleInfo> = {
   customer: {
     icon: ShoppingBag,
-    does: 'Order food and track your delivery',
-    join: null, // built in the component, because it keeps the page to return to
+    does: t('Order food and track your delivery'),
   },
   restaurant: {
     icon: ChefHat,
-    does: 'Accept orders and manage your menu',
-    join: (
-      <>
-        Not a partner yet? <Link to="/partner-signup">List your restaurant</Link>
-      </>
-    ),
+    does: t('Accept orders and manage your menu'),
   },
   rider: {
     icon: Bike,
-    does: 'Pick up and deliver orders',
-    join: (
-      <>
-        Want to deliver with us? <Link to="/rider-signup">Become a rider</Link>
-      </>
-    ),
+    does: t('Pick up and deliver orders'),
   },
-  admin: { icon: ShieldCheck, does: 'Run orders, restaurants and riders', join: 'Admin accounts are created by an owner.' },
-  owner: { icon: Crown, does: 'Sales, payouts and settings', join: 'Owner accounts are created by another owner.' },
+  admin: { icon: ShieldCheck, does: t('Run orders, restaurants and riders'), join: t('Admin accounts are created by an owner.') },
+  owner: { icon: Crown, does: t('Sales, payouts and settings'), join: t('Owner accounts are created by another owner.') },
 };
 
 /** A page you were sent from tells us who you probably are. */
@@ -87,29 +78,37 @@ export default function LoginPage() {
   const role = ONLY_ROLE ?? asRole(params.get('role')) ?? asRole(roleForPage(next));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [justLoggedIn, setJustLoggedIn] = useState(false);
-  usePageTitle(role ? `Log in as ${ROLE_LABELS[role].toLowerCase()}` : 'Log in', settings.appName);
+  /** Where to go once logged in. */
+  const [goTo, setGoTo] = useState<string | null>(null);
+  const enter = (signedIn: SessionUser, path = pathAfterSignIn(signedIn.role, next)) => {
+    setGoTo(path);
+    setUser(signedIn);
+  };
+  usePageTitle(role ? t('Log in as {0}', t(ROLE_LABELS[role]).toLowerCase()) : t('Log in'), settings.appName);
 
   const login = useMutation({
     mutationFn: (body: { email: string; password: string; role: Role }) => api.post<{ user: SessionUser }>('/auth/login', body),
-    onSuccess: ({ user: signedIn }) => {
-      setJustLoggedIn(true);
-      setUser(signedIn);
-    },
+    onSuccess: ({ user: signedIn }) => enter(signedIn),
   });
   const errors = fieldErrors(login.error);
-  const wrongRole = login.error instanceof ApiError && login.error.code === 'wrong_role' ? asRole((login.error.details as { role?: string })?.role ?? null) : null;
+  const wrongRole =
+    login.error instanceof ApiError && login.error.code === 'wrong_role' ? asRole((login.error.details as { role?: string })?.role ?? null) : null;
 
-  if (user && justLoggedIn) return <Navigate to={pathAfterSignIn(user.role, next)} replace />;
+  if (user && goTo) return <Navigate to={goTo} replace />;
 
   if (user) {
     return (
-      <AuthShell title="You are already logged in" intro={`${user.name}, ${ROLE_LABELS[user.role].toLowerCase()} account.`}>
+      <AuthShell title={t('You are already logged in')} intro={t('{0}, {1} account.', user.name, t(ROLE_LABELS[user.role]).toLowerCase())}>
         <Link className={buttonClass({ size: 'lg', block: true })} to={pathAfterSignIn(user.role, next)}>
-          Continue as {user.name.split(' ')[0]}
+          {t('Continue as {0}', user.name.split(' ')[0])}
         </Link>
-        <Button variant="secondary" size="lg" block onClick={() => void signOut().then(() => navigate(loginPath({ role: role ?? undefined, next: next ?? undefined })))}>
-          Log out and use another account
+        <Button
+          variant="secondary"
+          size="lg"
+          block
+          onClick={() => void signOut().then(() => navigate(loginPath({ role: role ?? undefined, next: next ?? undefined })))}
+        >
+          {t('Log out and use another account')}
         </Button>
       </AuthShell>
     );
@@ -120,11 +119,11 @@ export default function LoginPage() {
   if (!role) {
     // The Partner app: restaurants and the team. The website: everyone.
     const team = APP_KIND === 'partner' ? (['restaurant', 'admin', 'owner'] as const) : (['restaurant', 'rider', 'admin', 'owner'] as const);
-    const riderNote = !riderWebAllowed(settings.riderWebAccess) ? 'Use the Wahh! Zaika Rider app on your phone' : undefined;
+    const riderNote = !riderWebAllowed(settings.riderWebAccess) ? t('Use the Wahh! Zaika Rider app on your phone') : undefined;
     return (
-      <AuthShell title="Log in" intro="Who is logging in?">
+      <AuthShell title={t('Log in')} intro={t('Who is logging in?')}>
         {!APP_KIND && <RoleOption role="customer" to={choose('customer')} featured />}
-        {!APP_KIND && <h2 className="role-group">Partners and team</h2>}
+        {!APP_KIND && <h2 className="role-group">{t('Partners and team')}</h2>}
         <ul className="role-list">
           {team.map((r) => (
             <li key={r}>
@@ -134,7 +133,8 @@ export default function LoginPage() {
         </ul>
         {!APP_KIND && (
           <p className="muted small">
-            Just want to look around? <Link to="/">Browse restaurants</Link>, no login needed.
+            {t('Just want to look around?')} <Link to="/">{t('Browse restaurants')}</Link>
+            {t(', no login needed.')}
           </p>
         )}
       </AuthShell>
@@ -144,10 +144,11 @@ export default function LoginPage() {
   // Android riders log in from the Rider app; iPhone riders use the website (no iPhone app yet).
   if (!APP_KIND && role === 'rider' && !riderWebAllowed(settings.riderWebAccess)) return <GetRiderApp />;
 
+  if (isPhoneRole(role) && params.get('with') !== 'password') return <PhoneLogin key={role} role={role} next={next} onEnter={enter} />;
+
   const info = ROLE_INFO[role];
   const Icon = info.icon;
   const demo = demoAccounts?.find((account) => account.role === role);
-  const registerLink = `/register${next ? `?next=${encodeURIComponent(next)}` : ''}`;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -160,55 +161,68 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell title={`Log in as ${ROLE_LABELS[role].toLowerCase()}`}>
+    <AuthShell title={t('Log in as {0}', t(ROLE_LABELS[role]).toLowerCase())}>
       <div className="role-chosen">
         <span className="role-icon" aria-hidden="true">
           <Icon size={20} />
         </span>
         <span>
-          <strong>{ROLE_LABELS[role]}</strong>
+          <strong>{t(ROLE_LABELS[role])}</strong>
           <span>{info.does}</span>
         </span>
-        {!ONLY_ROLE && <Link to={loginPath({ next: next ?? undefined })}>Change</Link>}
+        {!ONLY_ROLE && <Link to={loginPath({ next: next ?? undefined })}>{t('Change')}</Link>}
       </div>
 
       <form onSubmit={submit} className="stack" noValidate>
-        <TextField label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} required />
-        <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} required />
+        <TextField
+          label={t('Email')}
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={errors.email}
+          required
+        />
+        <PasswordField
+          label={t('Password')}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={errors.password}
+          required
+        />
         <FormError message={login.error && !Object.keys(errors).length ? errorMessage(login.error) : null} />
         {wrongRole && (!ROLES_HERE || ROLES_HERE.includes(wrongRole)) && (
           <Button type="button" variant="secondary" block onClick={() => switchTo(wrongRole)} loading={login.isPending}>
-            Log in as {ROLE_LABELS[wrongRole].toLowerCase()} instead
+            {t('Log in as {0} instead', t(ROLE_LABELS[wrongRole]).toLowerCase())}
           </Button>
         )}
         <Button type="submit" size="lg" block loading={login.isPending && !wrongRole}>
-          Log in
+          {t('Log in')}
         </Button>
       </form>
 
-      <p>
-        {role === 'customer' ? (
-          <>
-            New here? <Link to={registerLink}>Create an account</Link>
-          </>
-        ) : (
-          info.join
-        )}
-      </p>
+      {isPhoneRole(role) ? (
+        <p>
+          <Link to={choose(role)}>{t('Log in with my phone number instead')}</Link>
+        </p>
+      ) : (
+        <p>{info.join}</p>
+      )}
       <p className="muted small">
-        Forgot your password? Contact support{settings.supportPhone ? ` on ${settings.supportPhone}` : ''}.
+        {settings.supportPhone ? t('Forgot your password? Contact support on {0}.', settings.supportPhone) : t('Forgot your password? Contact support.')}
       </p>
 
       {demo && (
         <section className="demo-box">
-          <h2>Demo {ROLE_LABELS[role].toLowerCase()}</h2>
+          <h2>{t('Demo {0}', t(ROLE_LABELS[role]).toLowerCase())}</h2>
           <p className="muted small">
             {demoOnLiveSite
-              ? 'Demo mode is on, so anyone who can open this site can use the demo accounts. Turn it off before real customers use the site.'
-              : 'Shown only on your own computer while developing.'}
+              ? t('Demo mode is on, so anyone who can open this site can use the demo accounts. Turn it off before real customers use the site.')
+              : t('Shown only on your own computer while developing.')}
           </p>
           <Button variant="secondary" onClick={() => login.mutate({ email: demo.email, password: demo.password, role })} loading={login.isPending}>
-            Log in with the demo account
+            {t('Log in with the demo account')}
           </Button>
         </section>
       )}
@@ -225,7 +239,7 @@ function RoleOption({ role, to, featured = false, does: doesOverride }: { role: 
         <Icon size={featured ? 24 : 20} />
       </span>
       <span className="role-text">
-        <strong>{ROLE_LABELS[role]}</strong>
+        <strong>{t(ROLE_LABELS[role])}</strong>
         <span>{does}</span>
       </span>
       <ChevronRight className="role-chevron" size={20} aria-hidden="true" />

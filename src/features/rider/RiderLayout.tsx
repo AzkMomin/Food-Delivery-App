@@ -10,12 +10,13 @@ import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { LocationGate } from './LocationGate.tsx';
 import { useRiderLocation, useRiderProfile } from './useRider.ts';
+import { t } from '../../lib/i18n.ts';
 
 const LINKS = [
-  { to: '/rider', label: 'Deliveries', icon: Bike, end: true },
-  { to: '/rider/history', label: 'History', icon: History, end: false },
-  { to: '/rider/earnings', label: 'Earnings', icon: IndianRupee, end: false },
-  { to: '/rider/account', label: 'Account', icon: User, end: false },
+  { to: '/rider', label: t('Deliveries'), icon: Bike, end: true },
+  { to: '/rider/history', label: t('History'), icon: History, end: false },
+  { to: '/rider/earnings', label: t('Earnings'), icon: IndianRupee, end: false },
+  { to: '/rider/account', label: t('Account'), icon: User, end: false },
 ];
 
 export default function RiderLayout() {
@@ -29,7 +30,7 @@ export default function RiderLayout() {
   return (
     <div className="customer-app rider-app">
       <a href="#main" className="skip-link">
-        Skip to content
+        {t('Skip to content')}
       </a>
       <header className="topbar">
         <div className="container topbar-inner">
@@ -37,7 +38,7 @@ export default function RiderLayout() {
             <Brand name={settings.appName} />
           </Link>
           <span className="topbar-spacer" />
-          <nav className="topnav" aria-label="Main">
+          <nav className="topnav" aria-label={t('Main')}>
             {LINKS.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end}>
                 {label}
@@ -57,7 +58,7 @@ export default function RiderLayout() {
           </Suspense>
         )}
       </main>
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label={t('Main')}>
         {LINKS.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end}>
             <Icon size={22} aria-hidden="true" />
@@ -72,11 +73,11 @@ export default function RiderLayout() {
 function PendingRider({ onCheck }: { onCheck: () => Promise<unknown> }) {
   return (
     <EmptyState
-      title="Your application is being reviewed"
-      text="You can start delivering once our team approves your account."
+      title={t('Your application is being reviewed')}
+      text={t('You can start delivering once our team approves your account.')}
       action={
         <Button variant="secondary" onClick={() => void onCheck()}>
-          Check again
+          {t('Check again')}
         </Button>
       }
     />

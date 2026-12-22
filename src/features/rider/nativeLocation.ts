@@ -7,6 +7,7 @@ import type { BackgroundGeolocationPlugin } from '@capacitor-community/backgroun
 import { APP_HEADER } from '../../../shared/constants.ts';
 import { API_ORIGIN } from '../../lib/platform.ts';
 import { sessionToken } from '../../lib/session.ts';
+import { t } from '../../lib/i18n.ts';
 
 export const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
@@ -37,7 +38,7 @@ export async function postLocation(position: { lat: number; lng: number }): Prom
     },
     data: position,
   });
-  if (response.status >= 400) throw new Error(`Location not saved (${response.status})`);
+  if (response.status >= 400) throw new Error(t('Location not saved ({0})', response.status));
 }
 
 export function openLocationSettings(): Promise<void> {
