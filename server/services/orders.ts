@@ -7,6 +7,7 @@ import {
   canTransition,
   CODE_ATTEMPTS,
   DELIVERY_METHOD_LABELS,
+  canAssignRider,
   isActiveStatus,
   needsCodes,
   LIMITS,
@@ -487,6 +488,9 @@ export async function assignRider(db: Db, orderId: number, riderId: number | nul
       await addEvent(tx, orderId, order.status, actor, `${order.current_rider ?? 'Rider'} removed from the order${why}`, { kind: 'rider_removed' });
       return;
     }
+
+    if (!canAssignRider(order.status))
+      throw conflict('The restaurant has not accepted this order yet. Assign a rider after it accepts.', 'not_accepted');
 
     const [rider] = await tx.query<{
       name: string;

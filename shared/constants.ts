@@ -37,16 +37,7 @@ export type UserStatus = (typeof USER_STATUSES)[number];
 export const RESTAURANT_STATUSES = ['pending', 'active', 'suspended'] as const;
 export type RestaurantStatus = (typeof RESTAURANT_STATUSES)[number];
 
-export const ORDER_STATUSES = [
-  'placed',
-  'accepted',
-  'preparing',
-  'ready',
-  'picked_up',
-  'delivered',
-  'cancelled',
-  'rejected',
-] as const;
+export const ORDER_STATUSES = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'delivered', 'cancelled', 'rejected'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'picked_up'];
@@ -64,6 +55,18 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: 'Cancelled',
   rejected: 'Declined by restaurant',
 };
+
+/** The same steps in the admin's words: they say what the restaurant did. */
+export const ADMIN_STATUS_LABELS: Record<OrderStatus, string> = {
+  ...STATUS_LABELS,
+  placed: 'Waiting for restaurant',
+  accepted: 'Accepted by restaurant',
+};
+
+/** Admins give an order to a rider only after the restaurant has accepted it. */
+export function canAssignRider(status: OrderStatus): boolean {
+  return isActiveStatus(status) && status !== 'placed';
+}
 
 /**
  * The order life cycle: which status can follow which, and who may do it.

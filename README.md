@@ -34,7 +34,7 @@ How to test and publish the apps: [mobile/README.md](mobile/README.md).
 2. **New customers** are asked for location, then veg / non-veg, then the tastes they love
    (hot and spicy, medium, mild, tangy, creamy, crispy, cheesy, sweet, healthy) and which
    meal-time suggestions they want. The home page and the notifications use these answers.
-3. **The restaurant accepts.** An admin assigns a rider (Admin > Overview starts with the orders in
+3. **The restaurant accepts.** Only then can an admin assign a rider (Admin > Overview starts with the orders in
    progress and every rider: orders in hand, phone number and location; the map shows them in the zone). An admin
    can change the rider at any time, with a reason. Owners can let riders take orders
    themselves instead (Owner > Settings > Giving orders to riders).

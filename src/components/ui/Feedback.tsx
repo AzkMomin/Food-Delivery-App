@@ -2,7 +2,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { STATUS_LABELS, type OrderStatus } from '../../../shared/constants.ts';
+import { ADMIN_STATUS_LABELS, STATUS_LABELS, type OrderStatus } from '../../../shared/constants.ts';
 import { errorMessage } from '../../api/client.ts';
 import { BowlMark } from '../Logo.tsx';
 import { Button } from './Button.tsx';
@@ -72,4 +72,9 @@ export function OrderStatusBadge({ status, hasRider = false }: { status: OrderSt
   const tone = orderTone(status, hasRider);
   const label = tone === 'assigned' && status !== 'ready' ? RIDER_ASSIGNED_LABEL : STATUS_LABELS[status];
   return <span className={`badge badge-order tone-${tone}`}>{t(label)}</span>;
+}
+
+/** For admins: always the order's own status. The rider is shown next to it. */
+export function AdminStatusBadge({ status, hasRider }: { status: OrderStatus; hasRider: boolean }) {
+  return <span className={`badge badge-order tone-${orderTone(status, hasRider)}`}>{ADMIN_STATUS_LABELS[status]}</span>;
 }

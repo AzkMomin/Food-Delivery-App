@@ -6,6 +6,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   DELIVERY_METHOD_LABELS,
+  canAssignRider,
   isActiveStatus,
   LIMITS,
   ORDER_STATUSES,
@@ -21,7 +22,7 @@ import { Milestones } from '../../components/food/Milestones.tsx';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
 import { Button } from '../../components/ui/Button.tsx';
-import { Badge, EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
+import { Badge, EmptyState, Loadable, AdminStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { duration, formatDateTime, formatTime, freshness } from '../../lib/format.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
@@ -75,7 +76,9 @@ function nowLine(order: OrderDetail): string {
     case 'picked_up':
       return m.reachedCustomerAt ? `${rider} is at the customer's door.` : `${rider} has the food and is heading to the customer.`;
     case 'delivered':
-      return m.deliveredAt ? `Delivered at ${formatTime(m.deliveredAt)}, ${duration(m.placedAt, m.deliveredAt)} after the order was placed.` : 'Delivered.';
+      return m.deliveredAt
+        ? `Delivered at ${formatTime(m.deliveredAt)}, ${duration(m.placedAt, m.deliveredAt)} after the order was placed.`
+        : 'Delivered.';
     default:
       return order.cancelReason || STATUS_LABELS[order.status];
   }
@@ -160,7 +163,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
         </div>
         <span className="row-actions">
           {refreshing && <RefreshCw size={16} className="spin muted" aria-label="Updating" />}
-          <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
+          <AdminStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
         </span>
       </header>
 
@@ -185,7 +188,13 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
         <div className="stack">
           {view.points.length > 0 && (
             <Suspense fallback={<Skeleton className="live-map tall" />}>
-              <LiveMap className="tall" points={view.points} lines={view.lines} trail={order.assignedFrom ? [order.assignedFrom, ...(order.trail ?? [])] : (order.trail ?? [])} label="Order map" />
+              <LiveMap
+                className="tall"
+                points={view.points}
+                lines={view.lines}
+                trail={order.assignedFrom ? [order.assignedFrom, ...(order.trail ?? [])] : (order.trail ?? [])}
+                label="Order map"
+              />
             </Suspense>
           )}
           <p className="map-legend small muted">
@@ -217,7 +226,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
           <section className="panel stack tight">
             <div className="section-head">
               <h2>Rider</h2>
-              {active && (
+              {canAssignRider(order.status) && (
                 <Button
                   size="sm"
                   variant={order.rider ? 'secondary' : 'primary'}
@@ -244,7 +253,9 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
                 )}
               </div>
             ) : (
-              <p className="muted">{active ? 'No rider yet.' : 'No rider.'}</p>
+              <p className="muted">
+                {order.status === 'placed' ? 'You can assign a rider after the restaurant accepts.' : active ? 'No rider yet.' : 'No rider.'}
+              </p>
             )}
           </section>
 
@@ -336,7 +347,15 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
         </aside>
       </div>
 
-      {assigning && <AssignRiderDialog orderId={order.id} orderNo={order.orderNo} currentRiderId={order.rider?.id ?? null} onClose={() => setAssigning(false)} onDone={refresh} />}
+      {assigning && (
+        <AssignRiderDialog
+          orderId={order.id}
+          orderNo={order.orderNo}
+          currentRiderId={order.rider?.id ?? null}
+          onClose={() => setAssigning(false)}
+          onDone={refresh}
+        />
+      )}
       {asking && (
         <ConfirmDialog
           title={`${ACTION_LABELS[asking]} for order #${order.orderNo}?`}

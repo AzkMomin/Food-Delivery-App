@@ -2,11 +2,11 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Search, UserRoundCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { isActiveStatus, ORDER_STATUSES, STATUS_LABELS } from '../../../shared/constants.ts';
+import { ADMIN_STATUS_LABELS, canAssignRider, ORDER_STATUSES } from '../../../shared/constants.ts';
 import type { OrderListItem, Page } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
 import { Button } from '../../components/ui/Button.tsx';
-import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
+import { EmptyState, Loadable, AdminStatusBadge } from '../../components/ui/Feedback.tsx';
 import { PageHeader, Pagination } from '../../components/ui/Misc.tsx';
 import { formatDateTime } from '../../lib/format.ts';
 import { orderTone } from '../../lib/orderTone.ts';
@@ -69,7 +69,7 @@ export default function AdminOrdersPage() {
             <option value="all">All orders</option>
             {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {STATUS_LABELS[s]}
+                {ADMIN_STATUS_LABELS[s]}
               </option>
             ))}
           </select>
@@ -94,19 +94,27 @@ export default function AdminOrdersPage() {
                 </thead>
                 <tbody>
                   {items.map((order) => (
-                    <tr key={order.id} className={`table-order tone-${orderTone(order.status, Boolean(order.riderId))}`} onClick={() => navigate(`/admin/orders/${order.id}`)}>
+                    <tr
+                      key={order.id}
+                      className={`table-order tone-${orderTone(order.status, Boolean(order.riderId))}`}
+                      onClick={() => navigate(`/admin/orders/${order.id}`)}
+                    >
                       <td data-label="Order" className="nowrap">
                         <Link to={`/admin/orders/${order.id}`} onClick={(e) => e.stopPropagation()}>
                           #{order.orderNo}
                         </Link>
                       </td>
-                      <td data-label="Placed" className="nowrap">{formatDateTime(order.placedAt)}</td>
+                      <td data-label="Placed" className="nowrap">
+                        {formatDateTime(order.placedAt)}
+                      </td>
                       <td data-label="Restaurant">{order.restaurantName}</td>
                       <td data-label="Customer">{order.customerName}</td>
                       <td data-label="Rider">
                         <span className="rider-cell">
-                          {order.riderName ?? <span className="muted">Not assigned</span>}
-                          {isActiveStatus(order.status) && order.status !== 'picked_up' && (
+                          {order.riderName ?? (
+                            <span className="muted">{order.status === 'placed' ? 'After the restaurant accepts' : 'Not assigned'}</span>
+                          )}
+                          {canAssignRider(order.status) && order.status !== 'picked_up' && (
                             <Button
                               size="sm"
                               variant={order.riderId ? 'ghost' : 'secondary'}
@@ -122,7 +130,7 @@ export default function AdminOrdersPage() {
                         </span>
                       </td>
                       <td data-label="Status">
-                        <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
+                        <AdminStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
                       </td>
                       {showTotals && (
                         <td data-label="Total" className="num">
@@ -136,7 +144,10 @@ export default function AdminOrdersPage() {
               <Pagination page={page} pageSize={25} total={total} onChange={(p) => update({ page: String(p) })} />
             </div>
           ) : (
-            <EmptyState title="No orders match" text={status === 'active' && !q ? 'Orders in progress appear here.' : 'Try another search or status.'} />
+            <EmptyState
+              title="No orders match"
+              text={status === 'active' && !q ? 'Orders in progress appear here.' : 'Try another search or status.'}
+            />
           )
         }
       </Loadable>
@@ -146,7 +157,9 @@ export default function AdminOrdersPage() {
           orderNo={assigning.orderNo}
           currentRiderId={assigning.riderId}
           onClose={() => setAssigning(null)}
-          onDone={() => Promise.all(['admin-orders', 'admin-order', 'admin-live', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })))}
+          onDone={() =>
+            Promise.all(['admin-orders', 'admin-order', 'admin-live', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })))
+          }
         />
       )}
     </div>

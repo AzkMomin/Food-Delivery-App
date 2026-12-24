@@ -203,6 +203,9 @@ describe('order life cycle', () => {
     const pickupCode = incoming.pickupCode;
 
     fails(await partner.post(`/partner/orders/${id}/status`, { status: 'ready' }), 409, 'invalid_transition');
+    // No rider before the restaurant accepts.
+    const early = ok(await ops.get(`/admin/orders/${id}/riders`)).riders.find((r: any) => r.name === 'Ravi Jadhav');
+    fails(await ops.post(`/admin/orders/${id}/assign`, { riderId: early.id }), 409, 'not_accepted');
     ok(await partner.post(`/partner/orders/${id}/status`, { status: 'accepted' }));
     ok(await partner.post(`/partner/orders/${id}/status`, { status: 'accepted' })); // double tap is harmless
     fails(await customer.post(`/me/orders/${id}/cancel`), 409, 'invalid_transition');

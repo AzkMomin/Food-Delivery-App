@@ -4,12 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TriangleAlert, UserRoundCog } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { LIMITS } from '../../../shared/constants.ts';
+import { canAssignRider, LIMITS } from '../../../shared/constants.ts';
 import type { LiveBoard as Board, LiveOrder, LiveRider } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
 import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
 import { Button } from '../../components/ui/Button.tsx';
-import { Badge, EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
+import { Badge, EmptyState, Loadable, AdminStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
 import { formatTime, plural } from '../../lib/format.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
@@ -31,7 +31,7 @@ function latestStep(order: LiveOrder): { label: string; at: string } {
     [m.reachedRestaurantAt, 'Rider at the restaurant'],
     [m.readyAt, 'Food ready'],
     [m.riderAssignedAt, 'Rider assigned'],
-    [m.acceptedAt, 'Accepted by the restaurant'],
+    [m.acceptedAt, order.status === 'accepted' ? '' : 'Accepted'], // the badge may already say it
     [m.placedAt, 'Order placed'],
   ];
   const found = steps.filter(([at]) => at).sort((a, b) => Date.parse(b[0]!) - Date.parse(a[0]!))[0]!;
@@ -101,7 +101,7 @@ export function LiveBoard() {
     <Loadable query={query}>
       {({ board }) => {
         // Orders that need a rider come first.
-        const waiting = board.orders.filter((o) => !o.rider && o.status !== 'placed');
+        const waiting = board.orders.filter((o) => !o.rider && canAssignRider(o.status));
         const orders = [...waiting, ...board.orders.filter((o) => !waiting.includes(o))];
         const online = board.riders.filter((r) => r.status === 'online').length;
         return (
@@ -192,10 +192,8 @@ function LiveOrderCard({ order, onAssign }: { order: LiveOrder; onAssign: () => 
       <Link to={`/admin/orders/${order.id}`} className="live-order-link">
         <span className="live-order-top">
           <strong>#{order.orderNo}</strong>
-          <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
-          <span className="muted small">
-            {step.label} at {formatTime(step.at)}
-          </span>
+          <AdminStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
+          <span className="muted small">{`${step.label} at ${formatTime(step.at)}`.trim()}</span>
         </span>
         <span className="small">
           {order.restaurant.name} to {order.customer.name}, {plural(order.itemCount, 'item')}
@@ -213,12 +211,12 @@ function LiveOrderCard({ order, onAssign }: { order: LiveOrder; onAssign: () => 
               Rider <strong>{rider.name}</strong>
             </>
           ) : order.status === 'placed' ? (
-            'Waiting for the restaurant to accept'
+            'You can assign a rider after the restaurant accepts'
           ) : (
             'No rider yet'
           )}
         </span>
-        {order.status !== 'placed' && order.status !== 'picked_up' && (
+        {canAssignRider(order.status) && order.status !== 'picked_up' && (
           <Button size="sm" variant={rider ? 'secondary' : 'primary'} icon={<UserRoundCog size={15} />} onClick={onAssign}>
             {rider ? 'Change rider' : 'Assign'}
           </Button>
