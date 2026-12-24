@@ -21,18 +21,23 @@ interface ChoiceDraft {
 interface GroupDraft {
   id: string;
   name: string;
-  pickOne: boolean;
+  /** size: pick one, full prices. one: pick one, extra prices. many: add-ons. */
+  kind: 'size' | 'one' | 'many';
   choices: ChoiceDraft[];
 }
 
 const newId = () => randomId().slice(0, 8);
 const newChoice = (): ChoiceDraft => ({ id: newId(), name: '', price: '' });
 
-const toDraft = (group: OptionGroup): GroupDraft => ({
+const toDraft = (group: OptionGroup, dishPrice: number): GroupDraft => ({
   id: group.id,
   name: group.name,
-  pickOne: group.max === 1 && group.min === 1,
-  choices: group.choices.map((c) => ({ id: c.id, name: c.name, price: c.price ? fromPaise(c.price) : '' })),
+  kind: group.isSize ? 'size' : group.max === 1 && group.min === 1 ? 'one' : 'many',
+  choices: group.choices.map((c) => ({
+    id: c.id,
+    name: c.name,
+    price: group.isSize ? fromPaise(dishPrice + c.price) : c.price ? fromPaise(c.price) : '',
+  })),
 });
 
 export function DishDialog({
@@ -63,13 +68,18 @@ export function DishDialog({
     imageUrl: item?.imageUrl ?? '',
     spice: (item?.spice ?? '') as SpiceLevel | '',
   });
-  const [groups, setGroups] = useState<GroupDraft[]>(() => item?.optionGroups.map(toDraft) ?? []);
+  const [groups, setGroups] = useState<GroupDraft[]>(() => item?.optionGroups.map((g) => toDraft(g, item.price)) ?? []);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setGroup = (id: string, change: Partial<GroupDraft>) => setGroups((list) => list.map((g) => (g.id === id ? { ...g, ...change } : g)));
 
+  const sizes = groups.find((g) => g.kind === 'size');
+
   const save = useMutation({
     mutationFn: async () => {
-      const price = toPaise(form.price);
+      // With sizes, the dish costs its cheapest size and the others add the difference.
+      const sizePrices = sizes?.choices.filter((c) => c.name.trim()).map((c) => toPaise(c.price)) ?? [];
+      if (sizes && sizePrices.some((p) => !p)) throw new Error(t('Enter the full price of each size.'));
+      const price = sizePrices.length ? Math.min(...(sizePrices as number[])) : toPaise(form.price);
       if (price === null) throw new Error(t('Enter the price, for example 249 or 249.50.'));
       const optionGroups = groups.map((g) => {
         const choices = g.choices
@@ -77,10 +87,12 @@ export function DishDialog({
           .map((c) => {
             const extra = c.price.trim() === '' ? 0 : toPaise(c.price);
             if (extra === null) throw new Error(t('Check the price of "{0}".', c.name));
-            return { id: c.id, name: c.name.trim(), price: extra };
+            return { id: c.id, name: c.name.trim(), price: g.kind === 'size' ? extra - price : extra };
           });
-        if (!g.name.trim() || !choices.length) throw new Error(t('Give each option group a name and at least one choice.'));
-        return { id: g.id, name: g.name.trim(), min: g.pickOne ? 1 : 0, max: g.pickOne ? 1 : choices.length, choices };
+        const name = g.kind === 'size' ? g.name.trim() || 'Size' : g.name.trim();
+        if (!name || !choices.length) throw new Error(t('Give each option group a name and at least one choice.'));
+        const one = g.kind !== 'many';
+        return { id: g.id, name, min: one ? 1 : 0, max: one ? 1 : choices.length, ...(g.kind === 'size' ? { isSize: true } : {}), choices };
       });
       const body = { ...form, price, isVeg: pureVeg || form.isVeg, optionGroups };
       await (item ? api.put(`${base}/items/${item.id}`, body) : api.post(`${base}/items`, body));
@@ -134,7 +146,9 @@ export function DishDialog({
           label={t('Price')}
           prefix="₹"
           inputMode="decimal"
-          value={form.price}
+          disabled={Boolean(sizes)}
+          hint={sizes ? t('Set by the sizes below.') : undefined}
+          value={sizes ? '' : form.price}
           onChange={(e) => set('price', e.target.value)}
           error={errors.price}
         />
@@ -173,18 +187,26 @@ export function DishDialog({
           {groups.map((group) => (
             <div key={group.id} className="option-editor">
               <div className="option-editor-head">
-                <TextField
-                  label={t('Group name')}
-                  placeholder={t('Size')}
-                  value={group.name}
-                  onChange={(e) => setGroup(group.id, { name: e.target.value })}
-                  maxLength={60}
-                />
+                {group.kind === 'size' ? (
+                  <p className="size-title">
+                    <strong>{t('Sizes')}</strong>
+                    <span className="muted small block">{t('Type the full price of each size. Example: Regular 150, Large 250.')}</span>
+                  </p>
+                ) : (
+                  <TextField
+                    label={t('Group name')}
+                    placeholder={group.kind === 'one' ? t('Choose your bread') : t('Extras')}
+                    value={group.name}
+                    onChange={(e) => setGroup(group.id, { name: e.target.value })}
+                    maxLength={60}
+                  />
+                )}
                 <SelectField
                   label={t('Customer')}
-                  value={group.pickOne ? 'one' : 'many'}
-                  onChange={(e) => setGroup(group.id, { pickOne: e.target.value === 'one' })}
+                  value={group.kind}
+                  onChange={(e) => setGroup(group.id, { kind: e.target.value as GroupDraft['kind'] })}
                 >
+                  {(group.kind === 'size' || !sizes) && <option value="size">{t('picks a size')}</option>}
                   <option value="one">{t('must pick one')}</option>
                   <option value="many">{t('can add any')}</option>
                 </SelectField>
@@ -205,12 +227,12 @@ export function DishDialog({
                     }
                   />
                   <div className="input-wrap">
-                    <span className="input-prefix">+₹</span>
+                    <span className="input-prefix">{group.kind === 'size' ? '₹' : '+₹'}</span>
                     <input
                       className="input"
-                      aria-label={t('Choice {0} extra price', index + 1)}
+                      aria-label={group.kind === 'size' ? t('Size {0} full price', index + 1) : t('Choice {0} extra price', index + 1)}
                       inputMode="decimal"
-                      placeholder="0"
+                      placeholder={group.kind === 'size' ? (index === 0 ? '150' : '250') : '0'}
                       value={choice.price}
                       onChange={(e) =>
                         setGroup(group.id, { choices: group.choices.map((c) => (c.id === choice.id ? { ...c, price: e.target.value } : c)) })
@@ -234,18 +256,30 @@ export function DishDialog({
                 icon={<Plus size={16} />}
                 onClick={() => setGroup(group.id, { choices: [...group.choices, newChoice()] })}
               >
-                {t('Add choice')}
+                {group.kind === 'size' ? t('Add size') : t('Add choice')}
               </Button>
             </div>
           ))}
+          {!sizes && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={16} />}
+              onClick={() =>
+                setGroups((l) => [{ id: newId(), name: '', kind: 'size', choices: [{ ...newChoice(), price: form.price }, newChoice()] }, ...l])
+              }
+            >
+              {t('Add sizes')}
+            </Button>
+          )}
           {groups.length < 8 && (
             <Button
               variant="secondary"
               size="sm"
               icon={<Plus size={16} />}
-              onClick={() => setGroups((l) => [...l, { id: newId(), name: '', pickOne: l.length === 0, choices: [newChoice()] }])}
+              onClick={() => setGroups((l) => [...l, { id: newId(), name: '', kind: 'many', choices: [newChoice()] }])}
             >
-              {t('Add choice group')}
+              {t('Add extras or choices')}
             </Button>
           )}
         </fieldset>

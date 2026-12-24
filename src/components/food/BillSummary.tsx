@@ -10,10 +10,16 @@ export function BillSummary({ bill, couponCode, totalLabel = t('To pay') }: { bi
         <dt>{t('Item total')}</dt>
         <dd>{money(bill.subtotal)}</dd>
       </div>
-      {bill.discount > 0 && (
+      {bill.discount - bill.pointsUsed * 100 > 0 && (
         <div className="bill-discount">
           <dt>{couponCode ? `${t('Discount')} (${couponCode})` : t('Discount')}</dt>
-          <dd>-{money(bill.discount)}</dd>
+          <dd>-{money(bill.discount - bill.pointsUsed * 100)}</dd>
+        </div>
+      )}
+      {bill.pointsUsed > 0 && (
+        <div className="bill-discount">
+          <dt>{t('Points used')}</dt>
+          <dd>-{money(bill.pointsUsed * 100)}</dd>
         </div>
       )}
       <div>

@@ -11,10 +11,12 @@ import { idParam, readJson, readQuery, zDiet, zId, zLat, zLng, zName, zOptionalT
 import { currentUser, requireRole } from '../middleware/auth.ts';
 import { visibleTo } from '../services/hiddenRestaurants.ts';
 import { changeOrderStatus, createOrder, createOrderSchema, getOrderDetail, listOrders, type Viewer } from '../services/orders.ts';
+import { ringRestaurant } from '../services/orderNotices.ts';
 import { cartLinesSchema, deliveryProblem, priceCart } from '../services/pricing.ts';
 import { findRestaurant, toSummary, type RestaurantRow } from '../services/restaurants.ts';
 import { updateRestaurantRating } from '../services/reviews.ts';
-import { deleteSubscription, saveSubscription, sendPush } from '../services/push.ts';
+import { sendPush } from '../services/push.ts';
+import { rewardsOf, useReferralCode } from '../services/rewards.ts';
 import { getSettings, outsideServiceArea } from '../services/settings.ts';
 import { getPreferences, localDay, mealById, mealSuggestion, notificationFor } from '../services/suggestions.ts';
 
@@ -92,10 +94,7 @@ customerRoutes.get('/favorites', async (c) => {
 
 customerRoutes.put('/favorites/:id', async (c) => {
   const restaurant = await findRestaurant(c.var.db, idParam(c));
-  await c.var.db.query('INSERT INTO favorites (user_id, restaurant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
-    currentUser(c).id,
-    restaurant.id,
-  ]);
+  await c.var.db.query('INSERT INTO favorites (user_id, restaurant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [currentUser(c).id, restaurant.id]);
   return c.json({ ok: true });
 });
 
@@ -114,6 +113,7 @@ customerRoutes.post('/quote', async (c) => {
       lines: cartLinesSchema,
       couponCode: z.string().trim().max(20).nullable().default(null),
       addressId: zId.nullable().default(null),
+      usePoints: z.boolean().default(false),
     }),
   );
   if (input.couponCode) await rateLimit(c.var.db, `coupon:${user.id}`, 60, 600);
@@ -135,6 +135,8 @@ customerRoutes.post('/quote', async (c) => {
     lines: cart.lines,
     couponCode: cart.couponCode,
     couponMessage: cart.couponMessage,
+    pointsBalance: cart.pointsBalance,
+    pointsUsable: cart.pointsUsable,
     minOrder: cart.restaurant.min_order,
     restaurantOpen: cart.restaurant.is_open,
     acceptingOrders: settings.acceptingOrders,
@@ -149,6 +151,7 @@ customerRoutes.post('/orders', async (c) => {
   const user = currentUser(c);
   const input = await readJson(c, createOrderSchema);
   const { orderId, created } = await createOrder(c.var.db, user, input);
+  if (created) await ringRestaurant(c.var.db, c.var.env, orderId);
   const order = await getOrderDetail(c.var.db, orderId, viewerFor(user.id));
   return c.json({ order }, created ? 201 : 200);
 });
@@ -223,6 +226,18 @@ customerRoutes.post('/orders/:id/review', async (c) => {
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewerFor(user.id)) }, 201);
 });
 
+// ---------- Refer a friend: points ----------
+
+customerRoutes.get('/rewards', async (c) => c.json({ rewards: await rewardsOf(c.var.db, currentUser(c).id, await getSettings(c.var.db)) }));
+
+customerRoutes.post('/rewards/code', async (c) => {
+  const user = currentUser(c);
+  const { code } = await readJson(c, z.object({ code: zText('Friend code', 20) }));
+  await rateLimit(c.var.db, `friend-code:${user.id}`, 10, 3600);
+  await useReferralCode(c.var.db, user.id, code);
+  return c.json({ rewards: await rewardsOf(c.var.db, user.id, await getSettings(c.var.db)) });
+});
+
 // ---------- What the customer likes, and meal-time notifications ----------
 
 const preferencesSchema = z.object({
@@ -246,26 +261,6 @@ customerRoutes.put('/preferences', async (c) => {
   return c.json({
     preferences: await getPreferences(c.var.db, currentUser(c).id),
   });
-});
-
-const pushSchema = z.object({
-  endpoint: z.string().url().max(1000),
-  keys: z.object({
-    p256dh: z.string().min(10).max(200),
-    auth: z.string().min(4).max(100),
-  }),
-});
-
-/** This browser agreed to show notifications. */
-customerRoutes.post('/push', async (c) => {
-  await saveSubscription(c.var.db, currentUser(c).id, await readJson(c, pushSchema));
-  return c.json({ ok: true });
-});
-
-customerRoutes.delete('/push', async (c) => {
-  const { endpoint } = await readJson(c, z.object({ endpoint: z.string().max(1000) }));
-  await deleteSubscription(c.var.db, currentUser(c).id, endpoint);
-  return c.json({ ok: true });
 });
 
 /** Sends a meal-time suggestion now, so a customer can see what the notifications look like. */

@@ -74,9 +74,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                     ) : (
                       <strong>{user.name}</strong>
                     )}
-                    <span className="muted">
-                      {[user.phone, user.email].filter(Boolean).join(', ')}
-                    </span>
+                    <span className="muted">{[user.phone, user.email].filter(Boolean).join(', ')}</span>
                     <span className="muted small">
                       {user.rider
                         ? `${user.rider.vehicleType} ${user.rider.vehicleNumber}. ${{ online: 'Online', break: 'On a break', offline: 'Offline' }[user.rider.status]}, ${user.rider.activeDeliveries} active`
@@ -107,9 +105,11 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                         Hide restaurants
                       </Button>
                     )}
-                    <Button size="sm" variant="secondary" onClick={() => setResetting(user)}>
-                      Reset password
-                    </Button>
+                    {user.hasPassword && (
+                      <Button size="sm" variant="secondary" onClick={() => setResetting(user)}>
+                        Reset password
+                      </Button>
+                    )}
                   </div>
                 </li>
               ))}
@@ -124,9 +124,10 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
         <AddPersonDialog
           title={`Add ${role}`}
           vehicle={role === 'rider'}
+          phoneOnly
           onClose={() => setAdding(false)}
-          onSave={async (values) => {
-            await api.post('/admin/users', { ...values, role });
+          onSave={async ({ name, phone, vehicleType, vehicleNumber }) => {
+            await api.post('/admin/users', { role, name, phone, vehicleType, vehicleNumber });
             await refresh();
           }}
         />

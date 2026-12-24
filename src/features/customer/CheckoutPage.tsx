@@ -7,7 +7,7 @@ import { api, ApiError, errorMessage } from '../../api/client.ts';
 import { BillSummary } from '../../components/food/BillSummary.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { Badge, ErrorState, Loadable, PageSpinner, Spinner } from '../../components/ui/Feedback.tsx';
-import { FormError } from '../../components/ui/Form.tsx';
+import { FormError, Switch } from '../../components/ui/Form.tsx';
 import { PageHeader } from '../../components/ui/Misc.tsx';
 import { randomId } from '../../lib/id.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
@@ -33,7 +33,8 @@ export default function CheckoutPage() {
   const [placed, setPlaced] = useState(false);
   const list = addresses.data?.addresses ?? [];
   const addressId = chosen && list.some((a) => a.id === chosen) ? chosen : (list[0]?.id ?? null);
-  const quoteQuery = useQuote(addressId);
+  const [usePoints, setUsePoints] = useState(false);
+  const quoteQuery = useQuote(addressId, usePoints);
   const quote = quoteQuery.data?.quote;
   const location = useCustomerLocation();
   usePageTitle(t('Checkout'), settings.appName);
@@ -48,6 +49,7 @@ export default function CheckoutPage() {
         lines: toLineInputs(cart!),
         addressId,
         couponCode: cart!.couponCode,
+        usePoints,
         instructions: cart!.instructions,
         paymentMethod: 'cod',
         expectedTotal: quote!.total,
@@ -60,6 +62,7 @@ export default function CheckoutPage() {
       setPlaced(true);
       client.setQueryData(['order', order.id], { order });
       void client.invalidateQueries({ queryKey: ['orders'] });
+      void client.invalidateQueries({ queryKey: ['rewards'] });
       clear();
       toast.success(t('Order placed'));
       navigate(`/orders/${order.id}`, { replace: true });
@@ -155,6 +158,13 @@ export default function CheckoutPage() {
               </li>
             ))}
           </ul>
+          {quote && quote.pointsUsable > 0 && (
+            <Switch
+              label={t('Use {0} points, save {1}', quote.pointsUsable, money(quote.pointsUsable * 100))}
+              checked={usePoints}
+              onChange={setUsePoints}
+            />
+          )}
           {quote ? (
             <BillSummary bill={quote} couponCode={quote.couponCode} />
           ) : quoteQuery.isError ? (

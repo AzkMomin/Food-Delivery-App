@@ -29,7 +29,7 @@ export default function OwnerSettingsPage() {
 }
 
 const MONEY_KEYS = ['deliveryFee', 'freeDeliveryAbove', 'platformFee', 'riderPayoutPerDelivery'] as const;
-const NUMBER_KEYS = ['taxPercent', 'feeTaxPercent', 'defaultCommissionPercent', 'maxDeliveryKm', 'serviceAreaKm'] as const;
+const NUMBER_KEYS = ['taxPercent', 'feeTaxPercent', 'defaultCommissionPercent', 'maxDeliveryKm', 'serviceAreaKm', 'referrerPoints', 'friendPoints'] as const;
 
 function toText(s: Settings) {
   return {
@@ -43,6 +43,8 @@ function toText(s: Settings) {
     defaultCommissionPercent: String(s.defaultCommissionPercent),
     maxDeliveryKm: String(s.maxDeliveryKm),
     serviceAreaKm: String(s.serviceAreaKm),
+    referrerPoints: String(s.referrerPoints),
+    friendPoints: String(s.friendPoints),
     serviceablePincodes: s.serviceablePincodes.join(', '),
   };
 }
@@ -123,6 +125,18 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </section>
 
         <section className="panel stack">
+          <h2>Refer a friend</h2>
+          <p className="muted">
+            Points are given after the new friend's first order is delivered. One point pays for ₹1 of food, and that ₹1 is your cost, not the
+            restaurant's. Use 0 for both to switch this off.
+          </p>
+          <div className="form-grid">
+            <TextField label="Points for the customer who shares" inputMode="numeric" {...bind('referrerPoints')} />
+            <TextField label="Points for the new friend" inputMode="numeric" {...bind('friendPoints')} />
+          </div>
+        </section>
+
+        <section className="panel stack">
           <h2>Restaurants and riders</h2>
           <div className="form-grid">
             <TextField
@@ -173,7 +187,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </section>
 
         <section className="panel stack">
-          <h2>Delivery area</h2>
+          <h2>{v.serviceAreaName || 'Delivery'} zone</h2>
           <p className="muted">
             Customers can order only to addresses inside this circle, and restaurants must be inside it too. Tap the map or drag the pin to move the
             centre.

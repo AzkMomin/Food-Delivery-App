@@ -1153,7 +1153,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.map-pin {
+.leaflet-container .map-pin {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1628,4 +1628,54 @@
 /* My account: even space between the boxes. */
 .account-page > * + .panel {
   margin-top: 1rem;
+}
+
+/* Invite friends: points and the code to share */
+.invite h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.points-balance {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  white-space: nowrap;
+}
+.invite-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+}
+.invite-code strong {
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+}
+.invite-enter {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.invite-enter > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.points-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.points-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
 }

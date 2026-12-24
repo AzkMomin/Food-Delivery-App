@@ -1,7 +1,7 @@
 // The rider's home screen: go online, take orders, deliver them.
 import { Capacitor } from '@capacitor/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, CheckCircle2, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
+import { CheckCircle2, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { LIMITS, type RiderStatus } from '../../../shared/constants.ts';
 import type { OrderDetail, RiderJob } from '../../../shared/types.ts';
@@ -9,16 +9,19 @@ import { api, errorMessage } from '../../api/client.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
+import { AlertSwitch } from '../../components/ui/AlertSwitch.tsx';
 import { EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
 import { FormError, TextField } from '../../components/ui/Form.tsx';
 import { formatDistance, formatTime, plural, timeAgo } from '../../lib/format.ts';
 import { distanceKm, routeUrl } from '../../lib/geo.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
-import { playChime, startRing, stopRing, unlockSound } from '../../lib/sound.ts';
+import { playChime, unlockSound } from '../../lib/sound.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
+import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
+import { noticeOrders, toPings } from './riderAlerts.tsx';
 import { useRiderProfile, useSetRiderStatus } from './useRider.ts';
 import { orderTone } from '../../lib/orderTone.ts';
 import { t } from '../../lib/i18n.ts';
@@ -44,23 +47,27 @@ function Deliveries() {
   const active = useQuery({
     queryKey: ['rider-active'],
     queryFn: () => api.get<{ orders: OrderDetail[] }>('/rider/orders/active'),
-    refetchInterval: 6000,
+    refetchInterval: 15_000, // sooner when a location update says something changed
     refetchIntervalInBackground: true,
   });
   const jobs = useQuery({
     queryKey: ['rider-jobs'],
     queryFn: () => api.get<{ jobs: RiderJob[] }>('/rider/orders/available'),
-    refetchInterval: 8000,
+    refetchInterval: 10_000,
     refetchIntervalInBackground: true,
     enabled: online && selfAssign,
   });
   useNewJobAlert(online && selfAssign ? jobs.data?.jobs : undefined);
-  const [incoming, dismissIncoming] = useNewAssignmentAlert(active.data?.orders);
+  const orders = active.data?.orders;
+  useEffect(() => {
+    if (orders) noticeOrders(toPings(orders));
+  }, [orders]);
   const activeCount = active.data?.orders.length ?? 0;
   const busy = setStatus.isPending || !profile.data;
 
   return (
     <div className="stack">
+      <AlertSwitch />
       <section className={`online-card ${status === 'online' ? 'on' : status === 'break' ? 'paused' : ''}`}>
         <div>
           <h1>{status === 'online' ? t('You are online') : status === 'break' ? t('You are on a break') : t('You are offline')}</h1>
@@ -112,8 +119,6 @@ function Deliveries() {
         )}
       </Loadable>
 
-      {incoming && <IncomingOrder order={incoming} position={position()} onClose={dismissIncoming} />}
-
       {status === 'break' && activeCount === 0 && (
         <EmptyState title={t('Enjoy your break')} text={t('New orders are paused. Tap End break when you are ready to deliver again.')} />
       )}
@@ -164,76 +169,6 @@ function StatusLine({ status, breakStartedAt }: { status: RiderStatus; breakStar
         ? t('Location on, even with your phone locked. New orders show up here while the app is open.')
         : t('Location on. New orders show up here with a sound. Keep this page open.')}
     </p>
-  );
-}
-
-/** A chime and a message when the admin assigns a new order. */
-/**
- * When the admin gives this rider a new order: the phone rings and vibrates, and a
- * full-screen card shows the order until the rider taps "Got it". If the app is in the
- * background, the phone also shows a notification (Rider app).
- */
-function useNewAssignmentAlert(orders: OrderDetail[] | undefined): [OrderDetail | null, () => void] {
-  const known = useRef<Set<number> | null>(null);
-  const [incoming, setIncoming] = useState<OrderDetail | null>(null);
-  useEffect(() => {
-    if (!orders) return;
-    const fresh = known.current ? orders.filter((o) => !known.current!.has(o.id)) : [];
-    if (fresh.length) {
-      setIncoming(fresh[0]!);
-      startRing();
-      if (document.visibilityState === 'hidden') void notifyInBackground(fresh[0]!);
-    }
-    known.current = new Set(orders.map((o) => o.id));
-    // The order was taken away again (rider changed): stop ringing.
-    setIncoming((current) => (current && !orders.some((o) => o.id === current.id) ? (stopRing(), null) : current));
-  }, [orders]);
-  useEffect(() => stopRing, []);
-  const dismiss = () => {
-    stopRing();
-    setIncoming(null);
-  };
-  return [incoming, dismiss];
-}
-
-/** A phone notification with sound, for when the Rider app is not on screen. */
-async function notifyInBackground(order: OrderDetail) {
-  if (!Capacitor.isNativePlatform()) return;
-  try {
-    const { LocalNotifications } = await import('@capacitor/local-notifications');
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: 7000 + (order.id % 1000),
-          title: t('New order #{0} for you', order.id),
-          body: t('Pick up at {0}. Open the app to see the route.', order.restaurant.name),
-        },
-      ],
-    });
-  } catch {
-    // Notifications not allowed: the ring plays when the app opens.
-  }
-}
-
-function IncomingOrder({ order, position, onClose }: { order: OrderDetail; position: { lat: number; lng: number } | null; onClose: () => void }) {
-  const shop = order.restaurant;
-  const away = position && shop.lat !== null && shop.lng !== null ? distanceKm(position, { lat: shop.lat, lng: shop.lng }) : null;
-  return (
-    <div className="incoming-order" role="alertdialog" aria-modal="true" aria-labelledby="incoming-title" aria-describedby="incoming-text">
-      <div className="incoming-card">
-        <span className="incoming-bell" aria-hidden="true">
-          <BellRing size={40} />
-        </span>
-        <h2 id="incoming-title">{t('New order #{0}', order.id)}</h2>
-        <p id="incoming-text">
-          {away !== null ? t('Pick up at {0}, {1} from you.', shop.name, formatDistance(away)) : t('Pick up at {0}.', shop.name)}
-        </p>
-        <p className="muted small">{shop.address}</p>
-        <Button size="lg" onClick={onClose} autoFocus>
-          {t('Got it')}
-        </Button>
-      </div>
-    </div>
   );
 }
 
@@ -339,7 +274,7 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
   return (
     <article className={`delivery-card tone-${orderTone(order.status, true)}`}>
       <header>
-        <h2>{t('Order #{0}', order.id)}</h2>
+        <h2>{t('Order #{0}', order.orderNo)}</h2>
         <OrderStatusBadge status={order.status} hasRider />
       </header>
 
@@ -381,9 +316,11 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
           />
           <ReachedButton order={order} where="restaurant" />
           <KitchenHint order={order} />
-          <CodeForm
+          <HandoverForm
             order={order}
             path="pickup"
+            question={t('Do you have the food?')}
+            tap={t('I have picked up the food')}
             label={t('Pickup code from the restaurant')}
             hint={t('Ask the restaurant for the 4-digit pickup code on their order screen.')}
             submit={t('Confirm pickup')}
@@ -417,9 +354,13 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
               t('Already paid. Nothing to collect.')
             )}
           </p>
-          <CodeForm
+          <HandoverForm
             order={order}
             path="deliver"
+            question={
+              collectCash ? t('Did you give the food and collect {0}?', money(order.bill.total)) : t('Did you give the food to the customer?')
+            }
+            tap={t('Mark delivered')}
             label={t('Delivery code from the customer')}
             hint={t('Ask the customer for the 4-digit code in their app, after they have the food.')}
             submit={t('Mark delivered')}
@@ -532,21 +473,46 @@ function ReachedButton({ order, where }: { order: OrderDetail; where: 'restauran
   );
 }
 
-function CodeForm({
-  order,
-  path,
-  label,
-  hint,
-  submit,
-  done,
-}: {
+interface HandoverProps {
   order: OrderDetail;
   path: 'pickup' | 'deliver';
   label: string;
   hint: string;
   submit: string;
   done: string;
-}) {
+}
+
+/** Orders paid online need the other side's code. Cash orders need one tap and a "yes". */
+function HandoverForm({ question, tap, ...props }: HandoverProps & { question: string; tap: string }) {
+  return props.order.needsCodes ? <CodeForm {...props} /> : <TapForm {...props} question={question} tap={tap} />;
+}
+
+function TapForm({ order, path, done, question, tap }: HandoverProps & { question: string; tap: string }) {
+  const toast = useToast();
+  const refresh = useRefreshDeliveries();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button block size="lg" onClick={() => setAsking(true)}>
+        {tap}
+      </Button>
+      {asking && (
+        <ConfirmDialog
+          title={question}
+          confirmLabel={t('Yes, done')}
+          onClose={() => setAsking(false)}
+          onConfirm={async () => {
+            await api.post(`/rider/orders/${order.id}/${path}`);
+            toast.success(done);
+            await refresh();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function CodeForm({ order, path, label, hint, submit, done }: HandoverProps) {
   const toast = useToast();
   const refresh = useRefreshDeliveries();
   const [code, setCode] = useState('');

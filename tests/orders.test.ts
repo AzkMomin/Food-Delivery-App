@@ -45,6 +45,12 @@ async function newCustomer(_tag: string) {
   return { customer, addressId: address.id as number };
 }
 
+/** Codes are only for orders paid online. Online payment comes later, so a test marks the order itself. */
+async function paidOnline(customer: ReturnType<typeof newClient>, orderId: number) {
+  await db.query("UPDATE orders SET payment_method = 'online' WHERE id = $1", [orderId]);
+  return ok(await customer.get(`/me/orders/${orderId}`)).order;
+}
+
 let requestCounter = 0;
 async function orderBody(addressId: number, extra: Record<string, unknown> = {}) {
   const spice = await menuOf('spice-route-kitchen');
@@ -177,7 +183,8 @@ describe('order life cycle', () => {
     const rider = await riderWithLocation('rider@demo.com');
     const ops = await admin();
 
-    const { order } = ok(await customer.post('/me/orders', await orderBody(addressId, { instructions: 'Less spicy' })), 201);
+    const { order: placed } = ok(await customer.post('/me/orders', await orderBody(addressId, { instructions: 'Less spicy' })), 201);
+    const order = await paidOnline(customer, placed.id);
     assert.match(order.deliveryOtp, /^\d{4}$/, 'the customer sees their delivery code right away');
     assert.equal(order.pickupCode, null);
     assert.equal(order.riderCode, null);
@@ -294,7 +301,8 @@ describe('order life cycle', () => {
     const { customer, addressId } = await newCustomer('fallback@test.com');
     const partner = await newClient().login('partner@demo.com');
     const rider = await riderWithLocation('rider@demo.com');
-    const { order } = ok(await customer.post('/me/orders', await orderBody(addressId)), 201);
+    const { order: placed } = ok(await customer.post('/me/orders', await orderBody(addressId)), 201);
+    const order = await paidOnline(customer, placed.id);
     ok(
       await partner.post(`/partner/orders/${order.id}/status`, {
         status: 'accepted',
@@ -352,7 +360,8 @@ describe('order life cycle', () => {
     const { customer, addressId } = await newCustomer('otp@test.com');
     const partner = await newClient().login('partner@demo.com');
     const rider = await riderWithLocation('rider2@demo.com');
-    const { order } = ok(await customer.post('/me/orders', await orderBody(addressId)), 201);
+    const { order: placed } = ok(await customer.post('/me/orders', await orderBody(addressId)), 201);
+    const order = await paidOnline(customer, placed.id);
     ok(
       await partner.post(`/partner/orders/${order.id}/status`, {
         status: 'accepted',

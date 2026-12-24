@@ -45,7 +45,7 @@ export async function enablePush(publicKey: string | null): Promise<PushState> {
       userVisibleOnly: true,
       applicationServerKey: toKey(publicKey),
     }));
-  await api.post('/me/push', sub.toJSON());
+  await api.post('/push', sub.toJSON());
   return 'on';
 }
 
@@ -53,6 +53,6 @@ export async function disablePush(): Promise<void> {
   const reg = await navigator.serviceWorker?.getRegistration('/');
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
-  await api.delete('/me/push', { endpoint: sub.endpoint }).catch(() => undefined);
+  await api.delete('/push', { endpoint: sub.endpoint }).catch(() => undefined);
   await sub.unsubscribe();
 }

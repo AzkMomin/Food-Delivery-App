@@ -34,7 +34,7 @@ function History() {
               <li key={order.id}>
                 <div className="manage-main">
                   <strong>
-                    #{order.id} {order.restaurantName}
+                    #{order.orderNo} {order.restaurantName}
                   </strong>
                   <span className="muted">{t('{0}, order value {1}', formatDateTime(order.placedAt), money(order.total ?? 0))}</span>
                 </div>

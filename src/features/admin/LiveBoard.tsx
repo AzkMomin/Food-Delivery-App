@@ -1,17 +1,20 @@
-// The admin dashboard's live view: every order in progress, who is carrying it,
-// their phone and location, on a map that updates by itself.
-import { useQuery } from '@tanstack/react-query';
-import { Phone, TriangleAlert } from 'lucide-react';
-import { lazy, Suspense, useMemo } from 'react';
+// The front of the admin dashboard. First the orders to give to riders, next to every rider
+// with their orders, phone and location; then the live map with the delivery zone.
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { TriangleAlert, UserRoundCog } from 'lucide-react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { LIMITS } from '../../../shared/constants.ts';
 import type { LiveBoard as Board, LiveOrder, LiveRider } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
 import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
-import { EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
-import { formatTime, freshness, plural } from '../../lib/format.ts';
+import { Button } from '../../components/ui/Button.tsx';
+import { Badge, EmptyState, Loadable, OrderStatusBadge, Skeleton } from '../../components/ui/Feedback.tsx';
+import { formatTime, plural } from '../../lib/format.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
+import { AssignRiderDialog } from './AssignRiderDialog.tsx';
+import { RiderFacts } from './RiderFacts.tsx';
 import { orderTone } from '../../lib/orderTone.ts';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
@@ -39,10 +42,11 @@ export function LiveBoard() {
   const { settings } = useConfig();
   const now = useNow(10_000);
   const navigate = useNavigate();
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: ['admin-live'],
     queryFn: () => api.get<{ board: Board }>('/admin/live'),
-    refetchInterval: 5000,
+    refetchInterval: 10_000,
     refetchIntervalInBackground: true,
   });
 
@@ -60,14 +64,14 @@ export function LiveBoard() {
         points.push({
           ...shop,
           kind: 'restaurant',
-          label: `${restaurant.name} (order #${order.id})`,
+          label: `${restaurant.name} (order #${order.orderNo})`,
           onClick: open,
         });
       if (home)
         points.push({
           ...home,
           kind: 'home',
-          label: `${customer.name} (order #${order.id})`,
+          label: `${customer.name} (order #${order.orderNo})`,
           onClick: open,
         });
       if (rider && rider.lat !== null && rider.lng !== null) {
@@ -81,93 +85,113 @@ export function LiveBoard() {
         lat: rider.lat,
         lng: rider.lng,
         kind: 'rider',
-        label: `${rider.name}${rider.orderIds.length ? `, orders ${rider.orderIds.map((id) => `#${id}`).join(', ')}` : ', free'}`,
+        label: `${rider.name}${rider.status === 'offline' ? ', offline' : rider.orders.length ? `, ${plural(rider.orders.length, 'order')}` : ', free'}`,
         tag: rider.name.split(' ')[0],
-        faded: isStale(rider, Date.now()),
+        faded: rider.status === 'offline' || isStale(rider, Date.now()),
       });
     }
     return { points, lines };
   }, [query.data, navigate]);
 
+  const [assigning, setAssigning] = useState<LiveOrder | null>(null);
+  const refresh = () =>
+    Promise.all(['admin-live', 'admin-order', 'admin-orders', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })));
+
   return (
-    <section className="panel live-board" aria-labelledby="live-title">
-      <div className="section-head">
-        <h2 id="live-title">Live orders</h2>
-        <span className="muted small">Updates every 5 seconds</span>
-      </div>
-      <Loadable query={query}>
-        {({ board }) => (
-          <div className="live-grid">
-            <div className="live-map-wrap">
+    <Loadable query={query}>
+      {({ board }) => {
+        // Orders that need a rider come first.
+        const waiting = board.orders.filter((o) => !o.rider && o.status !== 'placed');
+        const orders = [...waiting, ...board.orders.filter((o) => !waiting.includes(o))];
+        const online = board.riders.filter((r) => r.status === 'online').length;
+        return (
+          <div className="stack">
+            <section className="panel" aria-labelledby="assign-title">
+              <div className="section-head">
+                <h2 id="assign-title">Assign orders</h2>
+                {waiting.length > 0 && <Badge tone="red">{plural(waiting.length, 'order')} without a rider</Badge>}
+              </div>
+              <div className="live-grid">
+                <div className="live-lists">
+                  <h3 className="live-subtitle">Orders in progress ({orders.length})</h3>
+                  {orders.length ? (
+                    <ul className="live-orders">
+                      {orders.map((order) => (
+                        <LiveOrderCard key={order.id} order={order} onAssign={() => setAssigning(order)} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState title="No orders in progress" text="New orders appear here the moment they are placed." />
+                  )}
+                </div>
+                <div className="live-lists">
+                  <h3 className="live-subtitle">
+                    Riders ({online} online, {board.riders.length} in all)
+                  </h3>
+                  {board.riders.length ? (
+                    <ul className="live-riders">
+                      {board.riders.map((rider) => (
+                        <li key={rider.id} className={`rider-line ${rider.status === 'offline' ? 'blocked' : ''}`}>
+                          <RiderFacts rider={rider} now={now} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="muted">No riders yet. They appear here once you approve them under Riders.</p>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="panel" aria-labelledby="live-title">
+              <div className="section-head">
+                <h2 id="live-title">Live map</h2>
+                <span className="muted small">Updates every 10 seconds</span>
+              </div>
               <Suspense fallback={<Skeleton className="live-map tall" />}>
                 <LiveMap
                   className="tall"
                   points={map.points}
                   lines={map.lines}
-                  center={{
+                  center={{ lat: settings.serviceAreaLat, lng: settings.serviceAreaLng }}
+                  area={{
                     lat: settings.serviceAreaLat,
                     lng: settings.serviceAreaLng,
+                    km: settings.serviceAreaKm,
+                    name: `${settings.serviceAreaName} zone`,
                   }}
                   label="Live map of orders and riders"
                 />
               </Suspense>
-              <p className="small muted">Tap a pin to open its order. Faded riders have not sent a location for over 2 minutes.</p>
-            </div>
-            <div className="live-lists">
-              {board.orders.length ? (
-                <ul className="live-orders">
-                  {board.orders.map((order) => (
-                    <LiveOrderCard key={order.id} order={order} now={now} />
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState title="No orders in progress" text="New orders appear here the moment they are placed." />
-              )}
-              <h3 className="live-subtitle">Riders online</h3>
-              {board.riders.length ? (
-                <ul className="live-riders">
-                  {board.riders.map((rider) => (
-                    <li key={rider.id} className={isStale(rider, now) ? 'stale' : ''}>
-                      <span>
-                        <strong>{rider.name}</strong>
-                        <span className="muted small block">
-                          {rider.status === 'break'
-                            ? 'On a break'
-                            : rider.status === 'offline'
-                              ? 'Offline'
-                              : rider.orderIds.length
-                                ? `Carrying ${plural(rider.orderIds.length, 'order')}`
-                                : 'Free'}
-                          {rider.locationUpdatedAt ? `, location ${freshness(rider.locationUpdatedAt, now)}` : ', no location yet'}
-                        </span>
-                      </span>
-                      {rider.phone && (
-                        <a className="call-link small" href={`tel:${rider.phone}`} aria-label={`Call ${rider.name}`}>
-                          <Phone size={14} aria-hidden="true" /> {rider.phone}
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted">No riders are online.</p>
-              )}
-            </div>
+              <p className="small muted">
+                The circle is the delivery zone. Tap a pin to open its order. Faded riders are offline or have not sent a location for over 2 minutes:
+                the pin shows where they were last.
+              </p>
+            </section>
+            {assigning && (
+              <AssignRiderDialog
+                orderId={assigning.id}
+                orderNo={assigning.orderNo}
+                currentRiderId={assigning.rider?.id ?? null}
+                onClose={() => setAssigning(null)}
+                onDone={refresh}
+              />
+            )}
           </div>
-        )}
-      </Loadable>
-    </section>
+        );
+      }}
+    </Loadable>
   );
 }
 
-function LiveOrderCard({ order, now }: { order: LiveOrder; now: number }) {
+function LiveOrderCard({ order, onAssign }: { order: LiveOrder; onAssign: () => void }) {
   const step = latestStep(order);
   const rider = order.rider;
   return (
     <li className={`live-order tone-${orderTone(order.status, Boolean(order.rider))} ${order.warning ? 'attention' : ''}`}>
       <Link to={`/admin/orders/${order.id}`} className="live-order-link">
         <span className="live-order-top">
-          <strong>#{order.id}</strong>
+          <strong>#{order.orderNo}</strong>
           <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
           <span className="muted small">
             {step.label} at {formatTime(step.at)}
@@ -182,25 +206,24 @@ function LiveOrderCard({ order, now }: { order: LiveOrder; now: number }) {
           </span>
         )}
       </Link>
-      {rider ? (
-        <span className="live-order-rider small">
-          <span>
-            Rider <strong>{rider.name}</strong>
-            {rider.locationUpdatedAt ? `, location ${freshness(rider.locationUpdatedAt, now)}` : ''}
-          </span>
-          {rider.phone && (
-            <a className="call-link" href={`tel:${rider.phone}`} aria-label={`Call ${rider.name}`}>
-              <Phone size={14} aria-hidden="true" /> {rider.phone}
-            </a>
+      <span className="live-order-rider small">
+        <span>
+          {rider ? (
+            <>
+              Rider <strong>{rider.name}</strong>
+            </>
+          ) : order.status === 'placed' ? (
+            'Waiting for the restaurant to accept'
+          ) : (
+            'No rider yet'
           )}
         </span>
-      ) : (
-        order.status !== 'placed' && (
-          <Link className="small" to={`/admin/orders/${order.id}`}>
-            Assign a rider
-          </Link>
-        )
-      )}
+        {order.status !== 'placed' && order.status !== 'picked_up' && (
+          <Button size="sm" variant={rider ? 'secondary' : 'primary'} icon={<UserRoundCog size={15} />} onClick={onAssign}>
+            {rider ? 'Change rider' : 'Assign'}
+          </Button>
+        )}
+      </span>
     </li>
   );
 }

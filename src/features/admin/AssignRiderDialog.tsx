@@ -1,31 +1,27 @@
-// Choose the rider for an order: available riders, nearest to the restaurant first,
-// with a search by name. Used on the order page and in the orders list.
+// Choose the rider for an order: every rider, one per line, the nearest who is online first, with
+// their orders, phone and location. Used on the dashboard, the order page and the orders list.
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Phone, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { LIMITS } from '../../../shared/constants.ts';
 import type { RiderChoice } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { Button } from '../../components/ui/Button.tsx';
-import { Badge, EmptyState, Loadable } from '../../components/ui/Feedback.tsx';
-import { FormError, Switch, TextField } from '../../components/ui/Form.tsx';
+import { EmptyState, Loadable } from '../../components/ui/Feedback.tsx';
+import { FormError, TextField } from '../../components/ui/Form.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
-import { formatDistance, freshness, plural } from '../../lib/format.ts';
+import { plural } from '../../lib/format.ts';
 import { useToast } from '../../state/toast.tsx';
-
-const STATUS_TEXT = {
-  online: 'Online',
-  break: 'On a break',
-  offline: 'Offline',
-} as const;
+import { RIDER_STATUS, RiderFacts } from './RiderFacts.tsx';
 
 export function AssignRiderDialog({
   orderId,
+  orderNo,
   currentRiderId,
   onClose,
   onDone,
 }: {
   orderId: number;
+  orderNo: string;
   currentRiderId: number | null;
   onClose: () => void;
   onDone: () => Promise<unknown>;
@@ -33,7 +29,6 @@ export function AssignRiderDialog({
   const toast = useToast();
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
-  const [showAll, setShowAll] = useState(false);
   const changing = currentRiderId !== null;
   const riders = useQuery({
     queryKey: ['admin-order-riders', orderId],
@@ -50,7 +45,7 @@ export function AssignRiderDialog({
   });
 
   return (
-    <Modal title={changing ? `Change the rider of order #${orderId}` : `Assign a rider to order #${orderId}`} onClose={onClose} size="lg">
+    <Modal title={changing ? `Change the rider of order #${orderNo}` : `Assign a rider to order #${orderNo}`} onClose={onClose} size="lg">
       <div className="stack">
         {changing && (
           <TextField
@@ -69,21 +64,21 @@ export function AssignRiderDialog({
             <span className="sr-only">Find a rider by name</span>
             <input type="search" autoFocus placeholder="Type a rider's name" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <Switch label="Show riders who are offline or on a break" checked={showAll} onChange={setShowAll} />
         </div>
         <FormError message={assign.isError ? errorMessage(assign.error) : null} />
         <Loadable query={riders}>
           {({ riders: all }) => {
-            if (!all.length) return <EmptyState title="No riders yet" text="Riders appear here once they sign up and you approve them under Riders." />;
+            if (!all.length)
+              return <EmptyState title="No riders yet" text="Riders appear here once they sign up and you approve them under Riders." />;
             const words = search.trim().toLowerCase();
-            const list = all.filter(
-              (r) => (showAll || r.status === 'online' || r.id === currentRiderId) && (!words || r.name.toLowerCase().includes(words) || (r.phone ?? '').includes(words)),
-            );
+            const list = all.filter((r) => !words || r.name.toLowerCase().includes(words) || (r.phone ?? '').includes(words));
             const available = all.filter((r) => r.status === 'online').length;
             return (
               <>
                 <p className="muted small">
-                  {available ? `${plural(available, 'rider')} available now, nearest to the restaurant first.` : 'No rider is online right now.'}
+                  {available
+                    ? `${plural(available, 'rider')} online of ${all.length}. The nearest to the restaurant comes first.`
+                    : 'No rider is online right now, so nobody can be assigned.'}
                 </p>
                 {list.length ? (
                   <ul className="rider-choices">
@@ -98,10 +93,7 @@ export function AssignRiderDialog({
                     ))}
                   </ul>
                 ) : (
-                  <EmptyState
-                    title={words ? `No rider called "${search.trim()}"` : 'No rider is available'}
-                    text={showAll ? 'Try another name.' : 'Turn on "Show riders who are offline or on a break" to see everyone.'}
-                  />
+                  <EmptyState title={`No rider called "${search.trim()}"`} text="Try another name or phone number." />
                 )}
               </>
             );
@@ -113,31 +105,12 @@ export function AssignRiderDialog({
 }
 
 function RiderRow({ rider, current, busy, onAssign }: { rider: RiderChoice; current: boolean; busy: boolean; onAssign: () => void }) {
-  const stale = !rider.locationUpdatedAt || Date.now() - Date.parse(rider.locationUpdatedAt) > LIMITS.riderLocationMaxAgeSeconds * 1000;
   const blocked = rider.status !== 'online';
   return (
     <li className={`rider-choice ${blocked ? 'blocked' : ''}`}>
-      <div className="rider-choice-main">
-        <strong>
-          {rider.name} {current && <Badge>Current rider</Badge>}
-        </strong>
-        <span className="small">
-          <span className={`dot status-${rider.status}`} aria-hidden="true" /> {STATUS_TEXT[rider.status]}
-          {rider.activeOrders > 0 ? `, carrying ${plural(rider.activeOrders, 'order')}` : rider.status === 'online' ? ', free' : ''}
-        </span>
-        <span className="muted small">
-          {rider.distanceKm !== null ? `${formatDistance(rider.distanceKm)} from the restaurant` : 'Location not known'}
-          {rider.locationUpdatedAt ? `, updated ${freshness(rider.locationUpdatedAt)}` : ''}
-          {rider.status === 'online' && stale ? ' (old location)' : ''}
-        </span>
-        {rider.phone && (
-          <a className="small call-link" href={`tel:${rider.phone}`}>
-            <Phone size={13} aria-hidden="true" /> {rider.phone}
-          </a>
-        )}
-      </div>
+      <RiderFacts rider={rider} fromRestaurant={rider.distanceKm} current={current} />
       <Button size="sm" disabled={blocked || current} loading={busy} onClick={onAssign}>
-        {current ? 'Assigned' : blocked ? STATUS_TEXT[rider.status] : 'Assign'}
+        {current ? 'Assigned' : blocked ? RIDER_STATUS[rider.status] : 'Assign'}
       </Button>
     </li>
   );

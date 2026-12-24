@@ -96,7 +96,7 @@ export default function OwnerSalesPage() {
                       <dd>{money(t.platformFees)}</dd>
                     </div>
                     <div>
-                      <dt>Coupon discounts</dt>
+                      <dt>Coupons and points</dt>
                       <dd>{money(-t.discounts)}</dd>
                     </div>
                     <div>
@@ -117,7 +117,7 @@ export default function OwnerSalesPage() {
                       <dd>{money(t.itemSales)}</dd>
                     </div>
                     <div>
-                      <dt>Coupon discounts</dt>
+                      <dt>Coupons and points</dt>
                       <dd>{money(-t.discounts)}</dd>
                     </div>
                     <div>

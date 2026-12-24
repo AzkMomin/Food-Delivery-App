@@ -21,12 +21,15 @@ export interface PersonValues {
 export function AddPersonDialog({
   title,
   vehicle = false,
+  phoneOnly = false,
   extra,
   onSave,
   onClose,
 }: {
   title: string;
   vehicle?: boolean;
+  /** Customers and riders log in with their phone number and an OTP: no email or password. */
+  phoneOnly?: boolean;
   extra?: ReactNode;
   onSave: (values: PersonValues) => Promise<unknown>;
   onClose: () => void;
@@ -70,13 +73,19 @@ export function AddPersonDialog({
         {extra}
         <TextField label={t('Full name')} autoComplete="off" data-autofocus {...bind('name')} />
         <TextField label={t('Mobile number')} type="tel" inputMode="tel" autoComplete="off" {...bind('phone')} />
-        <TextField label={t('Email')} type="email" autoComplete="off" {...bind('email')} />
-        <PasswordField
-          label={t('Temporary password')}
-          autoComplete="new-password"
-          hint={t('At least 8 characters. Ask them to change it.')}
-          {...bind('password')}
-        />
+        {phoneOnly ? (
+          <p className="muted small">They log in with this number and an OTP. No password is needed.</p>
+        ) : (
+          <>
+            <TextField label={t('Email')} type="email" autoComplete="off" {...bind('email')} />
+            <PasswordField
+              label={t('Temporary password')}
+              autoComplete="new-password"
+              hint={t('At least 8 characters. Ask them to change it.')}
+              {...bind('password')}
+            />
+          </>
+        )}
         {vehicle && (
           <>
             <SelectField

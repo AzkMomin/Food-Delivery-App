@@ -11,7 +11,7 @@ import {
 import type { Address, AdminOverview, AdminUser, CustomerDetail, Review } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import { conflict, forbidden, notFound } from '../lib/errors.ts';
-import { idParam, readJson, readQuery, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
+import { idParam, readJson, readQuery, zEmail, zId, zMobile, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
 import { assertMayChangeAccount, assertMayCreateAccounts, currentUser, requireRole } from '../middleware/auth.ts';
 import { couponSchema, saveCoupon, toCoupon, type CouponRow } from '../services/coupons.ts';
 import {
@@ -25,7 +25,8 @@ import {
   type Viewer,
 } from '../services/orders.ts';
 import { hiddenRestaurantIds, setHiddenRestaurants } from '../services/hiddenRestaurants.ts';
-import { notifyCustomer } from '../services/orderNotices.ts';
+import { notifyCustomer, ringRider } from '../services/orderNotices.ts';
+import { findUserByPhone } from '../services/otp.ts';
 import { today } from '../services/reports.ts';
 import {
   createRestaurant,
@@ -36,6 +37,7 @@ import {
   updateRestaurant,
   type ManagedRow,
 } from '../services/restaurants.ts';
+import { rewardsOf } from '../services/rewards.ts';
 import { updateRestaurantRating } from '../services/reviews.ts';
 import { getSettings } from '../services/settings.ts';
 import { getPreferences } from '../services/suggestions.ts';
@@ -95,8 +97,10 @@ adminRoutes.get('/orders', async (c) => {
   else if (status !== 'all') conditions.push(`o.status = ${add(status)}`);
   if (q) {
     const number = q.replace(/^#/, '');
-    if (/^\d{1,9}$/.test(number)) {
-      conditions.push(`(o.id = ${add(Number(number))} OR c.phone LIKE ${add(likePattern(number))})`);
+    if (/^[\d-]+$/.test(number)) {
+      // The whole order number, or any part of it such as today's date.
+      const like = add(likePattern(number));
+      conditions.push(`(o.order_no LIKE ${like} OR c.phone LIKE ${like})`);
     } else {
       const like = add(likePattern(q));
       conditions.push(`(c.name ILIKE ${like} OR r.name ILIKE ${like} OR rd.name ILIKE ${like})`);
@@ -130,6 +134,7 @@ adminRoutes.post('/orders/:id/status', async (c) => {
     reason,
   });
   if (status === 'accepted' || status === 'picked_up' || status === 'delivered') await notifyCustomer(c.var.db, c.var.env, orderId, status);
+  if (status === 'ready') await ringRider(c.var.db, c.var.env, orderId, 'ready');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
@@ -140,7 +145,10 @@ adminRoutes.post('/orders/:id/assign', async (c) => {
   const orderId = idParam(c);
   const { riderId, reason } = await readJson(c, z.object({ riderId: zId.nullable(), reason: zOptionalText('Reason', 200) }));
   await assignRider(c.var.db, orderId, riderId, viewer(c), reason);
-  if (riderId) await notifyCustomer(c.var.db, c.var.env, orderId, 'rider_assigned');
+  if (riderId) {
+    await ringRider(c.var.db, c.var.env, orderId, 'new');
+    await notifyCustomer(c.var.db, c.var.env, orderId, 'rider_assigned');
+  }
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
@@ -209,9 +217,10 @@ adminRoutes.post('/users', async (c) => {
       .object({
         role: z.enum(['customer', 'rider']),
         name: zName,
-        email: zEmail,
-        phone: zPhone,
-        password: zPassword,
+        phone: zMobile,
+        // People log in with their phone number and an OTP, so these are not needed.
+        email: zEmail.optional(),
+        password: zPassword.optional(),
         vehicleType: z.enum(VEHICLE_TYPES).default('motorbike'),
         vehicleNumber: zOptionalText('Vehicle number', 20),
       })
@@ -221,6 +230,8 @@ adminRoutes.post('/users', async (c) => {
       }),
   );
   const user = await c.var.db.transaction(async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`signup:${input.role}:${input.phone}`]);
+    if (await findUserByPhone(tx, input.role, input.phone)) throw conflict(`This phone number already has a ${input.role} account.`, 'phone_taken');
     const created = await createUser(tx, input);
     if (input.role === 'rider') {
       await tx.query('INSERT INTO rider_profiles (user_id, vehicle_type, vehicle_number) VALUES ($1, $2, $3)', [
@@ -289,6 +300,7 @@ adminRoutes.get('/customers/:id', async (c) => {
      GROUP BY r.id, r.name ORDER BY COUNT(*) DESC, r.name LIMIT 3`,
     [user.id],
   );
+  const [friend] = await db.query<{ name: string }>('SELECT f.name FROM users u JOIN users f ON f.id = u.referred_by WHERE u.id = $1', [user.id]);
   const customer: CustomerDetail = {
     user,
     preferences: await getPreferences(db, user.id),
@@ -298,6 +310,8 @@ adminRoutes.get('/customers/:id', async (c) => {
     ),
     orders: { total: orders!.total, delivered: orders!.delivered, cancelled: orders!.cancelled, lastAt: iso(orders!.last_at) },
     favouriteRestaurants: favourites.map((r) => r.name),
+    rewards: await rewardsOf(db, user.id, await getSettings(db)),
+    referredBy: friend?.name ?? null,
   };
   return c.json({ customer });
 });
@@ -424,6 +438,7 @@ adminRoutes.get('/reviews', async (c) => {
   const rows = await c.var.db.query<{
     id: number;
     order_id: number;
+    order_no: string;
     rating: number;
     rider_rating: number | null;
     comment: string;
@@ -432,13 +447,14 @@ adminRoutes.get('/reviews', async (c) => {
     is_hidden: boolean;
     created_at: Date;
   }>(
-    `SELECT v.id, v.order_id, v.rating, v.rider_rating, v.comment, u.name, r.name AS restaurant, v.is_hidden, v.created_at
-     FROM reviews v JOIN users u ON u.id = v.customer_id JOIN restaurants r ON r.id = v.restaurant_id
+    `SELECT v.id, v.order_id, o.order_no, v.rating, v.rider_rating, v.comment, u.name, r.name AS restaurant, v.is_hidden, v.created_at
+     FROM reviews v JOIN users u ON u.id = v.customer_id JOIN restaurants r ON r.id = v.restaurant_id JOIN orders o ON o.id = v.order_id
      ORDER BY v.id DESC LIMIT 100`,
   );
   const reviews: Review[] = rows.map((row) => ({
     id: row.id,
     orderId: row.order_id,
+    orderNo: row.order_no,
     rating: row.rating,
     riderRating: row.rider_rating,
     comment: row.comment,

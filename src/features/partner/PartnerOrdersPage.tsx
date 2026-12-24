@@ -1,29 +1,27 @@
 // Live order board for the kitchen.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, Phone } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { OrderStatus } from '../../../shared/constants.ts';
-import type { OrderDetail, OrderListItem, Page } from '../../../shared/types.ts';
+import type { OrderDetail } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { Button } from '../../components/ui/Button.tsx';
+import { AlertSwitch } from '../../components/ui/AlertSwitch.tsx';
 import { EmptyState, Loadable, OrderStatusBadge } from '../../components/ui/Feedback.tsx';
 import { FormError, Switch, TextField } from '../../components/ui/Form.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { PageHeader, Pagination, Segmented } from '../../components/ui/Misc.tsx';
 import { formatDateTime, minutesSince, timeAgo } from '../../lib/format.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
-import { playChime, unlockSound } from '../../lib/sound.ts';
-import { readStored, writeStored } from '../../lib/storage.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
+import { toggleSound, usePartnerBoard, useSoundOn, type Board } from './partnerAlerts.tsx';
 import { PartnerPending } from './PendingNotice.tsx';
 import { PARTNER_KEY, usePartnerRestaurant, type PartnerRestaurant } from './usePartnerRestaurant.ts';
 import { orderTone } from '../../lib/orderTone.ts';
 import { t } from '../../lib/i18n.ts';
-
-type Board = Page<OrderListItem> & { details: OrderDetail[] };
 
 // `tab` is the shorter name used by the tabs on small screens.
 const COLUMNS: { key: 'new' | 'cooking' | 'ready'; title: string; tab: string; statuses: OrderStatus[] }[] = [
@@ -81,44 +79,10 @@ function Orders() {
           ]}
         />
       </div>
+      <AlertSwitch />
       {view === 'live' ? <LiveBoard /> : <PastOrders />}
     </div>
   );
-}
-
-/** Chimes when a new order arrives. */
-function useNewOrderAlert(orders: OrderDetail[] | undefined) {
-  const toast = useToast();
-  const known = useRef<Set<number> | null>(null);
-  const [soundOn, setSoundOn] = useState(() => readStored('partner.sound', true));
-
-  useEffect(() => {
-    if (!orders) return;
-    const placed = orders.filter((o) => o.status === 'placed').map((o) => o.id);
-    if (known.current && placed.some((id) => !known.current!.has(id))) {
-      if (soundOn) playChime();
-      toast.info(t('New order received'));
-    }
-    known.current = new Set([...(known.current ?? []), ...placed]);
-  }, [orders]);
-
-  // Browsers allow sound only after the first tap on the page.
-  useEffect(() => {
-    const unlock = () => unlockSound();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    return () => window.removeEventListener('pointerdown', unlock);
-  }, []);
-
-  function toggle() {
-    const next = !soundOn;
-    setSoundOn(next);
-    writeStored('partner.sound', next);
-    if (next) {
-      unlockSound();
-      setTimeout(playChime, 100);
-    }
-  }
-  return { soundOn, toggle };
 }
 
 function LiveBoard() {
@@ -128,13 +92,8 @@ function LiveBoard() {
   const [picked, setPicked] = useState<(typeof COLUMNS)[number]['key'] | null>(null);
   const [asking, setAsking] = useState<{ order: OrderDetail; status: 'rejected' | 'cancelled' } | null>(null);
   const now = useNow(30_000);
-  const query = useQuery({
-    queryKey: ['partner-orders', 'active'],
-    queryFn: () => api.get<Board>('/partner/orders?scope=active'),
-    refetchInterval: 8000,
-    refetchIntervalInBackground: true, // keep chiming even when another tab is in front
-  });
-  const alerts = useNewOrderAlert(query.data?.details);
+  const query = usePartnerBoard();
+  const soundOn = useSoundOn();
 
   const refresh = () => client.invalidateQueries({ queryKey: ['partner-orders'] });
   const change = useMutation({
@@ -200,8 +159,8 @@ function LiveBoard() {
                 onChange={setPicked}
                 options={COLUMNS.map((c) => ({ value: c.key, label: c.tab, count: inColumn(c.statuses).length }))}
               />
-              <Button variant="ghost" size="sm" icon={alerts.soundOn ? <Bell size={16} /> : <BellOff size={16} />} onClick={alerts.toggle}>
-                {alerts.soundOn ? t('Sound on') : t('Sound off')}
+              <Button variant="ghost" size="sm" icon={soundOn ? <Bell size={16} /> : <BellOff size={16} />} onClick={toggleSound}>
+                {soundOn ? t('Sound on') : t('Sound off')}
               </Button>
             </div>
             <div className="board">
@@ -224,7 +183,7 @@ function LiveBoard() {
             </div>
             {asking && (
               <ConfirmDialog
-                title={asking.status === 'rejected' ? t('Reject order #{0}?', asking.order.id) : t('Cancel order #{0}?', asking.order.id)}
+                title={asking.status === 'rejected' ? t('Reject order #{0}?', asking.order.orderNo) : t('Cancel order #{0}?', asking.order.orderNo)}
                 message={t('The customer will see your reason.')}
                 reasonLabel={t('Reason')}
                 confirmLabel={asking.status === 'rejected' ? t('Reject order') : t('Cancel order')}
@@ -251,7 +210,7 @@ function Ticket({ order, now, children }: { order: OrderDetail; now: number; chi
       className={`ticket-card tone-${orderTone(order.status, Boolean(order.rider))} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}
     >
       <header>
-        <strong>#{order.id}</strong>
+        <strong>#{order.orderNo}</strong>
         <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
         <span className="muted small">{timeAgo(order.placedAt, now)}</span>
       </header>
@@ -307,16 +266,22 @@ function HandoverWithRiderCode({ order }: { order: OrderDetail }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const handover = useMutation({
-    mutationFn: () => api.post(`/partner/orders/${order.id}/handover`, { code }),
+    mutationFn: () => api.post(`/partner/orders/${order.id}/handover`, order.needsCodes ? { code } : {}),
     onSuccess: async () => {
-      toast.success(t('Order #{0} handed over to the rider', order.id));
+      toast.success(t('Order #{0} handed over to the rider', order.orderNo));
       await client.invalidateQueries({ queryKey: ['partner-orders'] });
     },
+    onError: (error) => !order.needsCodes && toast.error(errorMessage(error)),
   });
   if (!open) {
     return (
-      <button type="button" className="link-button small" onClick={() => setOpen(true)}>
-        {t("Rider cannot type the code? Enter the rider's code")}
+      <button
+        type="button"
+        className="link-button small"
+        disabled={handover.isPending}
+        onClick={() => (order.needsCodes ? setOpen(true) : handover.mutate())}
+      >
+        {order.needsCodes ? t("Rider cannot type the code? Enter the rider's code") : t('Food given to the rider')}
       </button>
     );
   }
@@ -372,7 +337,9 @@ function PastOrders() {
               <tbody>
                 {items.map((order) => (
                   <tr key={order.id}>
-                    <td data-label="Order">#{order.id}</td>
+                    <td data-label="Order" className="nowrap">
+                      #{order.orderNo}
+                    </td>
                     <td data-label="Date" className="nowrap">
                       {formatDateTime(order.placedAt)}
                     </td>

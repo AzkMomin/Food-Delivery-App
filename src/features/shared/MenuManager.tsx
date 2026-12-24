@@ -101,8 +101,13 @@ export function MenuManager({ base, pureVeg }: { base: string; pureVeg: boolean 
                         <VegMark veg={item.isVeg} /> {item.name}
                       </strong>
                       <span className="muted">
-                        {money(item.price)}
-                        {item.optionGroups.length > 0 && `, ${t('with choices')}`}
+                        {item.optionGroups.some((g) => g.isSize)
+                          ? item.optionGroups
+                              .find((g) => g.isSize)!
+                              .choices.map((c) => `${c.name} ${money(item.price + c.price)}`)
+                              .join(', ')
+                          : money(item.price)}
+                        {item.optionGroups.some((g) => !g.isSize) && `, ${t('with choices')}`}
                       </span>
                       {item.isBestseller && <Badge tone="amber">{t('Bestseller')}</Badge>}
                     </div>

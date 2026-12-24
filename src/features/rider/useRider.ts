@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RiderStatus } from '../../../shared/constants.ts';
-import type { RiderProfile } from '../../../shared/types.ts';
+import type { RiderPing, RiderProfile } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { round } from '../../lib/geo.ts';
 import { APP_KIND } from '../../lib/platform.ts';
 import { useToast } from '../../state/toast.tsx';
 import { t } from '../../lib/i18n.ts';
+import { noticeOrders } from './riderAlerts.tsx';
 
 export const RIDER_KEY = ['rider-me'];
 
@@ -60,18 +61,31 @@ export function useRiderLocation(online: boolean, enabled = true) {
   const last = useRef<Position | null>(null);
   const lastFixAt = useRef(0);
   const lastSentAt = useRef(0);
+  const lastOrders = useRef<string | null>(null);
+  const client = useQueryClient();
   const onlineRef = useRef(online);
   onlineRef.current = online;
 
-  const send = useCallback((force = false) => {
-    if (!onlineRef.current || !last.current) return;
-    if (!force && Date.now() - lastSentAt.current < SEND_EVERY_MS) return;
-    lastSentAt.current = Date.now();
-    const sent = NATIVE ? native().then((m) => m.postLocation(last.current!)) : api.post('/rider/location', last.current);
-    sent.catch(() => {
-      lastSentAt.current = 0; // try again with the next position
-    });
-  }, []);
+  const send = useCallback(
+    (force = false) => {
+      if (!onlineRef.current || !last.current) return;
+      if (!force && Date.now() - lastSentAt.current < SEND_EVERY_MS) return;
+      lastSentAt.current = Date.now();
+      const sent = NATIVE ? native().then((m) => m.postLocation(last.current!)) : api.post<{ orders?: RiderPing[] }>('/rider/location', last.current);
+      sent
+        .then(({ orders = [] }) => {
+          // The answer lists this rider's orders: ring for a new or ready one, and refresh the screen if something changed.
+          noticeOrders(orders);
+          const now = orders.map((o) => `${o.id}:${o.status}`).join();
+          if (lastOrders.current !== null && lastOrders.current !== now) void client.invalidateQueries({ queryKey: ['rider-active'] });
+          lastOrders.current = now;
+        })
+        .catch(() => {
+          lastSentAt.current = 0; // try again with the next position
+        });
+    },
+    [client],
+  );
 
   // Inside the Rider app: the phone's location service, which keeps running
   // while the phone is locked as long as the rider is online.

@@ -201,7 +201,7 @@ function Menu({ restaurant }: { restaurant: RestaurantDetail }) {
                         {item.spice && <Badge tone={item.spice === 'hot' ? 'red' : 'grey'}>{t(SPICE_LABELS[item.spice])}</Badge>}
                       </div>
                       <h3>{item.name}</h3>
-                      <p className="price">{money(item.price)}</p>
+                      <p className="price">{item.optionGroups.some((g) => g.isSize) ? t('From {0}', money(item.price)) : money(item.price)}</p>
                       {item.description && <p className="muted">{item.description}</p>}
                     </div>
                     <div className="dish-media">

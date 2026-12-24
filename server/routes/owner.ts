@@ -136,6 +136,7 @@ ownerRoutes.post('/test-data/clear', async (c) => {
   await c.var.db.transaction(async (tx) => {
     await tx.exec(`
       DELETE FROM orders;
+      DELETE FROM order_counters;
       DELETE FROM ledger_entries;
       DELETE FROM coupons;
       DELETE FROM restaurants;

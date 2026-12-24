@@ -17,6 +17,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { AuthProvider, ME_KEY } from "./state/auth.tsx";
 import { CartProvider } from "./state/cart.tsx";
 import { ConfigProvider } from "./state/config.tsx";
+import { rememberFriendCode } from "./lib/friendCode.ts";
 import { loadSession } from "./lib/session.ts";
 import { ToastProvider } from "./state/toast.tsx";
 import "./styles/index.css";
@@ -43,6 +44,8 @@ const client: QueryClient = new QueryClient({
     },
   },
 });
+
+rememberFriendCode();
 
 // The phone apps read their saved login first.
 void loadSession().then(() =>

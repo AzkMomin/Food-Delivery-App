@@ -8,6 +8,7 @@ import { LocationField } from '../../components/map/LocationField.tsx';
 import { Button } from '../../components/ui/Button.tsx';
 import { FormError, SelectField, TextField } from '../../components/ui/Form.tsx';
 import { changeLanguage, currentLanguage, t } from '../../lib/i18n.ts';
+import { clearFriendCode, savedFriendCode } from '../../lib/friendCode.ts';
 import { useCustomerLocation } from '../../state/customerLocation.tsx';
 import { DietPicker, TastePicker } from '../customer/TastePickers.tsx';
 import { CuisinePicker } from '../shared/CuisinePicker.tsx';
@@ -41,6 +42,7 @@ export function NewAccount({ role, next, signup, onRestart, onEnter }: Props) {
       api.post<{ user: SessionUser }>(PATHS[role], { ...values, ticket: signup.ticket, language: currentLanguage() }),
     onSuccess: ({ user }) => {
       clearSignup();
+      clearFriendCode();
       // Customers are asked once about meal-time suggestions, then see the food.
       onEnter(user, role === 'customer' ? `/welcome?step=alerts${next ? `&next=${encodeURIComponent(next)}` : ''}` : undefined);
     },
@@ -90,10 +92,12 @@ export function NewAccount({ role, next, signup, onRestart, onEnter }: Props) {
 function CustomerForm({ pending, errors, problem, onSubmit }: FormProps) {
   const [step, setStep] = useState<'name' | 'diet' | 'taste'>('name');
   const [name, setName] = useState('');
+  const [friendCode, setFriendCode] = useState(savedFriendCode);
   const [diet, setDiet] = useState<Diet[]>([]);
   const [tastes, setTastes] = useState<Taste[]>([]);
-  // A refused name has to be fixed on the first question.
-  const shown = errors.name ? 'name' : step;
+  // A refused name or friend code has to be fixed on the first question.
+  const again = Boolean(errors.name || errors.friendCode);
+  const shown = again ? 'name' : step;
 
   if (shown === 'name') {
     return (
@@ -104,7 +108,7 @@ function CustomerForm({ pending, errors, problem, onSubmit }: FormProps) {
           onSubmit={(e) => {
             e.preventDefault();
             if (name.trim().length < 2) return;
-            if (errors.name) onSubmit({ name, diet, tastes });
+            if (again) onSubmit({ name, diet, tastes, friendCode });
             else setStep('diet');
           }}
         >
@@ -116,6 +120,16 @@ function CustomerForm({ pending, errors, problem, onSubmit }: FormProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             error={errors.name}
+          />
+          <TextField
+            label={t("Friend's code")}
+            optional
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={12}
+            value={friendCode}
+            onChange={(e) => setFriendCode(e.target.value.toUpperCase())}
+            error={errors.friendCode}
           />
           <Button type="submit" size="lg" block loading={pending} disabled={name.trim().length < 2}>
             {t('Continue')}
@@ -139,7 +153,7 @@ function CustomerForm({ pending, errors, problem, onSubmit }: FormProps) {
     <AuthShell title={t('What makes you say wahh?')} intro={t('Pick every taste you love. Restaurants that match will show first.')}>
       <TastePicker value={tastes} onChange={setTastes} />
       {problem}
-      <Button size="lg" block loading={pending} onClick={() => onSubmit({ name, diet, tastes })}>
+      <Button size="lg" block loading={pending} onClick={() => onSubmit({ name, diet, tastes, friendCode })}>
         {tastes.length ? t('Continue') : t('Skip for now')}
       </Button>
       <BackButton onClick={() => setStep('diet')} />

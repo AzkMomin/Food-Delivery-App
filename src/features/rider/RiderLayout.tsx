@@ -9,6 +9,7 @@ import { EmptyState, PageSpinner } from '../../components/ui/Feedback.tsx';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { LocationGate } from './LocationGate.tsx';
+import { RiderAlert } from './riderAlerts.tsx';
 import { useRiderLocation, useRiderProfile } from './useRider.ts';
 import { t } from '../../lib/i18n.ts';
 
@@ -58,6 +59,7 @@ export default function RiderLayout() {
           </Suspense>
         )}
       </main>
+      {!pending && <RiderAlert />}
       <nav className="tabbar" aria-label={t('Main')}>
         {LINKS.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end}>

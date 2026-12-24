@@ -1311,9 +1311,19 @@ ol.location-steps.single {
   animation: ring-shake 1.25s ease-in-out infinite;
 }
 @keyframes ring-shake {
-  0%, 50%, 100% { transform: rotate(0); }
-  10%, 30% { transform: rotate(-14deg); }
-  20%, 40% { transform: rotate(14deg); }
+  0%,
+  50%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30% {
+    transform: rotate(-14deg);
+  }
+  20%,
+  40% {
+    transform: rotate(14deg);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .incoming-bell {
@@ -1400,4 +1410,63 @@ ol.location-steps.single {
     grid-template-columns: 1fr;
     gap: 0;
   }
+}
+
+/* One rider in a line: name and status, orders, phone and location */
+.rider-facts {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+}
+.rider-facts-name,
+.rider-facts-contact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.rider-facts .location-link {
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.rider-facts .location-link svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.live-riders .rider-facts {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+.live-riders .rider-facts-contact {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.live-riders .rider-line.blocked {
+  opacity: 0.7;
+}
+.old-location {
+  color: var(--danger-text);
+}
+@media (max-width: 640px) {
+  .rider-choice .rider-facts {
+    grid-template-columns: 1fr;
+  }
+}
+.map-zone {
+  font-weight: 700;
+}
+.alert-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.size-title {
+  flex: 1;
+  margin: 0;
 }

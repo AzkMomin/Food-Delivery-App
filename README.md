@@ -13,7 +13,7 @@ it later, see [Change the name and logo](#change-the-name-and-logo).
 | --- | --- | --- | --- |
 | Customer | `/` | Browse, search, order, track, rate, reorder | Their own bills |
 | Restaurant partner | `/partner` | Accept orders, manage the menu, open or close | Only their own restaurant's sales |
-| Delivery rider | Rider app on Android, website on iPhone | Go online, get orders from an admin, pick up and deliver with 4-digit codes | Only their own earnings and cash |
+| Delivery rider | Rider app on Android, website on iPhone | Go online, get orders from an admin, pick up and deliver | Only their own earnings and cash |
 | Admin | `/admin` | Orders, restaurants, riders, customers, coupons, reviews | Single order bills, no totals or reports |
 | Owner | `/admin` and `/owner` | Everything an admin does, plus sales, payouts, staff, settings | Everything |
 
@@ -29,24 +29,34 @@ How to test and publish the apps: [mobile/README.md](mobile/README.md).
 ### How an order travels
 
 1. **Delivery area.** Orders are taken only for addresses inside the delivery area (Bhiwandi,
-   6 km from the centre at first; Owner > Settings > Delivery area). Restaurants must be
+   6 km from the centre at first; Owner > Settings > Bhiwandi zone). Restaurants must be
    inside it too. Customers must turn on location while using the app to order.
 2. **New customers** are asked for location, then veg / non-veg, then the tastes they love
    (hot and spicy, medium, mild, tangy, creamy, crispy, cheesy, sweet, healthy) and which
    meal-time suggestions they want. The home page and the notifications use these answers.
-3. **The restaurant accepts.** An admin assigns a rider (Admin > Overview shows every order in
-   progress, the riders online, their phone numbers and their location on a map). An admin
+3. **The restaurant accepts.** An admin assigns a rider (Admin > Overview starts with the orders in
+   progress and every rider: orders in hand, phone number and location; the map shows them in the zone). An admin
    can change the rider at any time, with a reason. Owners can let riders take orders
    themselves instead (Owner > Settings > Giving orders to riders).
-4. **Pickup code.** The restaurant's screen shows a 4-digit pickup code. The rider types it to
-   pick up. If that does not work, the restaurant types the rider's own code instead.
-5. **Delivery code.** The customer's app shows a 4-digit delivery code. The rider types it at
-   the door. If that does not work, the customer types the rider's code instead. Wrong codes
-   are counted, and after 5 wrong tries the code is locked for 15 minutes.
+4. **Pickup and delivery, cash orders.** The rider taps "I have picked up the food" and later
+   "Mark delivered", after collecting the cash. No codes.
+5. **Pickup and delivery, orders paid online** (once a payment gateway is added). The rider
+   types a 4-digit pickup code from the restaurant's screen, and a 4-digit delivery code from
+   the customer's app. If one does not work, the other side types the rider's own code. After
+   5 wrong tries the code is locked for 15 minutes. The rule is `needsCodes` in `shared/constants.ts`.
 6. **Times.** Every step is saved with its time: assigned, reached the restaurant, picked up,
    reached the customer, delivered, and how long each part took. Admins see them with the
    rider's path on the order page. The customer sees the rider on the map once the food is
    picked up.
+
+**Order numbers** look like `241226-211130-1`: the date, the time and the order's number that
+day. The last part starts again from 1 every day. The database gives the number.
+
+**Sizes.** Restaurants type the full price of each size (Regular 150, Large 250). Add-ons are extra.
+
+**Refer a friend.** Every customer has a code (Account). When the friend's first order is delivered,
+both get points; 1 point is worth 1 rupee off food, and the owner pays for it. Change the points in
+Owner > Settings > Refer a friend (0 turns it off).
 
 Riders can go online, take a break (new orders pause; only with no delivery in hand) or go
 offline. A rider cannot cancel or give back an order they took: they call support, and an
@@ -206,13 +216,15 @@ This is general information, not legal or tax advice.
 ## What is not included yet
 
 - **Online payment.** Orders are cash on delivery.
-- **SMS or email messages about orders.** Pickup and delivery codes are shown in the apps (and
-  in notifications). Only the login OTP can go by SMS. Restaurant and rider screens refresh by themselves and play a sound for new
-  orders, so they need to stay open.
+- **SMS or email messages about orders.** Codes and order news are shown in the apps and in
+  notifications. Only the login OTP can go by SMS.
 - **"Forgot password" by email.** An owner resets staff passwords.
-- **Push notifications for riders and restaurants.** New orders show up (with a sound) only
-  while their app or page is open. The rider app works only while location is on: without
-  it, the screens lock and the server refuses to go online, take, pick up or deliver orders.
+- **Ringing when the app is closed.** The Android Rider app rings for a new order and when the
+  food is ready while the rider is online; the Partner app rings for a new order while its "Taking
+  orders" notification shows. Both also ring on the website while the page is open, and
+  "Turn on alerts" sends a notification when it is not (on iPhone, add the site to the Home Screen
+  first). An app that was force-closed does not ring.
+- **Riders without location.** The rider app works only while location is on.
 - **Customer notifications** (meal-time suggestions, order accepted, rider on the way with the
   delivery code, delivered) work in Chrome on Android and computers, in the customer app, and
   on iPhone only when the site is added to the Home Screen (iOS 16.4 or later). Suggestions go

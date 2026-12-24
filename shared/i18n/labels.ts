@@ -57,6 +57,13 @@ export const NOTIFICATION_TEXTS = [
   '🌙 Late-night hunger{0}?',
   '{0} from {1}, {2}. {3}.',
   'Or try {0}.',
+  'New order #{0}',
+  'New order #{0} for you',
+  'Food is ready: order #{0}',
+  'Open the app to accept it.',
+  'Pick up at {0}.',
+  'Open the app to follow your order.',
+  '{0} has picked up your order.',
   '{0} accepted your order 👨‍🍳',
   'Your food is being prepared.',
   '{0} will deliver your order 🛵',
@@ -69,6 +76,10 @@ export const NOTIFICATION_TEXTS = [
 ];
 
 export const SERVER_MESSAGES = [
+  'This friend code is not correct.',
+  'You cannot use your own code.',
+  'A friend code works only once, before your first order.',
+  'The rider confirms the delivery of a cash order.',
   'Something went wrong. Please try again.',
   'Something went wrong on our side. Please try again.',
   'You do not have access to this.',

@@ -48,12 +48,12 @@ export default function AdminOrderPage() {
   const { id = '' } = useParams();
   const { settings } = useConfig();
   const orderId = Number(id) || 0;
-  usePageTitle(`Order #${orderId}`, settings.appName);
   const query = useQuery({
     queryKey: ['admin-order', orderId],
     queryFn: () => api.get<{ order: OrderDetail }>(`/admin/orders/${orderId}`),
-    refetchInterval: (q) => (q.state.data && isActiveStatus(q.state.data.order.status) ? 5000 : false),
+    refetchInterval: (q) => (q.state.data && isActiveStatus(q.state.data.order.status) ? 8000 : false),
   });
+  usePageTitle(`Order #${query.data?.order.orderNo ?? ''}`, settings.appName);
   if (query.error instanceof ApiError && query.error.status === 404) {
     return <EmptyState title="Order not found" action={<Link to="/admin/orders">All orders</Link>} />;
   }
@@ -152,7 +152,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
       </Link>
       <header className="admin-order-head">
         <div>
-          <h1>Order #{order.id}</h1>
+          <h1>Order #{order.orderNo}</h1>
           <p className="muted">
             Placed {formatDateTime(order.placedAt)}, {order.paymentMethod === 'cod' ? 'cash on delivery' : order.paymentMethod}
             {order.paymentStatus === 'paid' ? ', paid' : ''}
@@ -276,7 +276,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
             </div>
           </section>
 
-          {active && (
+          {active && order.needsCodes && (
             <section className="panel stack tight">
               <h2>Codes</h2>
               <p className="muted small">For helping on the phone. Each side should see only its own code in the app.</p>
@@ -317,7 +317,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
           {next.length > 0 && (
             <section className="panel stack tight">
               <h2>Admin actions</h2>
-              <p className="muted small">Pickup and delivery normally happen with codes. Mark them here only when the codes cannot be used.</p>
+              <p className="muted small">The restaurant and the rider normally do these steps. Mark them here only when they cannot.</p>
               <div className="row-actions wrap">
                 {next.map((status) => (
                   <Button
@@ -336,13 +336,13 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
         </aside>
       </div>
 
-      {assigning && <AssignRiderDialog orderId={order.id} currentRiderId={order.rider?.id ?? null} onClose={() => setAssigning(false)} onDone={refresh} />}
+      {assigning && <AssignRiderDialog orderId={order.id} orderNo={order.orderNo} currentRiderId={order.rider?.id ?? null} onClose={() => setAssigning(false)} onDone={refresh} />}
       {asking && (
         <ConfirmDialog
-          title={`${ACTION_LABELS[asking]} for order #${order.id}?`}
+          title={`${ACTION_LABELS[asking]} for order #${order.orderNo}?`}
           message={
             asking === 'delivered' || asking === 'picked_up'
-              ? 'Use this only when the codes cannot be used. Your reason is saved in the order history.'
+              ? 'Use this only when the rider cannot do it in the app. Your reason is saved in the order history.'
               : 'The customer will see your reason.'
           }
           reasonLabel="Reason"

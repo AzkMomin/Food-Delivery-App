@@ -54,6 +54,7 @@ export default function LiveMap({
   label = t('Delivery map'),
   className = '',
   center,
+  area,
 }: {
   points: MapPoint[];
   lines?: MapLine[];
@@ -62,6 +63,8 @@ export default function LiveMap({
   className?: string;
   /** Where to look when there is nothing to show yet. */
   center?: LatLng;
+  /** The delivery zone, drawn as a circle with its name. */
+  area?: LatLng & { km: number; name: string };
 }) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -89,6 +92,20 @@ export default function LiveMap({
     const group = layer.current;
     if (!instance || !group) return;
     group.clearLayers();
+    if (area && area.km > 0) {
+      const ring = L.circle([area.lat, area.lng], {
+        radius: area.km * 1000,
+        className: 'map-area',
+        weight: 2,
+        fillOpacity: 0.06,
+        interactive: false,
+      }).addTo(group);
+      // The name sits on the top edge, away from the pins.
+      L.tooltip({ permanent: true, direction: 'center', className: 'map-tag map-zone' })
+        .setLatLng([ring.getBounds().getNorth(), area.lng])
+        .setContent(escape(area.name))
+        .addTo(group);
+    }
     if (trail.length > 1) {
       L.polyline(
         trail.map((p) => [p.lat, p.lng] as [number, number]),
@@ -129,7 +146,15 @@ export default function LiveMap({
         });
       if (point.onClick) marker.on('click', point.onClick);
     }
-    const all = [...points, ...trail];
+    const all: LatLng[] = [...points, ...trail];
+    if (area && area.km > 0 && !fitted.current) {
+      // Start with the whole zone in view.
+      const zone = L.latLng(area.lat, area.lng).toBounds(area.km * 2000);
+      all.forEach((p) => zone.extend([p.lat, p.lng]));
+      instance.fitBounds(zone, { padding: [8, 8] });
+      fitted.current = true;
+      return;
+    }
     if (all.length > 1) {
       const bounds = L.latLngBounds(all.map((p) => [p.lat, p.lng]));
       if (!fitted.current || !instance.getBounds().contains(bounds)) {
@@ -140,7 +165,8 @@ export default function LiveMap({
       instance.setView([all[0]!.lat, all[0]!.lng], 15);
       fitted.current = true;
     }
-  }, [points, lines, trail]);
+    // eslint-disable-next-line
+  }, [points, lines, trail, area?.lat, area?.lng, area?.km, area?.name]);
 
   return <div ref={element} className={`live-map ${className}`} role="region" aria-label={label} />;
 }

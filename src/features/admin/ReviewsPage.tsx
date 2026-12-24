@@ -36,7 +36,7 @@ export default function AdminReviewsPage() {
                     {review.isHidden && <Badge tone="red">Hidden</Badge>}
                     <span>{review.comment || <span className="muted">No comment</span>}</span>
                     <span className="muted small">
-                      {review.customerName}, order #{review.orderId}, {formatDate(review.createdAt)}
+                      {review.customerName}, order #{review.orderNo}, {formatDate(review.createdAt)}
                       {review.riderRating ? `. Rider rated ${review.riderRating}/5` : ''}
                     </span>
                   </div>

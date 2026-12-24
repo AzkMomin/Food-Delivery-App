@@ -15,6 +15,7 @@ import {
   listOrders,
   markReached,
   RIDER_ACTIVE_STATUSES,
+  riderPings,
   trackRider,
   type Viewer,
 } from '../services/orders.ts';
@@ -107,7 +108,11 @@ riderRoutes.patch('/status', async (c) => {
 
   if (status === 'online') {
     if (input.lat !== undefined && input.lng !== undefined) {
-      await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [userId, input.lat, input.lng]);
+      await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [
+        userId,
+        input.lat,
+        input.lng,
+      ]);
     }
     await requireFreshLocation(c);
     await c.var.db.query('UPDATE rider_profiles SET is_online = true, break_started_at = NULL WHERE user_id = $1', [userId]);
@@ -130,7 +135,8 @@ riderRoutes.post('/location', async (c) => {
   await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [riderId, lat, lng]);
   // Keeps the path of the orders being carried, and notices arrivals.
   await trackRider(c.var.db, riderId, lat, lng);
-  return c.json({ ok: true });
+  // The phone rings when a new order is here, even while the app is in the background.
+  return c.json({ ok: true, orders: await riderPings(c.var.db, riderId) });
 });
 
 riderRoutes.get('/orders/available', async (c) => {
@@ -184,10 +190,10 @@ riderRoutes.get('/orders/available', async (c) => {
 
 riderRoutes.get('/orders/active', async (c) => {
   const me = viewer(c);
-  const rows = await c.var.db.query<{ id: number }>(
-    'SELECT id FROM orders WHERE rider_id = $1 AND status = ANY($2::text[]) ORDER BY placed_at',
-    [me.id, RIDER_ACTIVE_STATUSES],
-  );
+  const rows = await c.var.db.query<{ id: number }>('SELECT id FROM orders WHERE rider_id = $1 AND status = ANY($2::text[]) ORDER BY placed_at', [
+    me.id,
+    RIDER_ACTIVE_STATUSES,
+  ]);
   const orders = await Promise.all(rows.map((row) => getOrderDetail(c.var.db, row.id, me)));
   return c.json({ orders });
 });
@@ -241,10 +247,11 @@ riderRoutes.post('/orders/:id/reached', async (c) => {
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
-/** The rider types the restaurant's pickup code. */
+/** The rider has the food: with the restaurant's pickup code, or just a tap for cash orders. */
 riderRoutes.post('/orders/:id/pickup', async (c) => {
   const orderId = idParam(c);
-  const { code } = await readJson(c, z.object({ code: zCode('pickup code') }));
+  // Cash orders have no code.
+  const { code } = await readJson(c, z.object({ code: zCode('pickup code').optional() }));
   await requireFreshLocation(c);
   await changeOrderStatus(c.var.db, {
     orderId,
@@ -256,7 +263,7 @@ riderRoutes.post('/orders/:id/pickup', async (c) => {
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
 
-/** The rider types the customer's delivery code. */
+/** Delivered: with the customer's delivery code, or just a tap for cash orders. */
 riderRoutes.post('/orders/:id/deliver', async (c) => {
   const orderId = idParam(c);
   const input = await readJson(
@@ -267,7 +274,6 @@ riderRoutes.post('/orders/:id/deliver', async (c) => {
     }),
   );
   const code = input.code ?? input.otp;
-  if (!code) throw new HttpError(400, 'validation_failed', 'Enter the 4-digit delivery code.');
   await requireFreshLocation(c);
   await changeOrderStatus(c.var.db, {
     orderId,

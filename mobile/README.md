@@ -18,6 +18,10 @@ Why riders use an app: a website stops sharing location when the phone locks. Th
 app keeps sharing it while the rider is online. On Android a small "You are online"
 notification shows the whole time, because Android requires it.
 
+The Partner app does the same with a "Taking orders" notification, so it can ring for a
+new order when another app is open or the screen is off. If a phone still stops it, turn off
+battery saving for the app in the phone's settings. The ring is `res/raw/order_ring.wav`.
+
 ## Test the apps
 
 ### Android (any Android phone)

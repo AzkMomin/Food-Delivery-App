@@ -32,9 +32,9 @@ export default function OrderPage() {
   const query = useQuery({
     queryKey: ['order', Number(id)],
     queryFn: () => api.get<{ order: OrderDetail }>(`/me/orders/${Number(id) || 0}`),
-    refetchInterval: (q) => (q.state.data && isActiveStatus(q.state.data.order.status) ? 6000 : false),
+    refetchInterval: (q) => (q.state.data && isActiveStatus(q.state.data.order.status) ? 8000 : false),
   });
-  usePageTitle(t('Order #{0}', id), settings.appName);
+  usePageTitle(t('Order #{0}', query.data?.order.orderNo ?? ''), settings.appName);
 
   if (query.error instanceof ApiError && query.error.status === 404) {
     return (
@@ -117,7 +117,7 @@ function Order({ order }: { order: OrderDetail }) {
         <div>
           <h1>{statusHeadline(order)}</h1>
           <p>
-            {t('Order #{0}', order.id)}, <Link to={`/r/${order.restaurant.slug}`}>{order.restaurant.name}</Link>, {formatDateTime(order.placedAt)}
+            {t('Order #{0}', order.orderNo)}, <Link to={`/r/${order.restaurant.slug}`}>{order.restaurant.name}</Link>, {formatDateTime(order.placedAt)}
           </p>
           {active && order.status !== 'picked_up' && <p className="muted">{t('Expected by {0}', formatTime(expected.toISOString()))}</p>}
           {(order.status === 'cancelled' || order.status === 'rejected') && order.cancelReason && (
@@ -168,7 +168,7 @@ function Order({ order }: { order: OrderDetail }) {
                     {t('Cancel order')}
                   </Button>
                 )}
-                {order.status === 'picked_up' && <ConfirmWithRiderCode order={order} onDone={update} />}
+                {order.status === 'picked_up' && order.needsCodes && <ConfirmWithRiderCode order={order} onDone={update} />}
               </div>
             </section>
           )}

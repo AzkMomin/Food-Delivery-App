@@ -8,8 +8,8 @@ import { useToast } from '../../state/toast.tsx';
 import { t, tMessage } from '../../lib/i18n.ts';
 
 /** The server's price for the current cart. Removes dishes that are no longer available. */
-export function useQuote(addressId: number | null) {
-  const { cart, removeItems } = useCart();
+export function useQuote(addressId: number | null, usePoints = false) {
+  const { cart, removeItems, setPrices } = useCart();
   const { user } = useAuth();
   const toast = useToast();
   const body = cart && {
@@ -17,6 +17,7 @@ export function useQuote(addressId: number | null) {
     lines: toLineInputs(cart),
     couponCode: cart.couponCode,
     addressId,
+    usePoints,
   };
   const query = useQuery({
     queryKey: ['quote', body],
@@ -34,6 +35,12 @@ export function useQuote(addressId: number | null) {
       toast.info('Some dishes are no longer available, so we removed them.');
     }
   }, [query.error, removeItems, toast]);
+
+  // The restaurant may have changed a price since the dish went into the cart.
+  const lines = query.isPlaceholderData ? undefined : query.data?.quote.lines;
+  useEffect(() => {
+    if (lines) setPrices(lines.map((line) => line.unitPrice));
+  }, [lines, setPrices]);
 
   return query;
 }

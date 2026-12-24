@@ -43,7 +43,7 @@ export default function OrdersPage() {
                         <OrderStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
                       </div>
                       <p>{order.itemsSummary}</p>
-                      <p className="muted small">{t('{0}, order #{1}', formatDateTime(order.placedAt), order.id)}</p>
+                      <p className="muted small">{t('{0}, order #{1}', formatDateTime(order.placedAt), order.orderNo)}</p>
                     </div>
                     <div className="order-row-side">
                       <strong>{money(order.total ?? 0)}</strong>

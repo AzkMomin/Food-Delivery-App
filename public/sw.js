@@ -20,7 +20,9 @@ self.addEventListener('push', (event) => {
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),
       data: { url: data.url || '/' },
-      vibrate: [80, 40, 80],
+      // New work for a rider or restaurant stays on screen and vibrates for longer.
+      requireInteraction: Boolean(data.ring),
+      vibrate: data.ring ? [600, 200, 600, 200, 600, 200, 600] : [80, 40, 80],
     }),
   );
 });

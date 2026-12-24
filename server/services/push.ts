@@ -13,6 +13,8 @@ export interface PushMessage {
   image?: string;
   /** A newer message with the same tag replaces the older one. */
   tag?: string;
+  /** New work for a rider or restaurant: stays on screen, long vibration, sent at once. */
+  ring?: boolean;
 }
 
 export interface PushSubscriptionInput {
@@ -51,7 +53,7 @@ export async function sendPush(db: Queryable, env: AppEnv, userId: number, messa
           keys: { p256dh: sub.p256dh, auth: sub.auth },
         },
         JSON.stringify(message),
-        { vapidDetails: vapid, TTL: 60 * 60, urgency: 'normal', timeout: 8000 },
+        { vapidDetails: vapid, TTL: message.ring ? 600 : 60 * 60, urgency: message.ring ? 'high' : 'normal', timeout: 8000 },
       );
       sent += 1;
       await db.query('UPDATE push_subscriptions SET last_used_at = now() WHERE id = $1', [sub.id]);

@@ -17,6 +17,7 @@ import { customerRoutes } from './routes/customer.ts';
 import { ownerRoutes } from './routes/owner.ts';
 import { partnerRoutes } from './routes/partner.ts';
 import { publicRoutes } from './routes/public.ts';
+import { pushRoutes } from './routes/push.ts';
 import { riderRoutes } from './routes/rider.ts';
 import { uploadRoutes } from './routes/uploads.ts';
 import { ensureOwner } from './services/bootstrap.ts';
@@ -70,6 +71,7 @@ export function createApp({ db, env }: { db: Db; env: AppEnv }) {
 
   app.route('/auth', authRoutes);
   app.route('/me', customerRoutes);
+  app.route('/push', pushRoutes);
   app.route('/partner', partnerRoutes);
   app.route('/rider', riderRoutes);
   app.route('/admin', adminRoutes);

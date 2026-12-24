@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import type { Db } from '../server/db/types.ts';
-import { changeSettings, client, fails, ok, signUpCustomer, startTestApp, type TestApp } from './helpers.ts';
+import { changeSettings, client, fails, ok, newPhone, signUpCustomer, startTestApp, type TestApp } from './helpers.ts';
 
 let db: Db;
 let app: TestApp;
@@ -19,7 +19,7 @@ const HERE = { lat: 19.2965, lng: 73.0747 };
 
 async function newRider(email: string) {
   const admin = await newClient().login('admin@demo.com');
-  ok(await admin.post('/admin/users', { role: 'rider', name: 'Test Rider', email, phone: '9822233344', password: 'password123', vehicleNumber: 'MH12AB0001' }), 201);
+  ok(await admin.post('/admin/users', { role: 'rider', name: 'Test Rider', email, phone: newPhone(), password: 'password123', vehicleNumber: 'MH12AB0001' }), 201);
   return newClient().asApp('rider').login(email, 'password123');
 }
 
@@ -75,11 +75,10 @@ describe('riders', () => {
         status: 'preparing',
       }),
     );
-    const code = ok(await partner.get(`/partner/orders/${id}`)).order.pickupCode;
     await makeLocationOld('loc@ride.com');
-    fails(await rider.post(`/rider/orders/${id}/pickup`, { code }), 409, 'location_required');
+    fails(await rider.post(`/rider/orders/${id}/pickup`), 409, 'location_required');
     ok(await rider.post('/rider/location', HERE));
-    ok(await rider.post(`/rider/orders/${id}/pickup`, { code }));
+    ok(await rider.post(`/rider/orders/${id}/pickup`));
   });
 
   test('cannot cancel or give back an order', async () => {

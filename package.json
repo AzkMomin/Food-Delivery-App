@@ -26,6 +26,7 @@
     "@capacitor/core": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/preferences": "^9.0.2",
+    "@capawesome-team/capacitor-android-foreground-service": "^9.0.0",
     "@fontsource-variable/anek-devanagari": "^5.3.1",
     "@fontsource-variable/anek-latin": "^5.3.1",
     "@fontsource-variable/anek-telugu": "^5.3.1",

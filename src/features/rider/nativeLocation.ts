@@ -2,12 +2,10 @@
 // the website, it keeps working while the phone is locked: on Android a fixed
 // notification shows while the rider is online, as Android requires.
 // Loaded only inside the Rider app (see useRiderLocation).
-import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
-import { APP_HEADER } from '../../../shared/constants.ts';
-import { API_ORIGIN } from '../../lib/platform.ts';
-import { sessionToken } from '../../lib/session.ts';
-import { t } from '../../lib/i18n.ts';
+import type { RiderPing } from '../../../shared/types.ts';
+import { nativeRequest } from '../../lib/nativeHttp.ts';
 
 export const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
@@ -26,20 +24,7 @@ export async function askNotificationPermission(): Promise<void> {
  * Sends the position with the phone's own networking: Android slows down
  * requests from a page in the background, but not these.
  */
-export async function postLocation(position: { lat: number; lng: number }): Promise<void> {
-  const token = sessionToken();
-  const response = await CapacitorHttp.post({
-    url: `${API_ORIGIN}/api/rider/location`,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'fetch',
-      [APP_HEADER]: 'rider',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    data: position,
-  });
-  if (response.status >= 400) throw new Error(t('Location not saved ({0})', response.status));
-}
+export const postLocation = (position: { lat: number; lng: number }) => nativeRequest<{ orders?: RiderPing[] }>('POST', '/rider/location', position);
 
 export function openLocationSettings(): Promise<void> {
   return BackgroundGeolocation.openSettings();

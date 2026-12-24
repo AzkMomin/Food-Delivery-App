@@ -17,7 +17,7 @@ export function CustomerDialog({ id, name, onClose }: { id: number; name: string
   return (
     <Modal title={name} onClose={onClose}>
       <Loadable query={query}>
-        {({ customer: { user, preferences, addresses, orders, favouriteRestaurants } }) => (
+        {({ customer: { user, preferences, addresses, orders, favouriteRestaurants, rewards, referredBy } }) => (
           <dl className="detail-list">
             <Row label="Mobile number">
               <a className="call-link" href={`tel:${user.phone}`}>
@@ -41,6 +41,10 @@ export function CustomerDialog({ id, name, onClose }: { id: number; name: string
               {orders.total ? `${orders.total} placed, ${orders.delivered} delivered, ${orders.cancelled} cancelled. Last on ${formatDateTime(orders.lastAt!)}` : 'None yet'}
             </Row>
             {favouriteRestaurants.length > 0 && <Row label="Orders most from">{favouriteRestaurants.join(', ')}</Row>}
+            <Row label="Points">
+              {rewards.balance} points. Code {rewards.code}, used by {rewards.friendsJoined} {rewards.friendsJoined === 1 ? 'friend' : 'friends'}.
+              {referredBy && <> Joined with {referredBy}'s code.</>}
+            </Row>
             <Row label="Addresses">
               {addresses.length ? (
                 <ul>

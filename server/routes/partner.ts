@@ -7,7 +7,7 @@ import { notFound } from '../lib/errors.ts';
 import { idParam, rangeQuery, readJson, readQuery, zOptionalText } from '../lib/validate.ts';
 import { currentUser, requireRole } from '../middleware/auth.ts';
 import { changeOrderStatus, getOrderDetail, listOrders, type Viewer } from '../services/orders.ts';
-import { notifyCustomer } from '../services/orderNotices.ts';
+import { notifyCustomer, ringRider } from '../services/orderNotices.ts';
 import { partnerSalesReport, resolveRange } from '../services/reports.ts';
 import { MANAGED_SELECT, restaurantSchema, toManaged, updateRestaurant, type ManagedRow } from '../services/restaurants.ts';
 import { getSettings } from '../services/settings.ts';
@@ -92,10 +92,11 @@ partnerRoutes.post('/orders/:id/status', async (c) => {
     reason,
   });
   if (status === 'accepted') await notifyCustomer(c.var.db, c.var.env, orderId, 'accepted');
+  if (status === 'ready') await ringRider(c.var.db, c.var.env, orderId, 'ready');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, me) });
 });
 
-/** The restaurant types the rider's code when the rider cannot type the pickup code. */
+/** The restaurant hands the food over: with the rider's code, or just a tap for cash orders. */
 partnerRoutes.post('/orders/:id/handover', async (c) => {
   const me = await viewer(c);
   const orderId = idParam(c);
@@ -105,7 +106,8 @@ partnerRoutes.post('/orders/:id/handover', async (c) => {
       code: z
         .string()
         .trim()
-        .regex(/^\d{4}$/, "Enter the rider's 4-digit code"),
+        .regex(/^\d{4}$/, "Enter the rider's 4-digit code")
+        .optional(),
     }),
   );
   await changeOrderStatus(c.var.db, {

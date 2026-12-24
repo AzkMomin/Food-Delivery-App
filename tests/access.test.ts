@@ -100,7 +100,7 @@ describe('access control', () => {
     const csv = await users.owner!.get('/owner/sales.csv');
     assert.equal(csv.status, 200);
     assert.match(csv.headers.get('content-type') ?? '', /text\/csv/);
-    assert.ok(csv.data.startsWith('id,placed,restaurant'));
+    assert.ok(csv.data.startsWith('order_no,placed,restaurant'));
   });
 
   test('admins cannot change commission or staff accounts', async () => {

@@ -11,6 +11,7 @@ import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
 import { AccountSettings } from '../shared/AccountSettings.tsx';
 import { addressText, AddressDialog } from './AddressDialog.tsx';
+import { InviteFriends } from './InviteFriends.tsx';
 import { FoodPreferences } from './FoodPreferences.tsx';
 import { t } from '../../lib/i18n.ts';
 
@@ -20,6 +21,7 @@ export default function AccountPage() {
   return (
     <div className="account-page">
       <PageHeader title={t('My account')} />
+      <InviteFriends />
       <FoodPreferences />
       <Addresses />
       <AccountSettings />

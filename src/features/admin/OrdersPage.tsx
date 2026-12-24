@@ -30,7 +30,7 @@ export default function AdminOrdersPage() {
   const q = useDebounced(search.trim());
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [assigning, setAssigning] = useState<{ orderId: number; riderId: number | null } | null>(null);
+  const [assigning, setAssigning] = useState<{ orderId: number; orderNo: string; riderId: number | null } | null>(null);
 
   function update(changes: Record<string, string>) {
     setParams(
@@ -95,9 +95,9 @@ export default function AdminOrdersPage() {
                 <tbody>
                   {items.map((order) => (
                     <tr key={order.id} className={`table-order tone-${orderTone(order.status, Boolean(order.riderId))}`} onClick={() => navigate(`/admin/orders/${order.id}`)}>
-                      <td data-label="Order">
+                      <td data-label="Order" className="nowrap">
                         <Link to={`/admin/orders/${order.id}`} onClick={(e) => e.stopPropagation()}>
-                          #{order.id}
+                          #{order.orderNo}
                         </Link>
                       </td>
                       <td data-label="Placed" className="nowrap">{formatDateTime(order.placedAt)}</td>
@@ -113,7 +113,7 @@ export default function AdminOrdersPage() {
                               icon={<UserRoundCog size={15} />}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setAssigning({ orderId: order.id, riderId: order.riderId });
+                                setAssigning({ orderId: order.id, orderNo: order.orderNo, riderId: order.riderId });
                               }}
                             >
                               {order.riderId ? 'Change' : 'Assign rider'}
@@ -143,6 +143,7 @@ export default function AdminOrdersPage() {
       {assigning && (
         <AssignRiderDialog
           orderId={assigning.orderId}
+          orderNo={assigning.orderNo}
           currentRiderId={assigning.riderId}
           onClose={() => setAssigning(null)}
           onDone={() => Promise.all(['admin-orders', 'admin-order', 'admin-live', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })))}

@@ -26,6 +26,7 @@ import { clearRateLimit, rateLimit } from '../lib/rateLimit.ts';
 import { readJson, zDiet, zEmail, zFssai, zLat, zLng, zMobile, zName, zOptionalText, zPassword, zPhone, zPincode, zTastes, zText } from '../lib/validate.ts';
 import { appKind, currentUser, endSession, riderMayWorkHere, startSession } from '../middleware/auth.ts';
 import { checkOtp, createSignupTicket, findUserByPhone, readSignupTicket, sendOtp } from '../services/otp.ts';
+import { useReferralCode } from '../services/rewards.ts';
 import { createRestaurant } from '../services/restaurants.ts';
 import { getSettings } from '../services/settings.ts';
 import { createUser, findUserByEmail, findUserById, setPassword, toSessionUser, toUser, type UserRow } from '../services/users.ts';
@@ -96,7 +97,7 @@ async function signUp(c: Context<AppContext>, role: PhoneRole, ticket: string, c
 
 const person = { ticket: z.string().min(1).max(1000), name: zName, language: z.enum(LANGUAGE_IDS).default('en') };
 
-const customerSchema = z.object({ ...person, diet: zDiet, tastes: zTastes });
+const customerSchema = z.object({ ...person, diet: zDiet, tastes: zTastes, friendCode: zOptionalText('Friend code', 20) });
 
 const riderSchema = z
   .object({ ...person, vehicleType: z.enum(VEHICLE_TYPES), vehicleNumber: zOptionalText('Vehicle number', 20) })
@@ -129,6 +130,13 @@ authRoutes.post('/register', async (c) => {
       [...new Set(input.tastes)],
       DEFAULT_MEAL_ALERTS,
     ]);
+    if (input.friendCode) {
+      try {
+        await useReferralCode(tx, user.id, input.friendCode);
+      } catch (error) {
+        throw new HttpError(400, 'validation_failed', (error as Error).message, [{ field: 'friendCode', message: (error as Error).message }]);
+      }
+    }
     return user;
   });
   return c.json(result, 201);

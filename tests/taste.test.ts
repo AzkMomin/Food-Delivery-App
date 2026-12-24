@@ -196,13 +196,13 @@ describe('customer preferences', () => {
       endpoint: 'https://push.example.com/abc',
       keys: { p256dh: 'BOrandomkeyvalue123', auth: 'authsecret' },
     };
-    ok(await customer.post('/me/push', sub));
-    ok(await customer.post('/me/push', sub)); // the same browser again is fine
+    ok(await customer.post('/push', sub));
+    ok(await customer.post('/push', sub)); // the same browser again is fine
     const test = ok(await customer.post('/me/push/test'));
     assert.equal(test.sent, 0);
     assert.ok(test.message.title);
-    fails(await customer.del('/me/push'), 400);
-    ok(await customer.send('DELETE', '/me/push', { endpoint: sub.endpoint }));
+    fails(await customer.del('/push'), 400);
+    ok(await customer.send('DELETE', '/push', { endpoint: sub.endpoint }));
     assert.deepEqual(
       await sendMealAlerts(
         db,

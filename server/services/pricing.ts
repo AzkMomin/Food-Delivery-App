@@ -8,6 +8,7 @@ import { conflict, notFound } from '../lib/errors.ts';
 import { distanceBetween } from '../lib/geo.ts';
 import { zId } from '../lib/validate.ts';
 import { applyCoupon } from './coupons.ts';
+import { pointsBalance } from './rewards.ts';
 import { visibleTo } from './hiddenRestaurants.ts';
 import type { MenuItemRow } from './menu.ts';
 import type { RestaurantRow } from './restaurants.ts';
@@ -33,6 +34,8 @@ export interface PricedCart {
   bill: Bill;
   couponCode: string | null;
   couponMessage: string | null;
+  pointsBalance: number;
+  pointsUsable: number;
 }
 
 /** Returns the chosen option names and their extra price, or null if the choice is not allowed. */
@@ -64,6 +67,7 @@ export async function priceCart(
     customerId: number;
     settings: Settings;
     lockCoupon?: boolean;
+    usePoints?: boolean;
   },
 ): Promise<PricedCart> {
   const [restaurant] = await db.query<RestaurantRow>(`SELECT r.* FROM restaurants r WHERE r.id = $1 AND r.status = 'active' AND ${visibleTo('$2')}`, [
@@ -118,13 +122,27 @@ export async function priceCart(
     ({ code: couponCode, message: couponMessage, discount } = result);
   }
 
+  // Points pay for food only, never for fees or tax. One point is ₹1.
+  const balance = await pointsBalance(db, input.customerId);
+  const pointsUsable = Math.max(0, Math.min(balance, Math.floor((subtotal - discount) / 100)));
+  const pointsUsed = input.usePoints ? pointsUsable : 0;
+  discount += pointsUsed * 100;
+
   const freeDelivery = settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove;
   const deliveryFee = freeDelivery ? 0 : settings.deliveryFee;
   const platformFee = settings.platformFee;
   const tax = percentOf(subtotal - discount, settings.taxPercent) + percentOf(deliveryFee + platformFee, settings.feeTaxPercent);
   const total = subtotal - discount + deliveryFee + platformFee + tax;
 
-  return { restaurant, lines, bill: { subtotal, discount, deliveryFee, platformFee, tax, total }, couponCode, couponMessage };
+  return {
+    restaurant,
+    lines,
+    bill: { subtotal, discount, deliveryFee, platformFee, tax, total, pointsUsed },
+    couponCode,
+    couponMessage,
+    pointsBalance: balance,
+    pointsUsable,
+  };
 }
 
 // Spelling variants of the same city, so "Bengaluru" and "Bangalore" match.

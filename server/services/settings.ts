@@ -36,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   serviceAreaLng: 73.0631,
   serviceAreaKm: 6,
   riderSelfAssign: false,
+  referrerPoints: 50,
+  friendPoints: 25,
 };
 
 function isTimeZone(value: string): boolean {
@@ -78,6 +80,8 @@ export const settingsSchema = z.object({
   serviceAreaLng: z.number().min(-180).max(180),
   serviceAreaKm: z.number().min(0, 'Use 0 to deliver anywhere').max(100),
   riderSelfAssign: z.boolean(),
+  referrerPoints: z.number().int().min(0).max(1000).default(DEFAULT_SETTINGS.referrerPoints),
+  friendPoints: z.number().int().min(0).max(1000).default(DEFAULT_SETTINGS.friendPoints),
 });
 
 export async function getSettings(db: Queryable): Promise<Settings> {
@@ -131,5 +135,7 @@ export function toPublicSettings(s: Settings): PublicSettings {
     serviceAreaLng: s.serviceAreaLng,
     serviceAreaKm: s.serviceAreaKm,
     riderSelfAssign: s.riderSelfAssign,
+    referrerPoints: s.referrerPoints,
+    friendPoints: s.friendPoints,
   };
 }

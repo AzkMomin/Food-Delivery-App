@@ -30,6 +30,7 @@ const optionGroupSchema = z
     name: zText('Option group name', 60),
     min: z.number().int().min(0).max(20),
     max: z.number().int().min(1).max(20),
+    isSize: z.boolean().optional(),
     choices: z
       .array(z.object({ id: zKey, name: zText('Choice name', 60), price: zAmount }))
       .min(1, 'Add at least one choice to each option group')

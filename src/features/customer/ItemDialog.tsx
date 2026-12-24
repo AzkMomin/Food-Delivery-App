@@ -27,6 +27,7 @@ export function ItemDialog({ item, onClose, onAdd }: { item: MenuItem; onClose: 
     choices: group.choices.filter((c) => picked[group.id]?.includes(c.id)),
   }));
   const unitPrice = item.price + chosen.flatMap((c) => c.choices).reduce((sum, c) => sum + c.price, 0);
+  const sized = item.optionGroups.some((g) => g.isSize);
   const complete = chosen.every(({ group, choices }) => choices.length >= group.min && choices.length <= group.max);
 
   function toggle(group: OptionGroup, choiceId: string) {
@@ -65,12 +66,12 @@ export function ItemDialog({ item, onClose, onAdd }: { item: MenuItem; onClose: 
       }
     >
       <p className="muted">
-        <VegMark veg={item.isVeg} /> {item.description || money(item.price)}
+        <VegMark veg={item.isVeg} /> {item.description || (sized ? '' : money(item.price))}
       </p>
       {item.optionGroups.map((group) => (
         <fieldset key={group.id} className="option-group">
           <legend>
-            {group.name} <span className="muted">{groupHint(group)}</span>
+            {group.isSize ? t('Choose a size') : group.name} <span className="muted">{groupHint(group)}</span>
           </legend>
           {group.choices.map((choice) => {
             const checked = picked[group.id]?.includes(choice.id) ?? false;
@@ -86,7 +87,7 @@ export function ItemDialog({ item, onClose, onAdd }: { item: MenuItem; onClose: 
                   onChange={() => toggle(group, choice.id)}
                 />
                 <span>{choice.name}</span>
-                <span className="price">{choice.price > 0 ? `+${money(choice.price)}` : ''}</span>
+                <span className="price">{group.isSize ? money(item.price + choice.price) : choice.price > 0 ? `+${money(choice.price)}` : ''}</span>
               </label>
             );
           })}

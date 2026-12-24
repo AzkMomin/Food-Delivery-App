@@ -222,19 +222,24 @@ export const REACHED_RADIUS_KM = 0.15;
 // ---------- Pickup and delivery codes ----------
 
 /** How a hand-over was confirmed. */
-export const HANDOVER_METHODS = ['pickup_code', 'delivery_code', 'rider_code', 'admin'] as const;
+/** Pickup and delivery codes are for orders paid online. Cash orders are confirmed with a button. */
+export const needsCodes = (paymentMethod: string) => paymentMethod !== 'cod';
+
+export const HANDOVER_METHODS = ['pickup_code', 'delivery_code', 'rider_code', 'button', 'admin'] as const;
 export type HandoverMethod = (typeof HANDOVER_METHODS)[number];
 
 export const PICKUP_METHOD_LABELS: Record<HandoverMethod, string> = {
   pickup_code: "Rider typed the restaurant's pickup code",
   delivery_code: "Rider typed the restaurant's pickup code",
   rider_code: "Restaurant typed the rider's code",
+  button: 'Confirmed without a code (cash order)',
   admin: 'Marked by an admin',
 };
 export const DELIVERY_METHOD_LABELS: Record<HandoverMethod, string> = {
   pickup_code: "Rider typed the customer's delivery code",
   delivery_code: "Rider typed the customer's delivery code",
   rider_code: "Customer typed the rider's code",
+  button: 'Confirmed without a code (cash order)',
   admin: 'Marked by an admin',
 };
 

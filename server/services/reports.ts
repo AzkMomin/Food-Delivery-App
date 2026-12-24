@@ -281,9 +281,9 @@ export function csvCell(value: unknown): string {
 
 export async function salesCsv(db: Queryable, settings: Settings, range: DateRange): Promise<string> {
   const rows = await db.query<Record<string, unknown>>(
-    `SELECT o.id, to_char(o.placed_at AT TIME ZONE $1, 'YYYY-MM-DD HH24:MI') AS placed, r.name AS restaurant,
+    `SELECT o.order_no, to_char(o.placed_at AT TIME ZONE $1, 'YYYY-MM-DD HH24:MI') AS placed, r.name AS restaurant,
        c.name AS customer, COALESCE(rd.name, '') AS rider, o.status, o.payment_method, o.payment_status,
-       o.subtotal, o.discount, o.delivery_fee, o.platform_fee, o.tax, o.total, o.commission_amount, o.rider_payout
+       o.subtotal, o.discount, o.points_used, o.delivery_fee, o.platform_fee, o.tax, o.total, o.commission_amount, o.rider_payout
      FROM orders o
      JOIN restaurants r ON r.id = o.restaurant_id
      JOIN users c ON c.id = o.customer_id
@@ -293,7 +293,7 @@ export async function salesCsv(db: Queryable, settings: Settings, range: DateRan
     rangeParams(settings.timezone, range),
   );
   const money = ['subtotal', 'discount', 'delivery_fee', 'platform_fee', 'tax', 'total', 'commission_amount', 'rider_payout'];
-  const columns = ['id', 'placed', 'restaurant', 'customer', 'rider', 'status', 'payment_method', 'payment_status', ...money];
+  const columns = ['order_no', 'placed', 'restaurant', 'customer', 'rider', 'status', 'payment_method', 'payment_status', ...money, 'points_used'];
   const lines = rows.map((row) =>
     columns.map((column) => csvCell(money.includes(column) ? (Number(row[column]) / 100).toFixed(2) : row[column])).join(','),
   );

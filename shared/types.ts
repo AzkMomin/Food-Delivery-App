@@ -25,6 +25,28 @@ export interface LoginCode {
   expiresAt: string;
 }
 
+/** A customer's points and their code for friends. */
+export interface Rewards {
+  code: string;
+  balance: number;
+  friendsJoined: number;
+  /** May still enter a friend's code: no order placed and no code used yet. */
+  canUseCode: boolean;
+  referrerPoints: number;
+  friendPoints: number;
+  entries: { id: number; points: number; kind: PointsKind; at: string }[];
+}
+
+export type PointsKind = 'referred' | 'welcome' | 'used' | 'returned';
+
+/** What a rider's phone needs to know when to ring. */
+export interface RiderPing {
+  id: number;
+  orderNo: string;
+  status: OrderStatus;
+  restaurantName: string;
+}
+
 /** Everything an admin or owner sees about one customer. */
 export interface CustomerDetail {
   user: User;
@@ -33,6 +55,8 @@ export interface CustomerDetail {
   orders: { total: number; delivered: number; cancelled: number; lastAt: string | null };
   /** Names of the restaurants ordered from most, best first. */
   favouriteRestaurants: string[];
+  rewards: Rewards;
+  referredBy: string | null;
 }
 
 export interface SessionUser extends User {
@@ -63,6 +87,9 @@ export interface PublicSettings {
   serviceAreaKm: number;
   /** Riders may take nearby orders themselves. Off: an admin assigns every order. */
   riderSelfAssign: boolean;
+  /** Points for bringing a friend, and for the friend, after the friend's first delivered order (1 point = ₹1; both 0 = off). */
+  referrerPoints: number;
+  friendPoints: number;
 }
 
 /** Full settings. Only owners can read or change these. */
@@ -109,6 +136,8 @@ export interface OptionGroup {
   name: string;
   min: number;
   max: number;
+  /** Sizes: each choice is shown with its full price. `price` in a choice is always what it adds to the dish price. */
+  isSize?: boolean;
   choices: OptionChoice[];
 }
 
@@ -233,9 +262,14 @@ export interface Bill {
   platformFee: number;
   tax: number;
   total: number;
+  /** Points used, in whole rupees. Their value is included in `discount`. */
+  pointsUsed: number;
 }
 
 export interface Quote extends Bill {
+  /** The customer's points, and how many this order can use. */
+  pointsBalance: number;
+  pointsUsable: number;
   lines: OrderLine[];
   couponCode: string | null;
   couponMessage: string | null;
@@ -291,6 +325,7 @@ export interface OrderMilestones {
 export interface Review {
   id: number;
   orderId: number;
+  orderNo?: string;
   rating: number;
   riderRating: number | null;
   comment: string;
@@ -302,6 +337,8 @@ export interface Review {
 
 export interface OrderListItem {
   id: number;
+  /** Date-time-number, such as 241226-211130-1. */
+  orderNo: string;
   status: OrderStatus;
   placedAt: string;
   restaurantId: number;
@@ -324,6 +361,9 @@ export interface OrderListItem {
 
 export interface OrderDetail {
   id: number;
+  orderNo: string;
+  /** Paid online: pickup and delivery need codes. Cash orders do not. */
+  needsCodes: boolean;
   status: OrderStatus;
   placedAt: string;
   etaMinutes: number;
@@ -506,12 +546,14 @@ export interface LiveRider {
   lat: number | null;
   lng: number | null;
   locationUpdatedAt: string | null;
-  /** Ids of the orders the rider is carrying or going to collect. */
-  orderIds: number[];
+  /** Orders the rider is carrying or going to collect. */
+  orders: { id: number; orderNo: string }[];
+  deliveredToday: number;
 }
 
 export interface LiveOrder {
   id: number;
+  orderNo: string;
   status: OrderStatus;
   restaurant: {
     id: number;

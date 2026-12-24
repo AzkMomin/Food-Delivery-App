@@ -41,6 +41,8 @@ interface CartApi {
   replace: (restaurant: CartRestaurant, lines: NewCartLine[]) => void;
   setQuantity: (key: string, quantity: number) => void;
   removeItems: (menuItemIds: number[]) => void;
+  /** Today's price of each line, in order, from the server. */
+  setPrices: (unitPrices: number[]) => void;
   setCoupon: (code: string | null) => void;
   setInstructions: (text: string) => void;
   clear: () => void;
@@ -139,6 +141,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setPrices = useCallback((unitPrices: number[]) => {
+    setCart((current) => {
+      if (!current || current.lines.length !== unitPrices.length || current.lines.every((l, i) => l.unitPrice === unitPrices[i])) return current;
+      return { ...current, lines: current.lines.map((l, i) => ({ ...l, unitPrice: unitPrices[i]! })) };
+    });
+  }, []);
+
   const setCoupon = useCallback((couponCode: string | null) => setCart((c) => (c ? { ...c, couponCode } : c)), []);
   const setInstructions = useCallback((instructions: string) => setCart((c) => (c ? { ...c, instructions } : c)), []);
   const clear = useCallback(() => setCart(null), []);
@@ -152,11 +161,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       replace,
       setQuantity,
       removeItems,
+      setPrices,
       setCoupon,
       setInstructions,
       clear,
     }),
-    [cart, add, replace, setQuantity, removeItems, setCoupon, setInstructions, clear],
+    [cart, add, replace, setQuantity, removeItems, setPrices, setCoupon, setInstructions, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

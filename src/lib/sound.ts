@@ -28,7 +28,7 @@ export function playChime() {
   }
 }
 
-// ---------- Ringing, like a phone call, for a new order given to a rider ----------
+// ---------- Ringing, like a phone call, for riders and restaurants ----------
 
 let ringTimer: number | null = null;
 let ringEnd: number | null = null;
@@ -68,6 +68,8 @@ function vibrate(pattern: number | number[]) {
  */
 export function startRing(seconds = 60) {
   stopRing();
+  // The phone apps may play sound without a tap first.
+  unlockSound();
   const ring = () => {
     if (context?.state === 'suspended') void context.resume();
     ringOnce();
