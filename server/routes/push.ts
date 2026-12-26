@@ -1,4 +1,4 @@
-// Browser notifications: customers (order updates, meal times), restaurants (new orders) and riders.
+// Browser notifications: customers (order updates, meal times), restaurants (new orders), riders, and staff (approvals).
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -7,7 +7,7 @@ import { currentUser, requireRole } from '../middleware/auth.ts';
 import { deleteSubscription, saveSubscription } from '../services/push.ts';
 
 export const pushRoutes = new Hono<AppContext>();
-pushRoutes.use('*', requireRole(['customer', 'restaurant', 'rider']));
+pushRoutes.use('*', requireRole(['customer', 'restaurant', 'rider', 'admin', 'owner']));
 
 const pushSchema = z.object({
   endpoint: z.string().url().max(1000),

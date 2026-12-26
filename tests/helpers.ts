@@ -30,10 +30,12 @@ export async function createMigratedDatabase(): Promise<Db> {
   return db;
 }
 
-export async function startTestApp() {
+/** Most tests are about what happens after approval, so by default new orders go straight to the restaurant. */
+export async function startTestApp({ orderApproval = false } = {}) {
   const db = await createTestDatabase();
   await runMigrations(db);
   await seedDemoData(db);
+  await db.query("UPDATE settings SET data = data || jsonb_build_object('orderApproval', $1::boolean)", [orderApproval]);
   const app = createApp({
     db,
     env: { jwtSecret: 'test-secret-that-is-long-enough', isProduction: false, bootstrapOwner: null, demoAccounts: DEMO_ACCOUNTS },

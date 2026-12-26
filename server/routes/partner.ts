@@ -65,7 +65,7 @@ partnerRoutes.get('/orders', async (c) => {
   const me = await viewer(c);
   const statuses = scope === 'active' ? ACTIVE_ORDER_STATUSES : ORDER_STATUSES.filter((s) => !ACTIVE_ORDER_STATUSES.includes(s));
   const result = await listOrders(c.var.db, {
-    where: 'o.restaurant_id = $1 AND o.status = ANY($2::text[])',
+    where: 'o.restaurant_id = $1 AND o.approved_at IS NOT NULL AND o.status = ANY($2::text[])',
     params: [me.restaurantId, statuses],
     limit: scope === 'active' ? 100 : 30,
     offset: scope === 'active' ? 0 : (page - 1) * 30,
@@ -92,6 +92,7 @@ partnerRoutes.post('/orders/:id/status', async (c) => {
     reason,
   });
   if (status === 'accepted') await notifyCustomer(c.var.db, c.var.env, orderId, 'accepted');
+  if (status === 'rejected' || status === 'cancelled') await notifyCustomer(c.var.db, c.var.env, orderId, 'cancelled');
   if (status === 'ready') await ringRider(c.var.db, c.var.env, orderId, 'ready');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, me) });
 });

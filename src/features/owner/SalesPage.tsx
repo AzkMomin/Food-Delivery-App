@@ -124,10 +124,12 @@ export default function OwnerSalesPage() {
                       <dt>Delivery and platform fees</dt>
                       <dd>{money(t.deliveryFees + t.platformFees)}</dd>
                     </div>
-                    <div>
-                      <dt>Tax collected</dt>
-                      <dd>{money(t.tax)}</dd>
-                    </div>
+                    {t.tax > 0 && (
+                      <div>
+                        <dt>Tax (older orders)</dt>
+                        <dd>{money(t.tax)}</dd>
+                      </div>
+                    )}
                     <div className="bill-total">
                       <dt>Order value</dt>
                       <dd>{money(t.grossValue)}</dd>

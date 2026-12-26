@@ -168,7 +168,7 @@ const RESTAURANTS: DemoRestaurant[] = [
     area: 'Anjur Phata Road',
     pincode: '421302',
     lat: 19.311,
-    lng: 73.0282,
+    lng: 73.042,
     costForTwo: 600,
     minutes: 35,
     veg: false,
@@ -192,7 +192,7 @@ const RESTAURANTS: DemoRestaurant[] = [
     cuisines: ['Chinese', 'Fast Food'],
     area: 'Kamatghar',
     pincode: '421305',
-    lat: 19.3155,
+    lat: 19.3105,
     lng: 73.0919,
     costForTwo: 400,
     minutes: 30,
@@ -501,8 +501,7 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
       });
       const subtotal = lines.reduce((sum, l) => sum + l.unit * l.quantity, 0);
       const deliveryFee = subtotal >= DEFAULT_SETTINGS.freeDeliveryAbove ? 0 : DEFAULT_SETTINGS.deliveryFee;
-      const tax = percentOf(subtotal, DEFAULT_SETTINGS.taxPercent) + percentOf(deliveryFee + DEFAULT_SETTINGS.platformFee, DEFAULT_SETTINGS.feeTaxPercent);
-      const total = subtotal + deliveryFee + DEFAULT_SETTINGS.platformFee + tax;
+      const total = subtotal + deliveryFee + DEFAULT_SETTINGS.platformFee;
       const delivered = order.status === 'delivered';
       const cancelled = order.status === 'cancelled';
       const customerId = customers[order.customer]!.id;
@@ -528,10 +527,10 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
       };
 
       const [row] = await tx.query<{ id: number }>(
-        `INSERT INTO orders (client_request_id, customer_id, restaurant_id, rider_id, status, subtotal, delivery_fee, platform_fee, tax, total,
+        `INSERT INTO orders (client_request_id, customer_id, restaurant_id, rider_id, status, subtotal, delivery_fee, platform_fee, total,
            payment_status, commission_percent, commission_amount, rider_payout, address, delivery_otp, eta_minutes, cancel_reason, cancelled_by_role,
-           placed_at, accepted_at, ready_at, picked_up_at, delivered_at, cancelled_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+           placed_at, accepted_at, ready_at, picked_up_at, delivered_at, cancelled_at, approved_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$19)
          RETURNING id`,
         [
           `demo-${requestNumber}-seed`,
@@ -542,7 +541,6 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
           subtotal,
           deliveryFee,
           DEFAULT_SETTINGS.platformFee,
-          tax,
           total,
           delivered ? 'paid' : 'pending',
           DEFAULT_SETTINGS.defaultCommissionPercent,
@@ -569,12 +567,13 @@ export async function seedDemoData(db: Db, options: { besideRealData?: boolean }
         );
       }
       for (const [status, , actor] of steps) {
-        await tx.query('INSERT INTO order_events (order_id, status, actor_id, actor_role, created_at) VALUES ($1,$2,$3,$4,$5)', [
+        await tx.query('INSERT INTO order_events (order_id, status, actor_id, actor_role, created_at, rider_id) VALUES ($1,$2,$3,$4,$5,$6)', [
           row!.id,
           status,
           actor.id,
           actor.role,
           timeOf(status),
+          ['picked_up', 'delivered'].includes(status) ? riderId : null,
         ]);
       }
       return { id: row!.id, deliveredAt: timeOf('delivered') };

@@ -35,12 +35,6 @@ export function LocationField({
   const [errorFor, setErrorFor] = useState<{ error?: string; value: LatLng | null }>({ error, value });
   if (errorFor.error !== error) setErrorFor({ error, value });
   const shownError = error && samePoint(errorFor.value, value) ? error : undefined;
-  const area = {
-    lat: settings.serviceAreaLat,
-    lng: settings.serviceAreaLng,
-    km: settings.serviceAreaKm,
-  };
-
   async function locate() {
     setLocating(true);
     try {
@@ -61,7 +55,7 @@ export function LocationField({
         </Button>
       </div>
       <Suspense fallback={<Skeleton className="live-map pin-picker" />}>
-        <PinPicker value={value} onChange={onChange} area={area} label={t('Pin {0}', what)} />
+        <PinPicker value={value} onChange={onChange} area={settings} label={t('Pin {0}', what)} />
       </Suspense>
       {shownError ? (
         <p className="field-error" role="alert">
@@ -71,19 +65,12 @@ export function LocationField({
         <p className="muted small">{t('Drag the pin to {0}, or tap the map. Riders use this pin to find you.', what)}</p>
       ) : check.inside ? (
         <p className="area-ok small">
-          <CircleCheck size={16} aria-hidden="true" />{' '}
-          {settings.serviceAreaKm > 0 ? t('Inside {0}, {1} km from the centre', settings.serviceAreaName, check.km) : t('Inside {0}', settings.serviceAreaName)}
+          <CircleCheck size={16} aria-hidden="true" /> {t('Inside {0}', settings.serviceAreaName)}
         </p>
       ) : (
         <p className="area-bad small" role="alert">
           <CircleAlert size={16} aria-hidden="true" />{' '}
-          {t(
-            'Outside {0}. We deliver within {1} km of {2} centre; this pin is {3} km away.',
-            settings.serviceAreaName,
-            settings.serviceAreaKm,
-            settings.serviceAreaName,
-            check.km,
-          )}
+          {t('Outside the {0} delivery zone. Move the pin inside the red line.', settings.serviceAreaName)}
         </p>
       )}
     </div>

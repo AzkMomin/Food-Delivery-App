@@ -1,7 +1,6 @@
 // The restaurant's phone or computer rings when a customer places an order, on every page of
 // the restaurant screens. In the Android app it also rings when the app is in the background:
 // a fixed notification ("Taking orders") keeps it running while the restaurant is open.
-import { Capacitor } from '@capacitor/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
@@ -12,7 +11,8 @@ import { plural } from '../../lib/format.ts';
 import { t } from '../../lib/i18n.ts';
 import { playChime, stopRing, unlockSound } from '../../lib/sound.ts';
 import { readStored, writeStored } from '../../lib/storage.ts';
-import { askToNotify, createWorkAlerts } from '../../lib/workAlerts.ts';
+import { inBackground, useStayAwake } from '../../lib/stayAwake.ts';
+import { createWorkAlerts } from '../../lib/workAlerts.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { usePartnerRestaurant } from './usePartnerRestaurant.ts';
 
@@ -49,8 +49,7 @@ export function usePartnerBoard(enabled = true) {
     queryKey: ['partner-orders', 'active'],
     queryFn: async () => {
       const path = '/partner/orders?scope=active';
-      // Android holds back a page's own requests in the background, but not these.
-      if (Capacitor.isNativePlatform() && document.visibilityState === 'hidden') {
+      if (inBackground()) {
         return (await import('../../lib/nativeHttp.ts')).nativeRequest<Board>('GET', path);
       }
       return api.get<Board>(path);
@@ -61,33 +60,6 @@ export function usePartnerBoard(enabled = true) {
   });
 }
 
-/** Android app: keeps running in the background while the restaurant is open for orders. */
-function useStayAwake(taking: boolean) {
-  useEffect(() => {
-    if (!taking || Capacitor.getPlatform() !== 'android') return;
-    const service = import('@capawesome-team/capacitor-android-foreground-service').then((m) => m.ForegroundService);
-    const channel = 'taking-orders';
-    void (async () => {
-      try {
-        const s = await service;
-        await askToNotify();
-        await s.createNotificationChannel({ id: channel, name: 'Taking orders', importance: 2 });
-        await s.startForegroundService({
-          id: 6001,
-          title: t('Taking orders'),
-          body: t('Your phone rings when a new order comes. Close the restaurant to stop.'),
-          smallIcon: 'ic_orders',
-          silent: true,
-          notificationChannelId: channel,
-        });
-      } catch {
-        // Not allowed on this phone: it still rings while the app is open.
-      }
-    })();
-    return () => void service.then((s) => s.stopForegroundService()).catch(() => undefined);
-  }, [taking]);
-}
-
 /** Sits in the restaurant layout, so it rings on every page. */
 export function PartnerAlert() {
   const { user } = useAuth();
@@ -96,7 +68,7 @@ export function PartnerAlert() {
   const restaurant = usePartnerRestaurant();
   const alert = alerts.useAlert();
   const navigate = useNavigate();
-  useStayAwake(active && Boolean(restaurant.data?.restaurant.isOpen));
+  useStayAwake(active && Boolean(restaurant.data?.restaurant.isOpen), t('Your phone rings when a new order comes. Close the restaurant to stop.'));
 
   useEffect(() => {
     if (board.data) alerts.update(board.data.details.filter((o) => o.status === 'placed'));

@@ -44,14 +44,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
   return (
     <div className="star-input" role="radiogroup" aria-label={label}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          role="radio"
-          aria-checked={value === n}
-          aria-label={plural(n, 'star')}
-          onClick={() => onChange(n)}
-        >
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={plural(n, 'star')} onClick={() => onChange(n)}>
           <Star size={28} className={n <= value ? 'filled' : ''} />
         </button>
       ))}
@@ -76,6 +69,30 @@ export function Segmented<T extends string>({
         <button key={option.value} type="button" role="tab" aria-selected={option.value === value} onClick={() => onChange(option.value)}>
           {option.label}
           {option.count !== undefined && option.count > 0 && <span className="count">{option.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Every choice next to each other, with how many there are: status filters. */
+export function ChipTabs({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: string; label: string; count?: number }[];
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <div className="chip-set chip-tabs" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.value} type="button" className="chip" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
+          {option.label}
+          {option.count ? <span className="chip-count">{option.count}</span> : null}
         </button>
       ))}
     </div>

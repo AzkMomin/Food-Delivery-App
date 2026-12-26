@@ -112,7 +112,7 @@ export default function WelcomePage() {
             <>
               <p className={area?.inside === false ? 'area-bad' : 'area-ok'}>
                 {area?.inside === false
-                  ? `Location is on. You are ${area.km} km from ${settings.serviceAreaName}; we deliver only in ${settings.serviceAreaName} for now, so order to an address there.`
+                  ? t('Location is on, but you are outside our delivery zone. We deliver only in {0} for now, so order to an address there.', settings.serviceAreaName)
                   : t('Location is on. You are in {0}. Wahh!', settings.serviceAreaName)}
               </p>
               <Button size="lg" block onClick={() => setStep(1)}>

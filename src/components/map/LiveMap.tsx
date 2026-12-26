@@ -2,6 +2,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
+import type { ServiceArea } from '../../../shared/geo.ts';
 import { t } from '../../lib/i18n.ts';
 
 export interface LatLng {
@@ -17,6 +18,8 @@ export interface MapPoint extends LatLng {
   tag?: string;
   /** A stale rider location is drawn faded. */
   faded?: boolean;
+  /** Which way they are moving (degrees, 0 = north): drawn as an arrow on the pin. */
+  heading?: number | null;
   /** Called when the pin is tapped. */
   onClick?: () => void;
 }
@@ -47,6 +50,15 @@ export function tileLayer() {
   });
 }
 
+/** The delivery zone as a shape on the map, or null when we deliver anywhere. */
+export function zoneShape(area: ServiceArea): L.Polygon | L.Circle | null {
+  if (area.serviceAreaKm <= 0) return null;
+  const style = { className: 'map-area', weight: 2, fillOpacity: 0.06, interactive: false };
+  return area.serviceAreaCorners.length >= 3
+    ? L.polygon(area.serviceAreaCorners, style)
+    : L.circle([area.serviceAreaLat, area.serviceAreaLng], { ...style, radius: area.serviceAreaKm * 1000 });
+}
+
 export default function LiveMap({
   points,
   lines = [],
@@ -63,8 +75,8 @@ export default function LiveMap({
   className?: string;
   /** Where to look when there is nothing to show yet. */
   center?: LatLng;
-  /** The delivery zone, drawn as a circle with its name. */
-  area?: LatLng & { km: number; name: string };
+  /** The delivery zone, drawn with its name. */
+  area?: ServiceArea & { serviceAreaName: string };
 }) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -92,18 +104,14 @@ export default function LiveMap({
     const group = layer.current;
     if (!instance || !group) return;
     group.clearLayers();
-    if (area && area.km > 0) {
-      const ring = L.circle([area.lat, area.lng], {
-        radius: area.km * 1000,
-        className: 'map-area',
-        weight: 2,
-        fillOpacity: 0.06,
-        interactive: false,
-      }).addTo(group);
+    const zone = area ? zoneShape(area) : null;
+    if (area && zone) {
+      zone.addTo(group);
+      const top = zone.getBounds();
       // The name sits on the top edge, away from the pins.
       L.tooltip({ permanent: true, direction: 'center', className: 'map-tag map-zone' })
-        .setLatLng([ring.getBounds().getNorth(), area.lng])
-        .setContent(escape(area.name))
+        .setLatLng([top.getNorth(), top.getCenter().lng])
+        .setContent(escape(`${area.serviceAreaName} zone`))
         .addTo(group);
     }
     if (trail.length > 1) {
@@ -136,6 +144,12 @@ export default function LiveMap({
         // Riders on top, the small "assigned here" dot underneath everything.
         zIndexOffset: point.kind === 'rider' ? 1000 : small ? -1000 : 0,
       }).addTo(group);
+      if (point.heading != null) {
+        const arrow = document.createElement('span');
+        arrow.className = 'map-heading';
+        arrow.style.transform = `rotate(${point.heading}deg)`;
+        marker.getElement()?.append(arrow);
+      }
       if (point.tag)
         marker.bindTooltip(escape(point.tag), {
           permanent: true,
@@ -147,11 +161,11 @@ export default function LiveMap({
       if (point.onClick) marker.on('click', point.onClick);
     }
     const all: LatLng[] = [...points, ...trail];
-    if (area && area.km > 0 && !fitted.current) {
+    if (zone && !fitted.current) {
       // Start with the whole zone in view.
-      const zone = L.latLng(area.lat, area.lng).toBounds(area.km * 2000);
-      all.forEach((p) => zone.extend([p.lat, p.lng]));
-      instance.fitBounds(zone, { padding: [8, 8] });
+      const view = zone.getBounds();
+      all.forEach((p) => view.extend([p.lat, p.lng]));
+      instance.fitBounds(view, { padding: [20, 20] });
       fitted.current = true;
       return;
     }
@@ -166,7 +180,7 @@ export default function LiveMap({
       fitted.current = true;
     }
     // eslint-disable-next-line
-  }, [points, lines, trail, area?.lat, area?.lng, area?.km, area?.name]);
+  }, [points, lines, trail, JSON.stringify(area ? [area.serviceAreaKm, area.serviceAreaCorners, area.serviceAreaName] : null)]);
 
   return <div ref={element} className={`live-map ${className}`} role="region" aria-label={label} />;
 }

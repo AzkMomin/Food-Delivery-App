@@ -7,6 +7,7 @@ export type OrderTone = 'new' | 'accepted' | 'assigned' | 'picked' | 'delivered'
 
 export function orderTone(status: OrderStatus, hasRider: boolean): OrderTone {
   switch (status) {
+    case 'pending':
     case 'placed':
       return hasRider ? 'assigned' : 'new';
     case 'accepted':

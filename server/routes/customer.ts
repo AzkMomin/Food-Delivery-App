@@ -11,7 +11,7 @@ import { idParam, readJson, readQuery, zDiet, zId, zLat, zLng, zName, zOptionalT
 import { currentUser, requireRole } from '../middleware/auth.ts';
 import { visibleTo } from '../services/hiddenRestaurants.ts';
 import { changeOrderStatus, createOrder, createOrderSchema, getOrderDetail, listOrders, type Viewer } from '../services/orders.ts';
-import { ringRestaurant } from '../services/orderNotices.ts';
+import { newOrder } from '../services/orderNotices.ts';
 import { cartLinesSchema, deliveryProblem, priceCart } from '../services/pricing.ts';
 import { findRestaurant, toSummary, type RestaurantRow } from '../services/restaurants.ts';
 import { updateRestaurantRating } from '../services/reviews.ts';
@@ -151,7 +151,7 @@ customerRoutes.post('/orders', async (c) => {
   const user = currentUser(c);
   const input = await readJson(c, createOrderSchema);
   const { orderId, created } = await createOrder(c.var.db, user, input);
-  if (created) await ringRestaurant(c.var.db, c.var.env, orderId);
+  if (created) await newOrder(c.var.db, c.var.env, orderId);
   const order = await getOrderDetail(c.var.db, orderId, viewerFor(user.id));
   return c.json({ order }, created ? 201 : 200);
 });

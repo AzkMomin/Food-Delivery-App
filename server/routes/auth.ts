@@ -23,11 +23,27 @@ import { badRequest, conflict, forbidden, HttpError, unauthorized } from '../lib
 import { isDemoEmail } from '../lib/demo.ts';
 import { hashPassword, verifyPassword } from '../lib/password.ts';
 import { clearRateLimit, rateLimit } from '../lib/rateLimit.ts';
-import { readJson, zDiet, zEmail, zFssai, zLat, zLng, zMobile, zName, zOptionalText, zPassword, zPhone, zPincode, zTastes, zText } from '../lib/validate.ts';
-import { appKind, currentUser, endSession, riderMayWorkHere, startSession } from '../middleware/auth.ts';
+import {
+  readJson,
+  zDiet,
+  zEmail,
+  zFssai,
+  zLat,
+  zLng,
+  zMobile,
+  zName,
+  zOptionalText,
+  zPassword,
+  zPhone,
+  zPincode,
+  zTastes,
+  zText,
+} from '../lib/validate.ts';
+import { appKind, currentUser, endSession, isIosWeb, riderMayWorkHere, startSession } from '../middleware/auth.ts';
 import { checkOtp, createSignupTicket, findUserByPhone, readSignupTicket, sendOtp } from '../services/otp.ts';
 import { useReferralCode } from '../services/rewards.ts';
 import { createRestaurant } from '../services/restaurants.ts';
+import { logRider } from '../services/riderDay.ts';
 import { getSettings } from '../services/settings.ts';
 import { createUser, findUserByEmail, findUserById, setPassword, toSessionUser, toUser, type UserRow } from '../services/users.ts';
 
@@ -44,16 +60,37 @@ async function assertRightPlace(c: Context<AppContext>, role: Role) {
   if (app && !APP_ROLES[app].includes(role)) {
     const right = appForRole(role);
     const label = ROLE_LABELS[role];
-    throw new HttpError(403, 'wrong_app', `This is ${articleFor(label)} ${label.toLowerCase()} account. Please use the ${APP_NAMES[right]} app${right === 'rider' ? '' : ' or the website'}.`, { app: right });
+    throw new HttpError(
+      403,
+      'wrong_app',
+      `This is ${articleFor(label)} ${label.toLowerCase()} account. Please use the ${APP_NAMES[right]} app${right === 'rider' ? '' : ' or the website'}.`,
+      { app: right },
+    );
   }
   if (!app && role === 'rider' && !(await riderMayWorkHere(c, (await getSettings(c.var.db)).riderWebAccess))) {
     throw new HttpError(403, 'use_rider_app', APP_FOR_ROLE_ERROR);
   }
 }
 
+/** "Android app", "iPhone browser"...: shown next to a rider's login. */
+function deviceName(c: Context<AppContext>): string {
+  const agent = c.req.header('user-agent') ?? '';
+  const system = isIosWeb(c)
+    ? 'iPhone'
+    : /Android/i.test(agent)
+      ? 'Android'
+      : /Windows/i.test(agent)
+        ? 'Windows'
+        : /Mac OS/i.test(agent)
+          ? 'Mac'
+          : '';
+  return `${system || 'Phone'} ${appKind(c) ? 'app' : 'browser'}`;
+}
+
 async function signIn(c: Context<AppContext>, user: UserRow) {
   if (user.status === 'disabled') throw forbidden('This account has been disabled. Please contact support.');
   const session = await startSession(c, user.id, user.token_version);
+  if (user.role === 'rider') await logRider(c.var.db, user.id, 'login', deviceName(c));
   return { user: await toSessionUser(c.var.db, toUser(user)), ...session };
 }
 
@@ -74,7 +111,14 @@ authRoutes.post('/otp/send', async (c) => {
 authRoutes.post('/otp/verify', async (c) => {
   const { role, phone, code } = await readJson(
     c,
-    z.object({ role: zRole, phone: zMobile, code: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit OTP') }),
+    z.object({
+      role: zRole,
+      phone: zMobile,
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{4}$/, 'Enter the 4-digit OTP'),
+    }),
   );
   await assertRightPlace(c, role);
   await rateLimit(c.var.db, `otp-try:${phone}`, 30, 3600);
@@ -230,10 +274,17 @@ authRoutes.post('/login', async (c) => {
 
   await clearRateLimit(c.var.db, `login:${input.email}`);
   const session = await startSession(c, user.id, user.token_version);
+  if (user.role === 'rider') await logRider(c.var.db, user.id, 'login', deviceName(c));
   return c.json({ user: await toSessionUser(c.var.db, toUser(user)), ...session });
 });
 
-authRoutes.post('/logout', (c) => {
+authRoutes.post('/logout', async (c) => {
+  const user = c.var.user;
+  if (user?.role === 'rider') {
+    // Logged out means not working: no new orders, and no location until they are back.
+    await c.var.db.query('UPDATE rider_profiles SET is_online = false, break_started_at = NULL WHERE user_id = $1', [user.id]);
+    await logRider(c.var.db, user.id, 'logout', deviceName(c));
+  }
   endSession(c);
   return c.json({ ok: true });
 });
@@ -247,7 +298,8 @@ authRoutes.patch('/profile', async (c) => {
   const user = currentUser(c);
   const input = await readJson(c, z.object({ name: zName, phone: zPhone }));
   // The phone number is how these people log in, so it cannot be changed without proving the new one.
-  if (isPhoneRole(user.role) && input.phone !== user.phone) throw conflict('Your phone number is your login. Contact support to change it.', 'phone_locked');
+  if (isPhoneRole(user.role) && input.phone !== user.phone)
+    throw conflict('Your phone number is your login. Contact support to change it.', 'phone_locked');
   await c.var.db.query('UPDATE users SET name = $2, phone = $3 WHERE id = $1', [user.id, input.name, input.phone]);
   const updated = await findUserById(c.var.db, user.id);
   return c.json({ user: await toSessionUser(c.var.db, updated!) });

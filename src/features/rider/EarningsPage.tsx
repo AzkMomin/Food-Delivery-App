@@ -6,6 +6,7 @@ import { PageHeader, StatTile } from '../../components/ui/Misc.tsx';
 import { plural } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
+import { CashHandoverPanel } from './CashHandover.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
 import { t } from '../../lib/i18n.ts';
 
@@ -24,15 +25,24 @@ export default function RiderEarningsPage() {
 
 function Earnings() {
   const money = useMoney();
-  const query = useQuery({ queryKey: ['rider-earnings'], queryFn: () => api.get<{ earnings: RiderEarnings }>('/rider/earnings') });
+  const query = useQuery({
+    queryKey: ['rider-earnings'],
+    queryFn: () => api.get<{ earnings: RiderEarnings }>('/rider/earnings'),
+    refetchInterval: 30_000,
+  });
   return (
     <Loadable query={query}>
       {({ earnings }) => (
         <div className="stack">
+          <section className="today-earnings">
+            <span>{t('Your earning today')}</span>
+            <strong>{money(earnings.today.earnings)}</strong>
+            <span>{plural(earnings.today.deliveries, 'delivery', 'deliveries')}</span>
+          </section>
+          <CashHandoverPanel earnings={earnings} />
           <div className="stats">
             {(
               [
-                [t('Today'), earnings.today],
                 [t('Last 7 days'), earnings.week],
                 [t('Last 30 days'), earnings.month],
                 [t('All time'), earnings.allTime],
@@ -52,12 +62,7 @@ function Earnings() {
                 <dt>{t('Earnings already paid')}</dt>
                 <dd>{money(earnings.paidOut)}</dd>
               </div>
-              <div>
-                <dt>{t('Cash you hold from customers')}</dt>
-                <dd>{money(earnings.cashInHand)}</dd>
-              </div>
             </dl>
-            <p className="muted small">{t('Hand collected cash to the office. It is recorded against your account there.')}</p>
           </section>
         </div>
       )}

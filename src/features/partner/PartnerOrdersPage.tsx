@@ -204,15 +204,19 @@ function LiveBoard() {
 
 function Ticket({ order, now, children }: { order: OrderDetail; now: number; children: ReactNode }) {
   const money = useMoney();
-  const waiting = minutesSince(order.placedAt, now);
+  const waiting = minutesSince(order.milestones.approvedAt ?? order.placedAt, now);
   return (
     <article
       className={`ticket-card tone-${orderTone(order.status, Boolean(order.rider))} ${order.status === 'placed' && waiting >= 5 ? 'urgent' : ''}`}
     >
       <header>
         <strong>#{order.orderNo}</strong>
-        <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
-        <span className="muted small">{timeAgo(order.placedAt, now)}</span>
+        {order.status === 'placed' ? (
+          <span className="badge badge-order tone-new">{t('New order')}</span>
+        ) : (
+          <OrderStatusBadge status={order.status} hasRider={Boolean(order.rider)} />
+        )}
+        <span className="muted small">{timeAgo(order.milestones.approvedAt ?? order.placedAt, now)}</span>
       </header>
       <ul className="ticket-items">
         {order.items.map((item, index) => (

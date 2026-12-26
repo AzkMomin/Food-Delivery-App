@@ -98,3 +98,6 @@ export const rangeQuery = z.object({
   to: zDate.optional(),
   days: z.coerce.number().int().min(1).max(366).optional(),
 });
+
+/** ?day=2026-12-27; empty means today. */
+export const dayQuery = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date such as 2026-12-27').refine((d) => !Number.isNaN(Date.parse(d)), 'Use a real date').optional() });

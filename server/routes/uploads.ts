@@ -28,8 +28,8 @@ uploadRoutes.post(
   }),
   async (c) => {
     const user = currentUser(c);
-    // Restaurant partners may add photos while waiting for approval.
-    if (!['restaurant', 'admin', 'owner'].includes(user.role)) throw forbidden();
+    // Restaurants (dishes) and riders (their own picture) may add photos while waiting for approval.
+    if (!['restaurant', 'rider', 'admin', 'owner'].includes(user.role)) throw forbidden();
     await rateLimit(c.var.db, `upload:${user.id}`, 120, 3600);
 
     const bytes = new Uint8Array(await c.req.arrayBuffer());

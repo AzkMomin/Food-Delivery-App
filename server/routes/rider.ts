@@ -6,7 +6,8 @@ import type { DeliveryAddress, RiderJob, RiderProfile } from '../../shared/types
 import type { AppContext } from '../context.ts';
 import { conflict, HttpError } from '../lib/errors.ts';
 import { distanceBetween } from '../lib/geo.ts';
-import { idParam, readJson } from '../lib/validate.ts';
+import { bearing, kmBetween } from '../../shared/geo.ts';
+import { dayQuery, idParam, readJson, readQuery, zAmount, zOptionalText } from '../lib/validate.ts';
 import { currentUser, requireRole, riderMayWorkHere } from '../middleware/auth.ts';
 import {
   changeOrderStatus,
@@ -19,7 +20,9 @@ import {
   trackRider,
   type Viewer,
 } from '../services/orders.ts';
-import { notifyCustomer } from '../services/orderNotices.ts';
+import { cancelHandover, requestHandover, riderHandovers } from '../services/handovers.ts';
+import { notifyCustomer, ringStaff } from '../services/orderNotices.ts';
+import { logRider, riderDay } from '../services/riderDay.ts';
 import { riderEarnings } from '../services/reports.ts';
 import { getSettings } from '../services/settings.ts';
 import { iso } from '../services/util.ts';
@@ -43,12 +46,13 @@ async function profileOf(c: Context<AppContext>): Promise<RiderProfile> {
     break_started_at: Date | null;
     vehicle_type: VehicleType;
     vehicle_number: string;
+    photo_url: string;
     lat: number | null;
     lng: number | null;
   }>(
     `INSERT INTO rider_profiles (user_id) VALUES ($1)
      ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
-     RETURNING is_online, break_started_at, vehicle_type, vehicle_number, lat, lng`,
+     RETURNING is_online, break_started_at, vehicle_type, vehicle_number, photo_url, lat, lng`,
     [userId],
   );
   return {
@@ -57,6 +61,7 @@ async function profileOf(c: Context<AppContext>): Promise<RiderProfile> {
     isOnline: row!.is_online,
     vehicleType: row!.vehicle_type,
     vehicleNumber: row!.vehicle_number,
+    photoUrl: row!.photo_url,
     lat: row!.lat,
     lng: row!.lng,
   };
@@ -116,23 +121,46 @@ riderRoutes.patch('/status', async (c) => {
     }
     await requireFreshLocation(c);
     await c.var.db.query('UPDATE rider_profiles SET is_online = true, break_started_at = NULL WHERE user_id = $1', [userId]);
+    if (me.status !== 'online') await logRider(c.var.db, userId, 'online');
   } else if (status === 'break') {
     if (me.status === 'offline') throw conflict('Go online first. A break is a pause while you are online.');
     if (me.status !== 'break') {
       if ((await activeDeliveries(c)) > 0) throw conflict('Finish your current delivery before taking a break.', 'rider_busy');
       await c.var.db.query('UPDATE rider_profiles SET break_started_at = now() WHERE user_id = $1', [userId]);
+      await logRider(c.var.db, userId, 'break');
     }
   } else {
     if ((await activeDeliveries(c)) > 0) throw conflict('Finish your current delivery before going offline.', 'rider_busy');
     await c.var.db.query('UPDATE rider_profiles SET is_online = false, break_started_at = NULL WHERE user_id = $1', [userId]);
+    if (me.status !== 'offline') await logRider(c.var.db, userId, 'offline');
   }
   return c.json({ profile: await profileOf(c) });
 });
 
 riderRoutes.post('/location', async (c) => {
-  const { lat, lng } = await readJson(c, z.object({ lat: zLat, lng: zLng }));
+  const input = await readJson(
+    c,
+    z.object({
+      lat: zLat,
+      lng: zLng,
+      /** Direction (degrees) and speed from the phone's GPS, when it knows them. */
+      heading: z.number().min(0).max(360).nullish(),
+      speedKmh: z.number().min(0).max(300).nullish(),
+    }),
+  );
+  const { lat, lng } = input;
   const riderId = currentUser(c).id;
-  await c.var.db.query('UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now() WHERE user_id = $1', [riderId, lat, lng]);
+  const [last] = await c.var.db.query<{ lat: number | null; lng: number | null }>('SELECT lat, lng FROM rider_profiles WHERE user_id = $1', [
+    riderId,
+  ]);
+  const from = last && last.lat !== null && last.lng !== null ? { lat: last.lat, lng: last.lng } : null;
+  // A phone without a compass: work the direction out from the last place, once they really moved.
+  const moved = from !== null && kmBetween(from, { lat, lng }) > 0.015;
+  const heading = input.heading ?? (moved ? bearing(from, { lat, lng }) : null);
+  await c.var.db.query(
+    `UPDATE rider_profiles SET lat = $2, lng = $3, location_updated_at = now(), heading = COALESCE($4, heading), speed_kmh = $5 WHERE user_id = $1`,
+    [riderId, lat, lng, heading, input.speedKmh ?? null],
+  );
   // Keeps the path of the orders being carried, and notices arrivals.
   await trackRider(c.var.db, riderId, lat, lng);
   // The phone rings when a new order is here, even while the app is in the background.
@@ -288,4 +316,48 @@ riderRoutes.post('/orders/:id/deliver', async (c) => {
 riderRoutes.get('/earnings', async (c) => {
   const settings = await getSettings(c.var.db);
   return c.json({ earnings: await riderEarnings(c.var.db, currentUser(c).id, settings) });
+});
+
+// ---------- The rider's own record: photo, day and cash ----------
+
+/** The picture customers see. It must be one this rider uploaded; '' removes it. */
+riderRoutes.put('/photo', async (c) => {
+  const riderId = currentUser(c).id;
+  const { photoUrl } = await readJson(c, z.object({ photoUrl: z.string().regex(/^(\/api\/images\/\d{1,9})?$/, 'Please upload a photo.') }));
+  await profileOf(c);
+  await c.var.db.transaction(async (tx) => {
+    const id = photoUrl ? Number(photoUrl.split('/').pop()) : null;
+    if (id !== null) {
+      const [image] = await tx.query('SELECT id FROM images WHERE id = $1 AND uploaded_by = $2', [id, riderId]);
+      if (!image) throw new HttpError(400, 'validation_failed', 'Please upload a photo.');
+    }
+    await tx.query('UPDATE rider_profiles SET photo_url = $2 WHERE user_id = $1', [riderId, photoUrl]);
+    // The rider's older pictures are not needed any more.
+    await tx.query('DELETE FROM images WHERE uploaded_by = $1 AND id IS DISTINCT FROM $2', [riderId, id]);
+  });
+  return c.json({ profile: await profileOf(c) });
+});
+
+/** Logins, time online and every order step of one day. */
+riderRoutes.get('/day', async (c) => c.json({ day: await riderDay(c.var.db, currentUser(c).id, readQuery(c, dayQuery).day) }));
+
+riderRoutes.get('/handovers', async (c) => c.json({ handovers: await riderHandovers(c.var.db, currentUser(c).id) }));
+
+/** "I am handing over this much cash": staff are told, and one of them approves it. */
+riderRoutes.post('/handovers', async (c) => {
+  const user = currentUser(c);
+  const { amount, note } = await readJson(c, z.object({ amount: zAmount.min(1, 'Enter an amount'), note: zOptionalText('Note', 200) }));
+  const handover = await requestHandover(c.var.db, user.id, amount, note);
+  await ringStaff(c.var.db, c.var.env, {
+    title: `${user.name} is handing over cash`,
+    body: `₹${amount / 100}. Count it, then approve the request.`,
+    url: '/admin/handovers',
+    tag: `handover-${handover.id}`,
+  });
+  return c.json({ handover }, 201);
+});
+
+riderRoutes.post('/handovers/:id/cancel', async (c) => {
+  await cancelHandover(c.var.db, currentUser(c).id, idParam(c));
+  return c.json({ ok: true });
 });

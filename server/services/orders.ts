@@ -36,6 +36,7 @@ import type {
   Page,
   RiderChoice,
   RiderPing,
+  RiderTask,
 } from '../../shared/types.ts';
 import type { Db, Queryable } from '../db/types.ts';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.ts';
@@ -71,6 +72,7 @@ export interface OrderRow {
   cancel_reason: string;
   cancelled_by_role: Role | null;
   placed_at: Date;
+  approved_at: Date | null;
   accepted_at: Date | null;
   ready_at: Date | null;
   picked_up_at: Date | null;
@@ -97,12 +99,13 @@ export interface Viewer {
 /** Statuses in which a rider is busy with an order. */
 export const RIDER_ACTIVE_STATUSES: readonly OrderStatus[] = [...RIDER_CLAIMABLE_STATUSES, 'picked_up'];
 
-export function canSee(order: Pick<OrderRow, 'customer_id' | 'restaurant_id' | 'rider_id'>, viewer: Viewer): boolean {
+export function canSee(order: Pick<OrderRow, 'customer_id' | 'restaurant_id' | 'rider_id' | 'approved_at'>, viewer: Viewer): boolean {
   switch (viewer.role) {
     case 'customer':
       return order.customer_id === viewer.id;
     case 'restaurant':
-      return order.restaurant_id === viewer.restaurantId;
+      // The restaurant gets an order only once an admin has approved it.
+      return order.restaurant_id === viewer.restaurantId && order.approved_at !== null;
     case 'rider':
       return order.rider_id === viewer.id;
     case 'admin':
@@ -119,9 +122,12 @@ async function addEvent(
   status: OrderStatus,
   actor: { id: number | null; role: Role },
   note = '',
-  extra: { kind?: EventKind; lat?: number | null; lng?: number | null } = {},
+  extra: { kind?: EventKind; lat?: number | null; lng?: number | null; previousRiderId?: number | null } = {},
 ) {
-  await db.query('INSERT INTO order_events (order_id, status, actor_id, actor_role, note, kind, lat, lng) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)', [
+  // rider_id: who has the order at this moment, for the rider's own day.
+  const sql = `INSERT INTO order_events (order_id, status, actor_id, actor_role, note, kind, lat, lng, previous_rider_id, rider_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT rider_id FROM orders WHERE id = $1))`;
+  await db.query(sql, [
     orderId,
     status,
     actor.id,
@@ -130,6 +136,7 @@ async function addEvent(
     extra.kind ?? 'status',
     extra.lat ?? null,
     extra.lng ?? null,
+    extra.previousRiderId ?? null,
   ]);
 }
 
@@ -227,11 +234,12 @@ export async function createOrder(db: Db, customer: { id: number }, input: Creat
       throw conflict('Prices have changed. Please check the new bill and place the order again.', 'price_changed');
     }
 
+    const firstStatus: OrderStatus = settings.orderApproval ? 'pending' : 'placed';
     const commissionPercent = restaurant.commission_percent ?? settings.defaultCommissionPercent;
     const [order] = await tx.query<{ id: number }>(
       `INSERT INTO orders (client_request_id, customer_id, restaurant_id, subtotal, discount, delivery_fee, platform_fee, tax, total,
-         coupon_code, payment_method, commission_percent, commission_amount, address, instructions, delivery_otp, eta_minutes, pickup_otp, points_used)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19)
+         coupon_code, payment_method, commission_percent, commission_amount, address, instructions, delivery_otp, eta_minutes, pickup_otp, points_used, status, approved_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,CASE WHEN $20 = 'placed' THEN now() END)
        ON CONFLICT (customer_id, client_request_id) DO NOTHING
        RETURNING id`,
       [
@@ -254,6 +262,7 @@ export async function createOrder(db: Db, customer: { id: number }, input: Creat
         restaurant.delivery_minutes,
         code4(),
         bill.pointsUsed,
+        firstStatus,
       ],
     );
     if (!order) return { orderId: (await findByRequestId(tx, customer.id, input.clientRequestId))!, created: false };
@@ -266,7 +275,7 @@ export async function createOrder(db: Db, customer: { id: number }, input: Creat
       );
     }
     await spendPoints(tx, customer.id, bill.pointsUsed, order.id);
-    await addEvent(tx, order.id, 'placed', { id: customer.id, role: 'customer' });
+    await addEvent(tx, order.id, firstStatus, { id: customer.id, role: 'customer' });
     return { orderId: order.id, created: true };
   });
 }
@@ -274,6 +283,7 @@ export async function createOrder(db: Db, customer: { id: number }, input: Creat
 // ---------- Changing status ----------
 
 const TIMESTAMP_COLUMN: Partial<Record<OrderStatus, string>> = {
+  placed: 'approved_at',
   accepted: 'accepted_at',
   ready: 'ready_at',
   picked_up: 'picked_up_at',
@@ -395,7 +405,7 @@ export async function changeOrderStatus(
     };
     const timestamp = TIMESTAMP_COLUMN[to];
     if (timestamp) sets.push(`${timestamp} = now()`);
-    let note = reason;
+    let note = to === 'placed' ? 'Approved and sent to the restaurant' : reason;
     if (to === 'picked_up') {
       set('pickup_method', method);
       // Picking up means the rider was at the restaurant, even if GPS missed it.
@@ -485,7 +495,10 @@ export async function assignRider(db: Db, orderId: number, riderId: number | nul
            assigned_from_lat = NULL, assigned_from_lng = NULL, updated_at = now() WHERE id = $1`,
         [orderId],
       );
-      await addEvent(tx, orderId, order.status, actor, `${order.current_rider ?? 'Rider'} removed from the order${why}`, { kind: 'rider_removed' });
+      await addEvent(tx, orderId, order.status, actor, `${order.current_rider ?? 'Rider'} removed from the order${why}`, {
+        kind: 'rider_removed',
+        previousRiderId: order.rider_id,
+      });
       return;
     }
 
@@ -522,6 +535,7 @@ export async function assignRider(db: Db, orderId: number, riderId: number | nul
       : `Assigned to ${rider.name}${away}${why}`;
     await addEvent(tx, orderId, order.status, actor, note, {
       kind: order.rider_id ? 'rider_reassigned' : 'rider_assigned',
+      previousRiderId: order.rider_id,
       lat: rider.lat,
       lng: rider.lng,
     });
@@ -718,6 +732,8 @@ type DetailRow = OrderRow & {
   vehicle_number: string | null;
   rp_lat: number | null;
   rp_lng: number | null;
+  photo_url: string | null;
+  heading: number | null;
   location_updated_at: Date | null;
 };
 
@@ -725,7 +741,7 @@ export async function getOrderDetail(db: Queryable, orderId: number, viewer: Vie
   const [row] = await db.query<DetailRow>(
     `SELECT o.*, r.slug AS r_slug, r.name AS r_name, r.phone AS r_phone, r.address AS r_address, r.city AS r_city,
        r.lat AS r_lat, r.lng AS r_lng, r.image_url AS r_image, c.name AS c_name, c.phone AS c_phone,
-       rd.name AS rd_name, rd.phone AS rd_phone, rp.vehicle_number, rp.lat AS rp_lat, rp.lng AS rp_lng, rp.location_updated_at
+       rd.name AS rd_name, rd.phone AS rd_phone, rp.vehicle_number, rp.lat AS rp_lat, rp.lng AS rp_lng, rp.photo_url, rp.heading, rp.location_updated_at
      FROM orders o
      JOIN restaurants r ON r.id = o.restaurant_id
      JOIN users c ON c.id = o.customer_id
@@ -850,9 +866,11 @@ export async function getOrderDetail(db: Queryable, orderId: number, viewer: Vie
           name: row.rd_name ?? '',
           phone: staff || active ? (row.rd_phone ?? '') : '',
           vehicleNumber: row.vehicle_number ?? '',
+          photoUrl: row.photo_url ?? '',
           // Customers see the rider on the map only once the food is with them.
           lat: staff || (role === 'customer' && row.status === 'picked_up') ? row.rp_lat : null,
           lng: staff || (role === 'customer' && row.status === 'picked_up') ? row.rp_lng : null,
+          heading: staff || (role === 'customer' && row.status === 'picked_up') ? row.heading : null,
           locationUpdatedAt: iso(row.location_updated_at),
         }
       : null,
@@ -902,6 +920,7 @@ export async function getOrderDetail(db: Queryable, orderId: number, viewer: Vie
 function milestonesOf(row: OrderRow): OrderMilestones {
   return {
     placedAt: iso(row.placed_at)!,
+    approvedAt: iso(row.approved_at),
     acceptedAt: iso(row.accepted_at),
     readyAt: iso(row.ready_at),
     riderAssignedAt: iso(row.rider_assigned_at),
@@ -928,13 +947,21 @@ interface RiderRow {
   lat: number | null;
   lng: number | null;
   location_updated_at: Date | null;
-  orders: { id: number; orderNo: string }[];
+  photo_url: string | null;
+  heading: number | null;
+  speed_kmh: number | null;
+  orders: RiderTask[];
   delivered_today: number;
 }
 
 /** Every approved rider with the orders they have now and how many they delivered today. $1 = statuses in progress, $2 = time zone. */
 const RIDER_SELECT = `SELECT u.id, u.name, u.phone, p.vehicle_number, p.is_online, p.break_started_at, p.lat, p.lng, p.location_updated_at,
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'orderNo', o.order_no) ORDER BY o.id) FROM orders o
+    p.photo_url, p.heading, p.speed_kmh,
+    COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'orderNo', o.order_no, 'status', o.status,
+        'restaurantName', r.name, 'restaurantLat', r.lat, 'restaurantLng', r.lng,
+        'customerName', c.name, 'customerLat', o.address->'lat', 'customerLng', o.address->'lng',
+        'reachedRestaurant', o.reached_restaurant_at IS NOT NULL, 'reachedCustomer', o.reached_customer_at IS NOT NULL) ORDER BY o.id)
+      FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
       WHERE o.rider_id = u.id AND o.status = ANY($1::text[])), '[]'::jsonb) AS orders,
     (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = 'delivered'
       AND o.delivered_at >= (date_trunc('day', now() AT TIME ZONE $2) AT TIME ZONE $2))::int AS delivered_today
@@ -952,6 +979,9 @@ function toLiveRider(row: RiderRow): LiveRider {
     lat: row.lat,
     lng: row.lng,
     locationUpdatedAt: iso(row.location_updated_at),
+    photoUrl: row.photo_url ?? '',
+    heading: row.heading,
+    speedKmh: row.speed_kmh,
     orders: row.orders,
     deliveredToday: row.delivered_today,
   };
@@ -960,8 +990,13 @@ function toLiveRider(row: RiderRow): LiveRider {
 const minutesSince = (date: Date | null, now: number) => (date ? Math.floor((now - date.getTime()) / 60_000) : 0);
 
 function warningFor(order: OrderRow, rider: LiveRider | null, now: number): string | null {
-  if (order.status === 'placed' && minutesSince(order.placed_at, now) >= 5) {
-    return `Waiting ${minutesSince(order.placed_at, now)} min for the restaurant to accept`;
+  if (order.status === 'pending') {
+    const waited = minutesSince(order.placed_at, now);
+    return waited < 3 ? 'Approve it, so the restaurant gets it' : `Waiting ${waited} min for your approval`;
+  }
+  const sent = order.approved_at ?? order.placed_at;
+  if (order.status === 'placed' && minutesSince(sent, now) >= 5) {
+    return `Waiting ${minutesSince(sent, now)} min for the restaurant to accept`;
   }
   if (!rider && order.status !== 'placed') return 'No rider assigned';
   if (rider) {
@@ -1042,6 +1077,13 @@ export async function liveBoard(db: Queryable): Promise<LiveBoard> {
 }
 
 const RIDER_RANK: Record<RiderStatus, number> = { online: 0, break: 1, offline: 2 };
+
+/** One rider, as on the live board. */
+export async function liveRider(db: Queryable, riderId: number): Promise<LiveRider> {
+  const [row] = await db.query<RiderRow>(`${RIDER_SELECT} AND u.id = $3`, [RIDER_ACTIVE_STATUSES, (await getSettings(db)).timezone, riderId]);
+  if (!row) throw notFound('Rider');
+  return toLiveRider(row);
+}
 
 /** Riders an admin can assign to an order: online first, nearest to the restaurant first. */
 export async function riderChoices(db: Queryable, orderId: number): Promise<RiderChoice[]> {

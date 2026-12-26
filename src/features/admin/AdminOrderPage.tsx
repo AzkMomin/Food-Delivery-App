@@ -5,6 +5,7 @@ import { ArrowLeft, MapPinned, Phone, RefreshCw, TriangleAlert, UserRoundCog } f
 import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
+  ADMIN_STATUS_LABELS,
   DELIVERY_METHOD_LABELS,
   canAssignRider,
   isActiveStatus,
@@ -30,6 +31,7 @@ import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
+import { ApprovalButtons } from './ApprovalButtons.tsx';
 import { AssignRiderDialog } from './AssignRiderDialog.tsx';
 import { orderTone } from '../../lib/orderTone.ts';
 
@@ -66,8 +68,10 @@ function nowLine(order: OrderDetail): string {
   const m = order.milestones;
   const rider = order.rider?.name.split(' ')[0];
   switch (order.status) {
+    case 'pending':
+      return 'New order. Approve it to send it to the restaurant.';
     case 'placed':
-      return 'Waiting for the restaurant to accept.';
+      return 'Approved. Waiting for the restaurant to accept.';
     case 'accepted':
     case 'preparing':
     case 'ready':
@@ -114,6 +118,7 @@ function mapOf(order: OrderDetail): { points: MapPoint[]; lines: MapLine[] } {
       label: rider.name,
       tag: rider.name.split(' ')[0],
       faded: stale,
+      heading: stale ? null : rider.heading,
     });
     const next = order.status === 'picked_up' ? home : shop;
     if (next) lines.push({ from: here, to: next });
@@ -169,8 +174,9 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
 
       <section className={`now-card tone-${orderTone(order.status, Boolean(order.rider))}`} aria-live="polite">
         <span className="now-label">Now</span>
-        <strong>{STATUS_LABELS[order.status]}</strong>
+        <strong>{ADMIN_STATUS_LABELS[order.status]}</strong>
         <p>{nowLine(order)}</p>
+        {order.status === 'pending' && <ApprovalButtons id={order.id} orderNo={order.orderNo} />}
         {order.rider?.locationUpdatedAt && active && (
           <p className="small">
             Rider location updated {freshness(order.rider.locationUpdatedAt, now)}
@@ -240,6 +246,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
             {order.rider ? (
               <div className="person">
                 <strong>{order.rider.name}</strong>
+                <Link to={`/admin/riders/${order.rider.id}`}>Live location and activity</Link>
                 {order.rider.vehicleNumber && <span className="muted small">{order.rider.vehicleNumber}</span>}
                 {order.rider.phone && (
                   <a className="call-link" href={`tel:${order.rider.phone}`}>
@@ -254,7 +261,11 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
               </div>
             ) : (
               <p className="muted">
-                {order.status === 'placed' ? 'You can assign a rider after the restaurant accepts.' : active ? 'No rider yet.' : 'No rider.'}
+                {order.status === 'pending' || order.status === 'placed'
+                  ? 'You can assign a rider after the restaurant accepts.'
+                  : active
+                    ? 'No rider yet.'
+                    : 'No rider.'}
               </p>
             )}
           </section>
@@ -325,7 +336,7 @@ function OrderView({ order, refreshing }: { order: OrderDetail; refreshing: bool
             <BillSummary bill={order.bill} couponCode={order.couponCode} />
           </section>
 
-          {next.length > 0 && (
+          {next.length > 0 && order.status !== 'pending' && (
             <section className="panel stack tight">
               <h2>Admin actions</h2>
               <p className="muted small">The restaurant and the rider normally do these steps. Mark them here only when they cannot.</p>

@@ -15,10 +15,16 @@ export function milestoneRows(m: OrderMilestones): Row[] {
   return [
     { label: t('Order placed'), at: m.placedAt },
     {
-      label: t('Restaurant accepted'),
-      at: m.acceptedAt,
+      label: t('Approved by the admin'),
+      at: m.approvedAt,
       since: m.placedAt,
       sinceLabel: t('after the order'),
+    },
+    {
+      label: t('Restaurant accepted'),
+      at: m.acceptedAt,
+      since: m.approvedAt ?? m.placedAt,
+      sinceLabel: m.approvedAt ? t('after approval') : t('after the order'),
     },
     {
       label: t('Rider assigned'),

@@ -5,6 +5,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import type { RiderPing } from '../../../shared/types.ts';
+import type { Position } from './useRider.ts';
 import { nativeRequest } from '../../lib/nativeHttp.ts';
 
 export const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
@@ -24,7 +25,7 @@ export async function askNotificationPermission(): Promise<void> {
  * Sends the position with the phone's own networking: Android slows down
  * requests from a page in the background, but not these.
  */
-export const postLocation = (position: { lat: number; lng: number }) => nativeRequest<{ orders?: RiderPing[] }>('POST', '/rider/location', position);
+export const postLocation = (position: Position) => nativeRequest<{ orders?: RiderPing[] }>('POST', '/rider/location', position);
 
 export function openLocationSettings(): Promise<void> {
   return BackgroundGeolocation.openSettings();

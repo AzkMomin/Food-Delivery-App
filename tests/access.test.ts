@@ -170,7 +170,7 @@ describe('access control', () => {
 
   test('owner settings are validated and applied', async () => {
     const { settings } = ok(await users.owner!.get('/owner/settings'));
-    fails(await users.owner!.put('/owner/settings', { ...settings, taxPercent: 500 }), 400);
+    fails(await users.owner!.put('/owner/settings', { ...settings, defaultCommissionPercent: 500 }), 400);
     ok(await users.owner!.put('/owner/settings', { ...settings, appName: 'My Food Co', acceptingOrders: false }));
     const config = ok(await client(app).get('/config'));
     assert.equal(config.settings.appName, 'My Food Co');

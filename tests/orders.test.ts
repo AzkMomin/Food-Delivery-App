@@ -63,8 +63,8 @@ async function orderBody(addressId: number, extra: Record<string, unknown> = {})
     addressId,
     paymentMethod: 'cod',
     clientRequestId: `test-request-${++requestCounter}`,
-    // 339 food + 39 delivery + 5 platform + 5% tax on food + 18% tax on the two fees
-    expectedTotal: 40787,
+    // 339 food + 39 delivery + 5 platform fee, and no tax
+    expectedTotal: 38300,
     ...extra,
   };
 }
@@ -78,7 +78,8 @@ describe('pricing and checkout', () => {
     const { quote } = ok(await customer.post('/me/quote', { restaurantId: spice.restaurant.id, lines }));
     assert.equal(quote.subtotal, 99800);
     assert.equal(quote.deliveryFee, 0, 'free delivery above ₹499');
-    assert.equal(quote.total, 99800 + 500 + 4990 + 90, 'food, platform fee, 5% on food, 18% on the fee');
+    assert.equal(quote.total, 99800 + 500, 'food and platform fee, no tax');
+    assert.equal(quote.tax, 0);
     assert.deepEqual(quote.lines[0].options, ['Large']);
 
     // A required option that is missing, or an unknown one, is refused.

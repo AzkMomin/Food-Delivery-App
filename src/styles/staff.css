@@ -1470,3 +1470,220 @@ ol.location-steps.single {
   flex: 1;
   margin: 0;
 }
+
+/* Status filters next to each other */
+.chip-tabs {
+  margin-bottom: 1rem;
+}
+.chip-count {
+  min-width: 1.4em;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.filter-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.approval-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.data-table .approval-buttons {
+  margin-top: 0.35rem;
+}
+
+/* Restaurants: active and on/off, side by side */
+.inline-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+}
+.inline-switches .switch-label {
+  min-width: 4.2em;
+}
+.inline-switches .switch:last-child .switch-label {
+  min-width: 1.8em;
+}
+
+/* One rider, live */
+.rider-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.rider-head > div {
+  flex: 1;
+  min-width: 10rem;
+}
+.rider-head h1 {
+  font-size: 1.5rem;
+}
+.rider-doing {
+  font-size: 1.1rem;
+}
+.map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.rider-name-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: inherit;
+  text-decoration: none;
+}
+.rider-name-link strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* A rider's day, step by step */
+.day-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.day-picker .input {
+  width: auto;
+}
+.day-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-log li {
+  display: grid;
+  grid-template-columns: 5.2rem 1.5rem minmax(0, 1fr);
+  align-items: start;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.day-log li:last-child {
+  border-bottom: 0;
+}
+.day-log time {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.day-log svg {
+  margin-top: 0.2rem;
+  color: var(--ink-3);
+}
+.day-log .moment-delivered svg,
+.day-log .moment-login svg,
+.day-log .moment-online svg {
+  color: var(--success);
+}
+.day-log .moment-logout svg,
+.day-log .moment-offline svg,
+.day-log .moment-cancelled svg {
+  color: var(--danger-text);
+}
+
+/* The rider's money */
+.today-earnings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.1rem 1rem;
+  border-radius: var(--radius);
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+.today-earnings strong {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1.15;
+}
+.today-line strong {
+  display: block;
+  font-size: 1.15rem;
+}
+.today-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.photo-nudge {
+  display: block;
+  text-decoration: none;
+}
+.photo-nudge strong {
+  text-decoration: underline;
+}
+.cash-now,
+.cash-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.cash-now strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+.handover-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.handover-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.handover-list li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rider-photo {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.rider-photo > div {
+  min-width: 0;
+}
+.rider-photo .photo-actions {
+  margin-top: 0.5rem;
+}
+
+/* The zone editor */
+.leaflet-container .zone-corner {
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.45);
+  cursor: grab;
+}
+.leaflet-container .zone-add {
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: #fff;
+  cursor: copy;
+}

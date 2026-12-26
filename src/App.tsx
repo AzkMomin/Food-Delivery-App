@@ -59,6 +59,8 @@ const AdminRestaurantsPage = lazy(() => import("./features/admin/RestaurantsPage
 const AdminRestaurantEditPage = lazy(() => import("./features/admin/RestaurantEditPage.tsx"));
 const AdminRestaurantMenuPage = lazy(() => import("./features/admin/RestaurantMenuPage.tsx"));
 const AdminUsersPage = lazy(() => import("./features/admin/UsersPage.tsx"));
+const AdminRiderPage = lazy(() => import("./features/admin/RiderPage.tsx"));
+const AdminHandoversPage = lazy(() => import("./features/admin/HandoversPage.tsx"));
 const AdminCouponsPage = lazy(() => import("./features/admin/CouponsPage.tsx"));
 const AdminReviewsPage = lazy(() => import("./features/admin/ReviewsPage.tsx"));
 const AdminAccountPage = lazy(() => import("./features/admin/AccountPage.tsx"));
@@ -195,6 +197,8 @@ export function App() {
               path="riders"
               element={<AdminUsersPage key="rider" role="rider" />}
             />
+            <Route path="riders/:id" element={<AdminRiderPage />} />
+            <Route path="handovers" element={<AdminHandoversPage />} />
             <Route
               path="customers"
               element={<AdminUsersPage key="customer" role="customer" />}

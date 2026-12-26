@@ -37,17 +37,19 @@ export type UserStatus = (typeof USER_STATUSES)[number];
 export const RESTAURANT_STATUSES = ['pending', 'active', 'suspended'] as const;
 export type RestaurantStatus = (typeof RESTAURANT_STATUSES)[number];
 
-export const ORDER_STATUSES = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'delivered', 'cancelled', 'rejected'] as const;
+/** pending: waits for an admin. placed: the admin approved it and the restaurant has it. */
+export const ORDER_STATUSES = ['pending', 'placed', 'accepted', 'preparing', 'ready', 'picked_up', 'delivered', 'cancelled', 'rejected'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'picked_up'];
+export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = ['pending', 'placed', 'accepted', 'preparing', 'ready', 'picked_up'];
 
 /** A rider can take an order while the restaurant is working on it. */
 export const RIDER_CLAIMABLE_STATUSES: readonly OrderStatus[] = ['accepted', 'preparing', 'ready'];
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
-  placed: 'Order placed',
-  accepted: 'Accepted',
+  pending: 'Waiting for approval',
+  placed: 'Waiting for restaurant',
+  accepted: 'Order confirmed',
   preparing: 'Being prepared',
   ready: 'Ready for pickup',
   picked_up: 'On the way',
@@ -59,13 +61,13 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 /** The same steps in the admin's words: they say what the restaurant did. */
 export const ADMIN_STATUS_LABELS: Record<OrderStatus, string> = {
   ...STATUS_LABELS,
-  placed: 'Waiting for restaurant',
+  pending: 'Needs your approval',
   accepted: 'Accepted by restaurant',
 };
 
 /** Admins give an order to a rider only after the restaurant has accepted it. */
 export function canAssignRider(status: OrderStatus): boolean {
-  return isActiveStatus(status) && status !== 'placed';
+  return isActiveStatus(status) && status !== 'pending' && status !== 'placed';
 }
 
 /**
@@ -73,6 +75,10 @@ export function canAssignRider(status: OrderStatus): boolean {
  * The server enforces this table; the screens use it to decide which buttons to show.
  */
 export const ORDER_TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, readonly Role[]>>> = {
+  pending: {
+    placed: ['admin', 'owner'],
+    cancelled: ['customer', 'admin', 'owner'],
+  },
   placed: {
     accepted: ['restaurant', 'admin', 'owner'],
     rejected: ['restaurant', 'admin', 'owner'],
@@ -186,6 +192,14 @@ export const LIMITS = {
 /** Online (taking orders), on a break (orders paused) or offline. */
 export const RIDER_STATUSES = ['online', 'break', 'offline'] as const;
 export type RiderStatus = (typeof RIDER_STATUSES)[number];
+
+/** What the app remembers about a rider's day, besides orders. */
+export const RIDER_ACTIVITY = ['login', 'logout', 'online', 'break', 'offline'] as const;
+export type RiderActivityKind = (typeof RIDER_ACTIVITY)[number];
+
+/** Cash a rider hands to the office. */
+export const HANDOVER_STATUSES = ['pending', 'approved', 'declined', 'cancelled'] as const;
+export type HandoverStatus = (typeof HANDOVER_STATUSES)[number];
 
 /** The three phone apps. The website is used by everyone except riders. */
 export const APP_KINDS = ['customer', 'rider', 'partner'] as const;

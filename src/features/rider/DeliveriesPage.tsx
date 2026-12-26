@@ -1,10 +1,11 @@
 // The rider's home screen: go online, take orders, deliver them.
 import { Capacitor } from '@capacitor/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Coffee, LifeBuoy, MapPin, Navigation, Phone, Store } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { LIMITS, type RiderStatus } from '../../../shared/constants.ts';
-import type { OrderDetail, RiderJob } from '../../../shared/types.ts';
+import type { OrderDetail, RiderEarnings, RiderJob } from '../../../shared/types.ts';
 import { api, errorMessage } from '../../api/client.ts';
 import { VegMark } from '../../components/food/VegMark.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
@@ -22,7 +23,7 @@ import { useToast } from '../../state/toast.tsx';
 import { addressText } from '../customer/AddressDialog.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
 import { noticeOrders, toPings } from './riderAlerts.tsx';
-import { useRiderProfile, useSetRiderStatus } from './useRider.ts';
+import { type Position, useRiderProfile, useSetRiderStatus } from './useRider.ts';
 import { orderTone } from '../../lib/orderTone.ts';
 import { t } from '../../lib/i18n.ts';
 
@@ -62,6 +63,8 @@ function Deliveries() {
   useEffect(() => {
     if (orders) noticeOrders(toPings(orders));
   }, [orders]);
+  const earnings = useQuery({ queryKey: ['rider-earnings'], queryFn: () => api.get<{ earnings: RiderEarnings }>('/rider/earnings') }).data?.earnings;
+  const money = useMoney();
   const activeCount = active.data?.orders.length ?? 0;
   const busy = setStatus.isPending || !profile.data;
 
@@ -108,6 +111,23 @@ function Deliveries() {
         </div>
         {status === 'online' && activeCount > 0 && <p className="online-note">{t('Finish your current delivery to take a break or go offline.')}</p>}
       </section>
+
+      {profile.data && !profile.data.profile.photoUrl && (
+        <Link to="/rider/account" className="notice photo-nudge">
+          {t('Add your photo, so customers know who is coming.')} <strong>{t('Add photo')}</strong>
+        </Link>
+      )}
+      {earnings && (
+        <Link to="/rider/earnings" className="today-line">
+          <span>
+            {t('Your earning today')} <strong>{money(earnings.today.earnings)}</strong>
+          </span>
+          <span>
+            {t('Cash to hand over')} <strong>{money(earnings.cashInHand)}</strong>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      )}
 
       <Loadable query={active}>
         {({ orders }) => (
@@ -406,13 +426,13 @@ function ActiveDelivery({ order }: { order: OrderDetail }) {
 }
 
 /** Where the rider is and where they are going: the restaurant first, then the customer. */
-function RouteMap({ order, me }: { order: OrderDetail; me: { lat: number; lng: number } | null }) {
+function RouteMap({ order, me }: { order: OrderDetail; me: Position | null }) {
   const points: MapPoint[] = [];
   const lines: MapLine[] = [];
   const { restaurant, address } = order;
   const shop = restaurant.lat !== null && restaurant.lng !== null ? { lat: restaurant.lat, lng: restaurant.lng } : null;
   const home = address.lat !== null && address.lng !== null ? { lat: address.lat, lng: address.lng } : null;
-  if (me) points.push({ ...me, kind: 'me', label: t('You') });
+  if (me) points.push({ lat: me.lat, lng: me.lng, heading: me.heading, kind: 'me', label: t('You') });
   if (shop)
     points.push({
       ...shop,

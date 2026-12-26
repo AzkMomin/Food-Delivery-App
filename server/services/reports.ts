@@ -13,6 +13,7 @@ import type {
 } from '../../shared/types.ts';
 import type { Db, Queryable } from '../db/types.ts';
 import { badRequest, notFound } from '../lib/errors.ts';
+import { pendingHandover } from './handovers.ts';
 import { iso } from './util.ts';
 
 export interface DateRange {
@@ -201,6 +202,7 @@ export async function riderEarnings(db: Queryable, riderId: number, settings: Se
     paidOut: a.paid,
     unpaid: a.earnings - a.paid,
     cashInHand: a.cod - a.deposited,
+    pendingHandover: await pendingHandover(db, riderId),
   };
 }
 

@@ -28,13 +28,17 @@ How to test and publish the apps: [mobile/README.md](mobile/README.md).
 
 ### How an order travels
 
-1. **Delivery area.** Orders are taken only for addresses inside the delivery area (Bhiwandi,
-   6 km from the centre at first; Owner > Settings > Bhiwandi zone). Restaurants must be
+1. **Delivery area.** Orders are taken only for addresses inside the delivery zone: Bhiwandi,
+   from Katai (north) to Anjurphata (south) and from Karivali (west) to Tata Amantra on the Kalyan
+   bypass (east). Owners drag its corners in Owner > Settings > Bhiwandi zone; the first shape is in
+   `shared/geo.ts`. Restaurants must be
    inside it too. Customers must turn on location while using the app to order.
 2. **New customers** are asked for location, then veg / non-veg, then the tastes they love
    (hot and spicy, medium, mild, tangy, creamy, crispy, cheesy, sweet, healthy) and which
    meal-time suggestions they want. The home page and the notifications use these answers.
-3. **The restaurant accepts.** Only then can an admin assign a rider (Admin > Overview starts with the orders in
+3. **An admin approves the order first.** Phones and computers of admins and owners ring for it. Then
+   it goes to the restaurant (owners can switch this step off in Owner > Settings > Store). When the
+   restaurant accepts, the customer sees "Your order is confirmed". Only then can an admin assign a rider (Admin > Overview starts with the orders in
    progress and every rider: orders in hand, phone number and location; the map shows them in the zone). An admin
    can change the rider at any time, with a reason. Owners can let riders take orders
    themselves instead (Owner > Settings > Giving orders to riders).
@@ -57,6 +61,15 @@ day. The last part starts again from 1 every day. The database gives the number.
 **Refer a friend.** Every customer has a code (Account). When the friend's first order is delivered,
 both get points; 1 point is worth 1 rupee off food, and the owner pays for it. Change the points in
 Owner > Settings > Refer a friend (0 turns it off).
+
+**Riders, live.** Admin > Riders > Live and activity shows one rider: photo, place and direction on
+the map, links to the exact place and road directions in Google Maps, what they are doing, and
+each day's logins, logouts, time online and order steps. Riders see their own day under Account.
+
+**Cash.** A rider taps Earnings > Hand over cash and types the amount. An admin or owner counts it and
+approves it under Cash handovers; who approved it is saved, and the rider's cash in hand goes down.
+
+**Tax.** Bills have no tax. Orders from before 27 December 2026 keep the tax they were charged.
 
 Riders can go online, take a break (new orders pause; only with no delivery in hand) or go
 offline. A rider cannot cancel or give back an order they took: they call support, and an
@@ -193,7 +206,7 @@ Put it behind HTTPS.
 ## Before you take real orders
 
 - [ ] **Owner > Settings:** app name, support phone and email, delivery and platform fees,
-      tax rates, commission, rider pay, time zone, delivery distance and PIN codes.
+      commission, rider pay, time zone, delivery distance and PIN codes.
 - [ ] **Owner > Settings > Policy pages:** terms of use, privacy policy, cancellation and
       refunds. Payment companies usually ask for these pages.
 - [ ] Add your restaurants, with their FSSAI licence numbers, menus and prices.

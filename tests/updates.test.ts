@@ -205,10 +205,10 @@ describe('points for friends', () => {
     await deliver((await placeOrder(friend)).order.id);
     assert.deepEqual([await balance(asha), await balance(friend)], [50, 25], 'only the first order counts');
 
-    // Dal Makhani ₹229: 50 points take ₹50 off the food, and tax is on what is left.
+    // Dal Makhani ₹229: 50 points take ₹50 off the food.
     const { order, quote } = await placeOrder(asha, true);
     assert.deepEqual([quote.pointsUsed, quote.discount, quote.pointsBalance], [50, 5000, 50]);
-    assert.equal(quote.total, 22900 - 5000 + 3900 + 500 + 895 + 792);
+    assert.equal(quote.total, 22900 - 5000 + 3900 + 500);
     assert.equal(order.bill.pointsUsed, 50);
     assert.equal(await balance(asha), 0);
     assert.equal(

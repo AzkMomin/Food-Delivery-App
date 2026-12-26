@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { BHIWANDI_ZONE, inServiceArea } from '../../shared/geo.ts';
 import type { PublicSettings, Settings } from '../../shared/types.ts';
 import { TEST_APK } from '../../shared/constants.ts';
 import type { Queryable } from '../db/types.ts';
-import { distanceBetween } from '../lib/geo.ts';
 import { zAmount, zEmail, zPhone, zText, zPincode } from '../lib/validate.ts';
 
 // Defaults for a new installation. Owners change these from Owner > Settings.
@@ -17,8 +17,6 @@ export const DEFAULT_SETTINGS: Settings = {
   deliveryFee: 3900,
   freeDeliveryAbove: 49900,
   platformFee: 500,
-  taxPercent: 5,
-  feeTaxPercent: 18,
   acceptingOrders: true,
   defaultCommissionPercent: 20,
   riderPayoutPerDelivery: 3500,
@@ -30,11 +28,13 @@ export const DEFAULT_SETTINGS: Settings = {
   riderWebAccess: false,
   riderAppAndroidUrl: TEST_APK.rider,
   riderAppIosUrl: '',
-  // Bhiwandi city centre (Bhiwandi-Nizampur), and how far from it we deliver.
+  // Bhiwandi city centre. The corners are the zone; the 6 km is for older phone apps, which know only a circle.
   serviceAreaName: 'Bhiwandi',
   serviceAreaLat: 19.2967,
   serviceAreaLng: 73.0631,
   serviceAreaKm: 6,
+  serviceAreaCorners: BHIWANDI_ZONE,
+  orderApproval: true,
   riderSelfAssign: false,
   referrerPoints: 50,
   friendPoints: 25,
@@ -62,8 +62,6 @@ export const settingsSchema = z.object({
   deliveryFee: zAmount,
   freeDeliveryAbove: zAmount,
   platformFee: zAmount,
-  taxPercent: z.number().min(0).max(40),
-  feeTaxPercent: z.number().min(0).max(40),
   acceptingOrders: z.boolean(),
   defaultCommissionPercent: z.number().min(0).max(90),
   riderPayoutPerDelivery: zAmount,
@@ -79,6 +77,12 @@ export const settingsSchema = z.object({
   serviceAreaLat: z.number().min(-90).max(90),
   serviceAreaLng: z.number().min(-180).max(180),
   serviceAreaKm: z.number().min(0, 'Use 0 to deliver anywhere').max(100),
+  serviceAreaCorners: z
+    .array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]))
+    .min(3, 'The zone needs at least 3 corners')
+    .max(60)
+    .default(BHIWANDI_ZONE),
+  orderApproval: z.boolean().default(true),
   riderSelfAssign: z.boolean(),
   referrerPoints: z.number().int().min(0).max(1000).default(DEFAULT_SETTINGS.referrerPoints),
   friendPoints: z.number().int().min(0).max(1000).default(DEFAULT_SETTINGS.friendPoints),
@@ -104,13 +108,9 @@ export async function saveSettings(db: Queryable, settings: Settings): Promise<S
  */
 export function outsideServiceArea(settings: Settings, point: { lat: number | null; lng: number | null }, what: string): string | null {
   if (settings.serviceAreaKm <= 0) return null;
-  if (point.lat == null || point.lng == null) return `${what} needs a location pin, so we can check it is in ${settings.serviceAreaName}.`;
-  const km = distanceBetween(point, {
-    lat: settings.serviceAreaLat,
-    lng: settings.serviceAreaLng,
-  })!;
-  if (km <= settings.serviceAreaKm) return null;
-  return `We deliver only in ${settings.serviceAreaName} right now. ${what} is ${km} km from ${settings.serviceAreaName} centre (we cover ${settings.serviceAreaKm} km).`;
+  const inside = inServiceArea(settings, point);
+  if (inside === null) return `${what} needs a location pin, so we can check it is in ${settings.serviceAreaName}.`;
+  return inside ? null : `We deliver only in ${settings.serviceAreaName} right now. ${what} is outside our delivery zone.`;
 }
 
 /** Only the fields customers may see (no commission or rider pay). */
@@ -125,7 +125,6 @@ export function toPublicSettings(s: Settings): PublicSettings {
     deliveryFee: s.deliveryFee,
     freeDeliveryAbove: s.freeDeliveryAbove,
     platformFee: s.platformFee,
-    taxPercent: s.taxPercent,
     acceptingOrders: s.acceptingOrders,
     riderWebAccess: s.riderWebAccess,
     riderAppAndroidUrl: s.riderAppAndroidUrl,
@@ -134,6 +133,7 @@ export function toPublicSettings(s: Settings): PublicSettings {
     serviceAreaLat: s.serviceAreaLat,
     serviceAreaLng: s.serviceAreaLng,
     serviceAreaKm: s.serviceAreaKm,
+    serviceAreaCorners: s.serviceAreaCorners,
     riderSelfAssign: s.riderSelfAssign,
     referrerPoints: s.referrerPoints,
     friendPoints: s.friendPoints,

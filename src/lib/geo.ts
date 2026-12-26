@@ -1,3 +1,4 @@
+import { inServiceArea, kmBetween, type ServiceArea } from '../../shared/geo.ts';
 import { t } from './i18n.ts';
 /** Asks the browser for the current position, with a friendly error. */
 export function currentPosition(): Promise<{ lat: number; lng: number }> {
@@ -30,36 +31,14 @@ export function directionsUrl(to: { lat: number | null; lng: number | null; addr
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
 }
 
-/** Straight-line distance between two points, in kilometres. */
-export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-}
+export const distanceKm = kmBetween;
 
-/** Whether a point is inside the delivery area (Owner > Settings > Delivery area). */
-export function areaCheck(
-  settings: {
-    serviceAreaLat: number;
-    serviceAreaLng: number;
-    serviceAreaKm: number;
-  },
-  point: { lat: number | null; lng: number | null },
-): { inside: boolean; km: number } | null {
-  if (point.lat == null || point.lng == null) return null;
-  const km =
-    Math.round(
-      distanceKm(point as { lat: number; lng: number }, {
-        lat: settings.serviceAreaLat,
-        lng: settings.serviceAreaLng,
-      }) * 10,
-    ) / 10;
-  return {
-    inside: settings.serviceAreaKm <= 0 || km <= settings.serviceAreaKm,
-    km,
-  };
+/** Whether a point is inside the delivery zone (Owner > Settings), and how far it is from the centre. */
+export function areaCheck(settings: ServiceArea, point: { lat: number | null; lng: number | null }): { inside: boolean; km: number } | null {
+  const inside = inServiceArea(settings, point);
+  if (inside === null) return null;
+  const km = kmBetween(point as { lat: number; lng: number }, { lat: settings.serviceAreaLat, lng: settings.serviceAreaLng });
+  return { inside, km: Math.round(km * 10) / 10 };
 }
 
 /** Google Maps directions from the phone's position (or a given start) to a place. */

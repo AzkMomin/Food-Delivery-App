@@ -14,6 +14,7 @@ import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, Skeleton } from '../../components/ui/Feedback.tsx';
 import { FormError, TextAreaField, TextField } from '../../components/ui/Form.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
+import { PersonPhoto } from '../../components/ui/PersonPhoto.tsx';
 import { StarInput } from '../../components/ui/Misc.tsx';
 import { formatDateTime, formatTime, freshness } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
@@ -73,6 +74,7 @@ function mapView(order: OrderDetail): { points: MapPoint[]; lines: MapLine[] } {
       kind: 'rider',
       label: rider.name,
       tag: rider.name.split(' ')[0],
+      heading: rider.heading,
     });
     if (home) lines.push({ from: { lat: rider.lat, lng: rider.lng }, to: home });
   }
@@ -90,7 +92,7 @@ function Order({ order }: { order: OrderDetail }) {
   const [confirmReorder, setConfirmReorder] = useState(false);
   const active = isActiveStatus(order.status);
   const view = active ? mapView(order) : { points: [], lines: [] };
-  const expected = new Date(Date.parse(order.placedAt) + order.etaMinutes * 60_000);
+  const expected = new Date(Date.parse(order.milestones.approvedAt ?? order.placedAt) + order.etaMinutes * 60_000);
 
   const update = (data: { order: OrderDetail }) => {
     client.setQueryData(['order', order.id], data);
@@ -141,6 +143,7 @@ function Order({ order }: { order: OrderDetail }) {
                 )}
                 {order.rider && (
                   <div className="rider-card">
+                    <PersonPhoto src={order.rider.photoUrl} name={order.rider.name} size={56} />
                     <div>
                       <strong>{order.rider.name}</strong>
                       <span className="muted small">
@@ -163,7 +166,7 @@ function Order({ order }: { order: OrderDetail }) {
                     {t('Call the restaurant')}
                   </a>
                 )}
-                {order.status === 'placed' && (
+                {(order.status === 'pending' || order.status === 'placed') && (
                   <Button variant="ghost" size="sm" onClick={() => setCancelling(true)}>
                     {t('Cancel order')}
                   </Button>

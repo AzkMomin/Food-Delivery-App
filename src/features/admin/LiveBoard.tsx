@@ -1,6 +1,6 @@
 // The front of the admin dashboard. First the orders to give to riders, next to every rider
 // with their orders, phone and location; then the live map with the delivery zone.
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { TriangleAlert, UserRoundCog } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -13,6 +13,7 @@ import { Badge, EmptyState, Loadable, AdminStatusBadge, Skeleton } from '../../c
 import { formatTime, plural } from '../../lib/format.ts';
 import { useNow } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
+import { ApprovalButtons, useRefreshOrders } from './ApprovalButtons.tsx';
 import { AssignRiderDialog } from './AssignRiderDialog.tsx';
 import { RiderFacts } from './RiderFacts.tsx';
 import { orderTone } from '../../lib/orderTone.ts';
@@ -32,6 +33,7 @@ function latestStep(order: LiveOrder): { label: string; at: string } {
     [m.readyAt, 'Food ready'],
     [m.riderAssignedAt, 'Rider assigned'],
     [m.acceptedAt, order.status === 'accepted' ? '' : 'Accepted'], // the badge may already say it
+    [m.approvedAt, 'Sent to the restaurant'],
     [m.placedAt, 'Order placed'],
   ];
   const found = steps.filter(([at]) => at).sort((a, b) => Date.parse(b[0]!) - Date.parse(a[0]!))[0]!;
@@ -42,7 +44,6 @@ export function LiveBoard() {
   const { settings } = useConfig();
   const now = useNow(10_000);
   const navigate = useNavigate();
-  const client = useQueryClient();
   const query = useQuery({
     queryKey: ['admin-live'],
     queryFn: () => api.get<{ board: Board }>('/admin/live'),
@@ -88,27 +89,30 @@ export function LiveBoard() {
         label: `${rider.name}${rider.status === 'offline' ? ', offline' : rider.orders.length ? `, ${plural(rider.orders.length, 'order')}` : ', free'}`,
         tag: rider.name.split(' ')[0],
         faded: rider.status === 'offline' || isStale(rider, Date.now()),
+        heading: rider.status === 'offline' || isStale(rider, Date.now()) ? null : rider.heading,
+        onClick: () => navigate(`/admin/riders/${rider.id}`),
       });
     }
     return { points, lines };
   }, [query.data, navigate]);
 
   const [assigning, setAssigning] = useState<LiveOrder | null>(null);
-  const refresh = () =>
-    Promise.all(['admin-live', 'admin-order', 'admin-orders', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })));
+  const refresh = useRefreshOrders();
 
   return (
     <Loadable query={query}>
       {({ board }) => {
-        // Orders that need a rider come first.
+        // Orders to approve come first, then orders that need a rider.
+        const approve = board.orders.filter((o) => o.status === 'pending');
         const waiting = board.orders.filter((o) => !o.rider && canAssignRider(o.status));
-        const orders = [...waiting, ...board.orders.filter((o) => !waiting.includes(o))];
+        const orders = [...approve, ...waiting, ...board.orders.filter((o) => !approve.includes(o) && !waiting.includes(o))];
         const online = board.riders.filter((r) => r.status === 'online').length;
         return (
           <div className="stack">
             <section className="panel" aria-labelledby="assign-title">
               <div className="section-head">
                 <h2 id="assign-title">Assign orders</h2>
+                {approve.length > 0 && <Badge tone="amber">{plural(approve.length, 'order')} to approve</Badge>}
                 {waiting.length > 0 && <Badge tone="red">{plural(waiting.length, 'order')} without a rider</Badge>}
               </div>
               <div className="live-grid">
@@ -154,18 +158,13 @@ export function LiveBoard() {
                   points={map.points}
                   lines={map.lines}
                   center={{ lat: settings.serviceAreaLat, lng: settings.serviceAreaLng }}
-                  area={{
-                    lat: settings.serviceAreaLat,
-                    lng: settings.serviceAreaLng,
-                    km: settings.serviceAreaKm,
-                    name: `${settings.serviceAreaName} zone`,
-                  }}
+                  area={settings}
                   label="Live map of orders and riders"
                 />
               </Suspense>
               <p className="small muted">
-                The circle is the delivery zone. Tap a pin to open its order. Faded riders are offline or have not sent a location for over 2 minutes:
-                the pin shows where they were last.
+                The red line is the delivery zone. The arrow on a rider shows which way they are going. Tap a pin to open it. Faded riders are offline
+                or have not sent a location for over 2 minutes: the pin shows where they were last.
               </p>
             </section>
             {assigning && (
@@ -212,10 +211,13 @@ function LiveOrderCard({ order, onAssign }: { order: LiveOrder; onAssign: () => 
             </>
           ) : order.status === 'placed' ? (
             'You can assign a rider after the restaurant accepts'
+          ) : order.status === 'pending' ? (
+            'Approve it to send it to the restaurant'
           ) : (
             'No rider yet'
           )}
         </span>
+        {order.status === 'pending' && <ApprovalButtons id={order.id} orderNo={order.orderNo} />}
         {canAssignRider(order.status) && order.status !== 'picked_up' && (
           <Button size="sm" variant={rider ? 'secondary' : 'primary'} icon={<UserRoundCog size={15} />} onClick={onAssign}>
             {rider ? 'Change rider' : 'Assign'}

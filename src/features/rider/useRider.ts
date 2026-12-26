@@ -15,7 +15,16 @@ export function useRiderProfile(enabled = true) {
   return useQuery({ queryKey: RIDER_KEY, queryFn: () => api.get<{ profile: RiderProfile }>('/rider/me'), enabled });
 }
 
-type Position = { lat: number; lng: number };
+export type Position = { lat: number; lng: number; heading?: number; speedKmh?: number };
+
+/** Direction and speed are kept only while really moving; a phone standing still points anywhere. */
+function toPosition(lat: number, lng: number, heading: number | null | undefined, metresPerSecond: number | null | undefined): Position {
+  const speedKmh = metresPerSecond != null && metresPerSecond >= 0 ? Math.min(300, Math.round(metresPerSecond * 3.6)) : undefined;
+  const moving = speedKmh !== undefined && speedKmh >= 4 && heading != null && heading >= 0 && heading <= 360;
+  return { lat: round(lat), lng: round(lng), ...(speedKmh === undefined ? {} : { speedKmh }), ...(moving ? { heading: Math.round(heading) } : {}) };
+}
+
+const at = (p: Position | null) => (p ? { lat: p.lat, lng: p.lng } : {});
 
 /** Online, break or offline. Going online sends the rider's position with it. */
 export function useSetRiderStatus(position: () => Position | null) {
@@ -23,7 +32,7 @@ export function useSetRiderStatus(position: () => Position | null) {
   const toast = useToast();
   return useMutation({
     mutationFn: (status: RiderStatus) =>
-      api.patch<{ profile: RiderProfile }>('/rider/status', { status, ...(status === 'online' ? (position() ?? {}) : {}) }),
+      api.patch<{ profile: RiderProfile }>('/rider/status', { status, ...(status === 'online' ? at(position()) : {}) }),
     onSuccess: (data) => {
       client.setQueryData(RIDER_KEY, data);
       void client.invalidateQueries({ queryKey: ['rider-jobs'] });
@@ -113,7 +122,7 @@ export function useRiderLocation(online: boolean, enabled = true) {
             return;
           }
           if (!location) return;
-          last.current = { lat: round(location.latitude), lng: round(location.longitude) };
+          last.current = toPosition(location.latitude, location.longitude, location.bearing, location.speed);
           lastFixAt.current = Date.now();
           setState('on');
           send();
@@ -145,7 +154,7 @@ export function useRiderLocation(online: boolean, enabled = true) {
     let stopped = false;
     const onPosition = ({ coords }: GeolocationPosition) => {
       if (stopped) return;
-      last.current = { lat: round(coords.latitude), lng: round(coords.longitude) };
+      last.current = toPosition(coords.latitude, coords.longitude, coords.heading, coords.speed);
       lastFixAt.current = Date.now();
       setState('on');
       send();

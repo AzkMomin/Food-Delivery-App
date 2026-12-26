@@ -1,10 +1,12 @@
 // Riders and customers: approve, pause, add and reset passwords.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { EyeOff, Plus, Search } from 'lucide-react';
+import { EyeOff, MapPin, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { AdminUser } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
-import { Button } from '../../components/ui/Button.tsx';
+import { PersonPhoto } from '../../components/ui/PersonPhoto.tsx';
+import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { Badge, EmptyState, Loadable } from '../../components/ui/Feedback.tsx';
 import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { PageHeader } from '../../components/ui/Misc.tsx';
@@ -66,11 +68,16 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
             <ul className="manage-list panel">
               {users.map((user) => (
                 <li key={user.id}>
+                  {user.rider && <PersonPhoto src={user.rider.photoUrl} name={user.name} size={44} />}
                   <div className="manage-main">
                     {role === 'customer' ? (
                       <button type="button" className="link-button name-button" onClick={() => setViewing(user)}>
                         {user.name}
                       </button>
+                    ) : user.status === 'active' ? (
+                      <Link to={`/admin/riders/${user.id}`}>
+                        <strong>{user.name}</strong>
+                      </Link>
                     ) : (
                       <strong>{user.name}</strong>
                     )}
@@ -85,6 +92,11 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                     {user.status === 'active' ? 'Active' : user.status === 'pending' ? 'Waiting for approval' : 'Disabled'}
                   </Badge>
                   <div className="row-actions">
+                    {role === 'rider' && user.status === 'active' && (
+                      <Link className={buttonClass({ variant: 'secondary', size: 'sm' })} to={`/admin/riders/${user.id}`}>
+                        <MapPin size={15} aria-hidden="true" /> Live and activity
+                      </Link>
+                    )}
                     {user.status !== 'active' && (
                       <Button size="sm" onClick={() => activate.mutate(user)} loading={activate.isPending && activate.variables?.id === user.id}>
                         {user.status === 'pending' ? 'Approve' : 'Enable'}

@@ -10,7 +10,7 @@ import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { LocationGate } from './LocationGate.tsx';
 import { RiderAlert } from './riderAlerts.tsx';
-import { useRiderLocation, useRiderProfile } from './useRider.ts';
+import { type Position, useRiderLocation, useRiderProfile } from './useRider.ts';
 import { t } from '../../lib/i18n.ts';
 
 const LINKS = [
@@ -90,7 +90,7 @@ export interface RiderContext {
   /** Set while the account waits for approval. */
   pending: ReactNode;
   /** The rider's latest position, sent along when going online. */
-  position: () => { lat: number; lng: number } | null;
+  position: () => Position | null;
 }
 
 export const useRiderContext = () => useOutletContext<RiderContext>();

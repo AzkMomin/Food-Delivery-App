@@ -8,7 +8,7 @@ async function toBlob(canvas: HTMLCanvasElement, type: string, quality: number):
 }
 
 /** Shrinks a photo on the device (faster upload, less storage), then uploads it. */
-export async function uploadPhoto(file: File): Promise<string> {
+export async function uploadPhoto(file: File, maxSide = MAX_SIDE): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error(t('Please choose a photo.'));
   let bitmap: ImageBitmap;
   try {
@@ -16,7 +16,7 @@ export async function uploadPhoto(file: File): Promise<string> {
   } catch {
     throw new Error(t('This photo format is not supported. Please use a JPG or PNG.'));
   }
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);

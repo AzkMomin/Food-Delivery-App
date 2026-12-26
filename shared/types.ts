@@ -1,6 +1,25 @@
 // The shape of the data that travels between the server and the website.
 
-import type { Diet, EventKind, HandoverMethod, Language, MealId, OrderStatus, PhoneRole, PolicySlug, RestaurantStatus, RiderStatus, Role, SpiceLevel, Taste, UserStatus, VehicleType } from './constants.ts';
+import type { Corner } from './geo.ts';
+import type {
+  Diet,
+  EventKind,
+  HandoverMethod,
+  HandoverStatus,
+  Language,
+  MealId,
+  OrderStatus,
+  PhoneRole,
+  PolicySlug,
+  RestaurantStatus,
+  RiderActivityKind,
+  RiderStatus,
+  Role,
+  SpiceLevel,
+  Taste,
+  UserStatus,
+  VehicleType,
+} from './constants.ts';
 
 export interface User {
   id: number;
@@ -73,18 +92,19 @@ export interface PublicSettings {
   deliveryFee: number;
   freeDeliveryAbove: number;
   platformFee: number;
-  taxPercent: number;
   acceptingOrders: boolean;
   /** Riders may also work on the website (normally only in the Rider app). */
   riderWebAccess: boolean;
   /** Download links for the Rider app, shown to riders on the website. */
   riderAppAndroidUrl: string;
   riderAppIosUrl: string;
-  /** Orders are taken only for delivery pins within serviceAreaKm of this point (0 km = anywhere). */
+  /** Orders are taken only inside the delivery zone: see shared/geo.ts (0 km = anywhere). */
   serviceAreaName: string;
   serviceAreaLat: number;
   serviceAreaLng: number;
   serviceAreaKm: number;
+  /** The corners of the delivery zone on the map. */
+  serviceAreaCorners: Corner[];
   /** Riders may take nearby orders themselves. Off: an admin assigns every order. */
   riderSelfAssign: boolean;
   /** Points for bringing a friend, and for the friend, after the friend's first delivered order (1 point = ₹1; both 0 = off). */
@@ -99,8 +119,8 @@ export interface Settings extends PublicSettings {
   riderPayoutPerDelivery: number;
   maxDeliveryKm: number;
   serviceablePincodes: string[];
-  /** Tax on the delivery and platform fees (food has its own taxPercent). */
-  feeTaxPercent: number;
+  /** An admin approves every new order before the restaurant gets it. */
+  orderApproval: boolean;
   termsText: string;
   privacyText: string;
   refundText: string;
@@ -260,6 +280,7 @@ export interface Bill {
   discount: number;
   deliveryFee: number;
   platformFee: number;
+  /** Only orders from before 27 December 2026 have tax. */
   tax: number;
   total: number;
   /** Points used, in whole rupees. Their value is included in `discount`. */
@@ -312,6 +333,8 @@ export interface OrderEvent {
 /** When each step of an order happened (null: not yet, or skipped). */
 export interface OrderMilestones {
   placedAt: string;
+  /** An admin approved it, and the restaurant got it. */
+  approvedAt: string | null;
   acceptedAt: string | null;
   readyAt: string | null;
   riderAssignedAt: string | null;
@@ -386,8 +409,10 @@ export interface OrderDetail {
     name: string;
     phone: string;
     vehicleNumber: string;
+    photoUrl: string;
     lat: number | null;
     lng: number | null;
+    heading: number | null;
     locationUpdatedAt: string | null;
   } | null;
   /** Delivery pin is inside the delivery area. */
@@ -425,6 +450,7 @@ export interface RiderProfile {
   isOnline: boolean;
   vehicleType: VehicleType;
   vehicleNumber: string;
+  photoUrl: string;
   lat: number | null;
   lng: number | null;
 }
@@ -449,6 +475,8 @@ export interface PeriodEarnings {
 }
 
 export interface RiderEarnings {
+  /** Asked to hand over, waiting for the office. */
+  pendingHandover: CashHandover | null;
   today: PeriodEarnings;
   week: PeriodEarnings;
   month: PeriodEarnings;
@@ -509,7 +537,66 @@ export interface LedgerEntry {
   createdAt: string;
 }
 
+/** A rider hands cash to the office; an admin or owner approves it. */
+export interface CashHandover {
+  id: number;
+  riderId: number;
+  riderName: string;
+  amount: number;
+  note: string;
+  status: HandoverStatus;
+  requestedAt: string;
+  /** Who approved or declined it, and when. */
+  decidedByName: string | null;
+  decidedByRole: Role | null;
+  decidedAt: string | null;
+  decisionNote: string;
+}
+
+export interface HandoverList extends Page<CashHandover> {
+  /** How many wait, and what they add up to. */
+  pending: { count: number; amount: number };
+  /** What the shown filters add up to. */
+  amount: number;
+  /** For the filters. */
+  riders: { id: number; name: string }[];
+  approvers: { id: number; name: string }[];
+}
+
+/** One moment in a rider's day. */
+export interface RiderMoment {
+  at: string;
+  kind: RiderActivityKind | 'assigned' | 'reached_restaurant' | 'picked_up' | 'reached_customer' | 'delivered' | 'removed' | 'cancelled' | 'handover';
+  /** The phone or browser, for logins. */
+  device?: string;
+  orderId?: number;
+  orderNo?: string;
+  restaurantName?: string;
+  amount?: number;
+}
+
+export interface RiderDay {
+  day: string;
+  moments: RiderMoment[];
+  deliveries: number;
+  onlineMinutes: number;
+  /** Cash from customers not handed over yet. */
+  cashInHand: number;
+}
+
+/** One rider, for admins: where they are, what they are doing, and their day. */
+export interface RiderDetail {
+  rider: LiveRider;
+  day: RiderDay;
+  /** The path driven that day while carrying orders. */
+  trail: { lat: number; lng: number; at: string }[];
+}
+
 export interface AdminOverview {
+  /** Orders waiting for approval, oldest first: the screen rings for these. */
+  approvals: { id: number; orderNo: string; restaurantName: string; itemCount: number }[];
+  /** Cash requests waiting for approval. */
+  handovers: { id: number; riderName: string; amount: number }[];
   ordersToday: number;
   deliveredToday: number;
   cancelledToday: number;
@@ -537,6 +624,21 @@ export interface Page<T> {
 
 // ---------- Admin live board ----------
 
+/** An order in a rider's hands, with where they have to go. */
+export interface RiderTask {
+  id: number;
+  orderNo: string;
+  status: OrderStatus;
+  restaurantName: string;
+  restaurantLat: number | null;
+  restaurantLng: number | null;
+  customerName: string;
+  customerLat: number | null;
+  customerLng: number | null;
+  reachedRestaurant: boolean;
+  reachedCustomer: boolean;
+}
+
 export interface LiveRider {
   id: number;
   name: string;
@@ -546,8 +648,12 @@ export interface LiveRider {
   lat: number | null;
   lng: number | null;
   locationUpdatedAt: string | null;
+  photoUrl: string;
+  /** Which way they are moving (degrees, 0 = north) and how fast; null when standing still or unknown. */
+  heading: number | null;
+  speedKmh: number | null;
   /** Orders the rider is carrying or going to collect. */
-  orders: { id: number; orderNo: string }[];
+  orders: RiderTask[];
   deliveredToday: number;
 }
 

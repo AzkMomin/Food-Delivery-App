@@ -1,7 +1,6 @@
 // The only place prices are calculated. The website never decides what an order costs.
 import { z } from 'zod';
 import { LIMITS } from '../../shared/constants.ts';
-import { percentOf } from '../../shared/money.ts';
 import type { Bill, CartLineInput, DeliveryAddress, OrderLine, Settings } from '../../shared/types.ts';
 import type { Queryable } from '../db/types.ts';
 import { conflict, notFound } from '../lib/errors.ts';
@@ -122,7 +121,7 @@ export async function priceCart(
     ({ code: couponCode, message: couponMessage, discount } = result);
   }
 
-  // Points pay for food only, never for fees or tax. One point is ₹1.
+  // Points pay for food only, never for fees. One point is ₹1.
   const balance = await pointsBalance(db, input.customerId);
   const pointsUsable = Math.max(0, Math.min(balance, Math.floor((subtotal - discount) / 100)));
   const pointsUsed = input.usePoints ? pointsUsable : 0;
@@ -131,13 +130,12 @@ export async function priceCart(
   const freeDelivery = settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove;
   const deliveryFee = freeDelivery ? 0 : settings.deliveryFee;
   const platformFee = settings.platformFee;
-  const tax = percentOf(subtotal - discount, settings.taxPercent) + percentOf(deliveryFee + platformFee, settings.feeTaxPercent);
-  const total = subtotal - discount + deliveryFee + platformFee + tax;
+  const total = subtotal - discount + deliveryFee + platformFee;
 
   return {
     restaurant,
     lines,
-    bill: { subtotal, discount, deliveryFee, platformFee, tax, total, pointsUsed },
+    bill: { subtotal, discount, deliveryFee, platformFee, tax: 0, total, pointsUsed },
     couponCode,
     couponMessage,
     pointsBalance: balance,

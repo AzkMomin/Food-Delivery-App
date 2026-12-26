@@ -4,14 +4,16 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
   ACTIVE_ORDER_STATUSES,
+  HANDOVER_STATUSES,
   ORDER_STATUSES,
+  type OrderStatus,
   RESTAURANT_STATUSES,
   VEHICLE_TYPES,
 } from '../../shared/constants.ts';
 import type { Address, AdminOverview, AdminUser, CustomerDetail, Review } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import { conflict, forbidden, notFound } from '../lib/errors.ts';
-import { idParam, readJson, readQuery, zEmail, zId, zMobile, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
+import { dayQuery, idParam, readJson, readQuery, zEmail, zId, zMobile, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
 import { assertMayChangeAccount, assertMayCreateAccounts, currentUser, requireRole } from '../middleware/auth.ts';
 import { couponSchema, saveCoupon, toCoupon, type CouponRow } from '../services/coupons.ts';
 import {
@@ -25,8 +27,10 @@ import {
   type Viewer,
 } from '../services/orders.ts';
 import { hiddenRestaurantIds, setHiddenRestaurants } from '../services/hiddenRestaurants.ts';
-import { notifyCustomer, ringRider } from '../services/orderNotices.ts';
+import { decideHandover, listHandovers } from '../services/handovers.ts';
+import { notifyCustomer, ringRestaurant, ringRider, sendHandoverAnswer } from '../services/orderNotices.ts';
 import { findUserByPhone } from '../services/otp.ts';
+import { logRider, riderDetail } from '../services/riderDay.ts';
 import { today } from '../services/reports.ts';
 import {
   createRestaurant,
@@ -59,14 +63,14 @@ const isOwner = (c: Context<AppContext>) => currentUser(c).role === 'owner';
 adminRoutes.get('/overview', async (c) => {
   const settings = await getSettings(c.var.db);
   const day = await today(c.var.db, settings.timezone);
-  const [row] = await c.var.db.query<AdminOverview>(
+  const [row] = await c.var.db.query<Omit<AdminOverview, 'approvals' | 'handovers'>>(
     `SELECT
        (SELECT COUNT(*) FROM orders WHERE placed_at >= ($2::date::timestamp AT TIME ZONE $1))::int AS "ordersToday",
        (SELECT COUNT(*) FROM orders WHERE delivered_at >= ($2::date::timestamp AT TIME ZONE $1))::int AS "deliveredToday",
        (SELECT COUNT(*) FROM orders WHERE cancelled_at >= ($2::date::timestamp AT TIME ZONE $1))::int AS "cancelledToday",
        (SELECT COUNT(*) FROM orders WHERE status = ANY($3::text[]))::int AS "activeOrders",
        (SELECT COUNT(*) FROM orders WHERE status = 'placed')::int AS "awaitingAcceptance",
-       (SELECT COUNT(*) FROM orders WHERE status = ANY($3::text[]) AND rider_id IS NULL AND status <> 'placed')::int AS "unassignedOrders",
+       (SELECT COUNT(*) FROM orders WHERE status = ANY($3::text[]) AND rider_id IS NULL AND status NOT IN ('pending', 'placed'))::int AS "unassignedOrders",
        (SELECT COUNT(*) FROM rider_profiles p JOIN users u ON u.id = p.user_id WHERE p.is_online AND p.break_started_at IS NULL AND u.status = 'active')::int AS "ridersOnline",
        (SELECT COUNT(*) FROM restaurants WHERE status = 'active')::int AS "activeRestaurants",
        (SELECT COUNT(*) FROM users WHERE role = 'customer')::int AS "customers",
@@ -74,7 +78,14 @@ adminRoutes.get('/overview', async (c) => {
        (SELECT COUNT(*) FROM users WHERE role = 'rider' AND status = 'pending')::int AS "pendingRiders"`,
     [settings.timezone, day, ACTIVE_ORDER_STATUSES],
   );
-  return c.json({ overview: row });
+  const approvals = await c.var.db.query<AdminOverview['approvals'][number]>(
+    `SELECT o.id, o.order_no AS "orderNo", r.name AS "restaurantName", (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) AS "itemCount"
+     FROM orders o JOIN restaurants r ON r.id = o.restaurant_id WHERE o.status = 'pending' ORDER BY o.id`,
+  );
+  const handovers = await c.var.db.query<AdminOverview['handovers'][number]>(
+    `SELECT h.id, u.name AS "riderName", h.amount FROM cash_handovers h JOIN users u ON u.id = h.rider_id WHERE h.status = 'pending' ORDER BY h.id`,
+  );
+  return c.json({ overview: { ...row!, approvals, handovers } });
 });
 
 /** Every order in progress with its rider and their location, and every rider who is online. */
@@ -93,8 +104,6 @@ adminRoutes.get('/orders', async (c) => {
   const conditions = ['TRUE'];
   const params: unknown[] = [];
   const add = (value: unknown) => `$${params.push(value)}`;
-  if (status === 'active') conditions.push(`o.status = ANY(${add(ACTIVE_ORDER_STATUSES)}::text[])`);
-  else if (status !== 'all') conditions.push(`o.status = ${add(status)}`);
   if (q) {
     const number = q.replace(/^#/, '');
     if (/^[\d-]+$/.test(number)) {
@@ -106,6 +115,14 @@ adminRoutes.get('/orders', async (c) => {
       conditions.push(`(c.name ILIKE ${like} OR r.name ILIKE ${like} OR rd.name ILIKE ${like})`);
     }
   }
+  // The number next to each status, for the same search.
+  const counts = await c.var.db.query<{ status: OrderStatus; count: number }>(
+    `SELECT o.status, COUNT(*)::int AS count FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users c ON c.id = o.customer_id
+     LEFT JOIN users rd ON rd.id = o.rider_id WHERE ${conditions.join(' AND ')} GROUP BY o.status`,
+    params,
+  );
+  if (status === 'active') conditions.push(`o.status = ANY(${add(ACTIVE_ORDER_STATUSES)}::text[])`);
+  else if (status !== 'all') conditions.push(`o.status = ${add(status)}`);
   const result = await listOrders(c.var.db, {
     where: conditions.join(' AND '),
     params,
@@ -113,7 +130,7 @@ adminRoutes.get('/orders', async (c) => {
     offset: (page - 1) * 25,
     amount: isOwner(c) ? 'total' : 'hidden',
   });
-  return c.json(result);
+  return c.json({ ...result, counts: Object.fromEntries(counts.map((row) => [row.status, row.count])) });
 });
 
 adminRoutes.get('/orders/:id', async (c) => c.json({ order: await getOrderDetail(c.var.db, idParam(c), viewer(c)) }));
@@ -133,7 +150,10 @@ adminRoutes.post('/orders/:id/status', async (c) => {
     viewer: viewer(c),
     reason,
   });
-  if (status === 'accepted' || status === 'picked_up' || status === 'delivered') await notifyCustomer(c.var.db, c.var.env, orderId, status);
+  if (status === 'placed') await ringRestaurant(c.var.db, c.var.env, orderId);
+  if (status === 'accepted' || status === 'picked_up' || status === 'delivered' || status === 'cancelled')
+    await notifyCustomer(c.var.db, c.var.env, orderId, status);
+  if (status === 'rejected') await notifyCustomer(c.var.db, c.var.env, orderId, 'cancelled');
   if (status === 'ready') await ringRider(c.var.db, c.var.env, orderId, 'ready');
   return c.json({ order: await getOrderDetail(c.var.db, orderId, viewer(c)) });
 });
@@ -155,7 +175,7 @@ adminRoutes.post('/orders/:id/assign', async (c) => {
 // ---------- People ----------
 
 const USER_SELECT = `
-  SELECT u.*, r.name AS restaurant_name, p.is_online, p.break_started_at, p.vehicle_type, p.vehicle_number, p.lat, p.lng,
+  SELECT u.*, r.name AS restaurant_name, p.is_online, p.break_started_at, p.photo_url, p.vehicle_type, p.vehicle_number, p.lat, p.lng,
     (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = ANY($1::text[]))::int AS active_deliveries,
     (SELECT COUNT(*) FROM hidden_restaurants h WHERE h.customer_id = u.id)::int AS hidden_restaurants
   FROM users u
@@ -168,6 +188,7 @@ type AdminUserRow = UserRow & {
   break_started_at: Date | null;
   vehicle_type: (typeof VEHICLE_TYPES)[number] | null;
   vehicle_number: string | null;
+  photo_url: string | null;
   lat: number | null;
   lng: number | null;
   active_deliveries: number;
@@ -187,6 +208,7 @@ function toAdminUser(row: AdminUserRow): AdminUser {
             breakStartedAt: iso(row.break_started_at),
             vehicleType: row.vehicle_type ?? 'motorbike',
             vehicleNumber: row.vehicle_number ?? '',
+            photoUrl: row.photo_url ?? '',
             lat: row.lat,
             lng: row.lng,
             activeDeliveries: row.active_deliveries,
@@ -265,7 +287,11 @@ adminRoutes.patch('/users/:id/status', async (c) => {
         user.id,
         ['accepted', 'preparing', 'ready'],
       ]);
-      await tx.query('UPDATE rider_profiles SET is_online = false, break_started_at = NULL WHERE user_id = $1', [user.id]);
+      const [was] = await tx.query(
+        'UPDATE rider_profiles SET is_online = false, break_started_at = NULL WHERE user_id = $1 AND is_online RETURNING user_id',
+        [user.id],
+      );
+      if (was) await logRider(tx, user.id, 'offline');
     }
   });
   return c.json({ ok: true });
@@ -276,6 +302,31 @@ adminRoutes.post('/users/:id/password', async (c) => {
   const { password } = await readJson(c, z.object({ password: zPassword }));
   await setPassword(c.var.db, user.id, password);
   return c.json({ ok: true });
+});
+
+/** One rider: where they are now, what they are doing, and one day minute by minute. */
+adminRoutes.get('/riders/:id', async (c) => c.json(await riderDetail(c.var.db, idParam(c), readQuery(c, dayQuery).day)));
+
+// ---------- Cash from riders ----------
+
+adminRoutes.get('/handovers', async (c) => {
+  const filter = readQuery(
+    c,
+    z.object({
+      status: z.enum(['all', ...HANDOVER_STATUSES]).default('all'),
+      riderId: z.coerce.number().int().min(0).default(0),
+      approverId: z.coerce.number().int().min(0).default(0),
+      page: z.coerce.number().int().min(1).max(10_000).default(1),
+    }),
+  );
+  return c.json(await listHandovers(c.var.db, filter));
+});
+
+adminRoutes.post('/handovers/:id/decide', async (c) => {
+  const { approve, note } = await readJson(c, z.object({ approve: z.boolean(), note: zOptionalText('Reason', 200) }));
+  const handover = await decideHandover(c.var.db, { id: idParam(c), approve, note, by: currentUser(c).id });
+  await sendHandoverAnswer(c.var.db, c.var.env, handover);
+  return c.json({ handover });
 });
 
 /** Restaurants this customer does not see and cannot order from. */
@@ -344,7 +395,10 @@ adminRoutes.get('/restaurants', async (c) => {
 });
 
 adminRoutes.post('/restaurants', async (c) => {
-  const input = await readJson(c, z.object({ restaurant: restaurantSchema, partner: partnerAccount.nullable().default(null), commissionPercent: commission }));
+  const input = await readJson(
+    c,
+    z.object({ restaurant: restaurantSchema, partner: partnerAccount.nullable().default(null), commissionPercent: commission }),
+  );
   if (input.partner) assertMayCreateAccounts(c);
   const id = await c.var.db.transaction(async (tx) => {
     const partner = input.partner ? await createUser(tx, { ...input.partner, role: 'restaurant' }) : null;
@@ -381,6 +435,15 @@ adminRoutes.patch('/restaurants/:id/status', async (c) => {
       await tx.query("UPDATE users SET status = 'active' WHERE id = $1 AND status = 'pending'", [restaurant.owner_user_id]);
     }
   });
+  return c.json({ restaurant: await managedRestaurant(c, id) });
+});
+
+/** On: takes orders now. Off: customers see it as closed. */
+adminRoutes.patch('/restaurants/:id/open', async (c) => {
+  const id = idParam(c);
+  const { isOpen } = await readJson(c, z.object({ isOpen: z.boolean() }));
+  await findRestaurant(c.var.db, id);
+  await c.var.db.query('UPDATE restaurants SET is_open = $2 WHERE id = $1', [id, isOpen]);
   return c.json({ restaurant: await managedRestaurant(c, id) });
 });
 
@@ -470,7 +533,10 @@ adminRoutes.patch('/reviews/:id', async (c) => {
   const id = idParam(c);
   const { isHidden } = await readJson(c, z.object({ isHidden: z.boolean() }));
   await c.var.db.transaction(async (tx) => {
-    const [review] = await tx.query<{ restaurant_id: number }>('UPDATE reviews SET is_hidden = $2 WHERE id = $1 RETURNING restaurant_id', [id, isHidden]);
+    const [review] = await tx.query<{ restaurant_id: number }>('UPDATE reviews SET is_hidden = $2 WHERE id = $1 RETURNING restaurant_id', [
+      id,
+      isHidden,
+    ]);
     if (!review) throw notFound('Review');
     await updateRestaurantRating(tx, review.restaurant_id);
   });

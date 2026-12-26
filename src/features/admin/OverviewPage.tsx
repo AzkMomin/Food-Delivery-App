@@ -2,6 +2,7 @@
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import type { AdminOverview } from '../../../shared/types.ts';
+import { AlertSwitch } from '../../components/ui/AlertSwitch.tsx';
 import { Loadable } from '../../components/ui/Feedback.tsx';
 import { PageHeader, StatTile } from '../../components/ui/Misc.tsx';
 import { plural } from '../../lib/format.ts';
@@ -12,8 +13,14 @@ import { LiveBoard } from './LiveBoard.tsx';
 
 function tasks(o: AdminOverview) {
   return [
-    { count: o.awaitingAcceptance, text: `${plural(o.awaitingAcceptance, 'order')} waiting for a restaurant to accept`, to: '/admin/orders?status=placed' },
+    { count: o.approvals.length, text: `${plural(o.approvals.length, 'order')} waiting for your approval`, to: '/admin/orders?status=pending' },
+    {
+      count: o.awaitingAcceptance,
+      text: `${plural(o.awaitingAcceptance, 'order')} waiting for a restaurant to accept`,
+      to: '/admin/orders?status=placed',
+    },
     { count: o.unassignedOrders, text: `${plural(o.unassignedOrders, 'order')} without a rider`, to: '/admin/orders?status=active' },
+    { count: o.handovers.length, text: `${plural(o.handovers.length, 'cash handover')} waiting for approval`, to: '/admin/handovers?status=pending' },
     { count: o.pendingRestaurants, text: `${plural(o.pendingRestaurants, 'restaurant')} waiting for approval`, to: '/admin/restaurants' },
     { count: o.pendingRiders, text: `${plural(o.pendingRiders, 'rider')} waiting for approval`, to: '/admin/riders' },
   ].filter((task) => task.count > 0);
@@ -32,6 +39,7 @@ export default function OverviewPage() {
             {!settings.acceptingOrders && (
               <p className="notice notice-amber">The store is paused and is not taking new orders. An owner can resume it in Settings.</p>
             )}
+            <AlertSwitch />
             <LiveBoard />
             <div className="stats">
               <StatTile label="Orders today" value={overview.ordersToday} />

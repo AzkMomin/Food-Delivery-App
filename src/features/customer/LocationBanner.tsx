@@ -44,12 +44,7 @@ export function LocationBanner() {
       <p className="location-banner outside" role="status">
         <MapPin size={18} aria-hidden="true" />
         <span>
-          {t(
-            'You are {0} km from {1}. We deliver only in {2} right now, so you can order to an address there.',
-            area.km,
-            settings.serviceAreaName,
-            settings.serviceAreaName,
-          )}
+          {t('You are outside our delivery zone. We deliver only in {0} right now, so you can order to an address there.', settings.serviceAreaName)}
         </span>
       </p>
     );

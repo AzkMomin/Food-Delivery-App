@@ -1,19 +1,23 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search, UserRoundCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ADMIN_STATUS_LABELS, canAssignRider, ORDER_STATUSES } from '../../../shared/constants.ts';
+import { ACTIVE_ORDER_STATUSES, ADMIN_STATUS_LABELS, canAssignRider, ORDER_STATUSES, type OrderStatus } from '../../../shared/constants.ts';
 import type { OrderListItem, Page } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
 import { Button } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, AdminStatusBadge } from '../../components/ui/Feedback.tsx';
-import { PageHeader, Pagination } from '../../components/ui/Misc.tsx';
+import { ChipTabs, PageHeader, Pagination } from '../../components/ui/Misc.tsx';
 import { formatDateTime } from '../../lib/format.ts';
 import { orderTone } from '../../lib/orderTone.ts';
 import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
 import { useAuth } from '../../state/auth.tsx';
 import { useConfig, useMoney } from '../../state/config.tsx';
+import { ApprovalButtons, useRefreshOrders } from './ApprovalButtons.tsx';
 import { AssignRiderDialog } from './AssignRiderDialog.tsx';
+
+/** `counts`: how many orders have each status, for the same search. */
+type OrdersPageData = Page<OrderListItem> & { counts: Partial<Record<OrderStatus, number>> };
 
 export default function AdminOrdersPage() {
   const { settings } = useConfig();
@@ -29,7 +33,7 @@ export default function AdminOrdersPage() {
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = useDebounced(search.trim());
   const navigate = useNavigate();
-  const client = useQueryClient();
+  const refresh = useRefreshOrders();
   const [assigning, setAssigning] = useState<{ orderId: number; orderNo: string; riderId: number | null } | null>(null);
 
   function update(changes: Record<string, string>) {
@@ -48,10 +52,11 @@ export default function AdminOrdersPage() {
 
   const query = useQuery({
     queryKey: ['admin-orders', status, q, page],
-    queryFn: () => api.get<Page<OrderListItem>>(`/admin/orders?${new URLSearchParams({ status, q, page: String(page) })}`),
+    queryFn: () => api.get<OrdersPageData>(`/admin/orders?${new URLSearchParams({ status, q, page: String(page) })}`),
     refetchInterval: 10_000,
     placeholderData: keepPreviousData,
   });
+  const countOf = (statuses: readonly OrderStatus[]) => statuses.reduce((sum, s) => sum + (query.data?.counts[s] ?? 0), 0);
 
   return (
     <div>
@@ -62,19 +67,17 @@ export default function AdminOrdersPage() {
           <span className="sr-only">Search orders</span>
           <input type="search" placeholder="Order no, phone or name" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <label>
-          <span className="sr-only">Status</span>
-          <select className="input" value={status} onChange={(e) => update({ status: e.target.value, page: '' })}>
-            <option value="active">In progress</option>
-            <option value="all">All orders</option>
-            {ORDER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {ADMIN_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+      <ChipTabs
+        label="Status"
+        value={status}
+        onChange={(value) => update({ status: value, page: '' })}
+        options={[
+          { value: 'active', label: 'In progress', count: countOf(ACTIVE_ORDER_STATUSES) },
+          { value: 'all', label: 'All orders', count: countOf(ORDER_STATUSES) },
+          ...ORDER_STATUSES.map((s) => ({ value: s, label: ADMIN_STATUS_LABELS[s], count: countOf([s]) })),
+        ]}
+      />
 
       <Loadable query={query}>
         {({ items, total }) =>
@@ -112,7 +115,9 @@ export default function AdminOrdersPage() {
                       <td data-label="Rider">
                         <span className="rider-cell">
                           {order.riderName ?? (
-                            <span className="muted">{order.status === 'placed' ? 'After the restaurant accepts' : 'Not assigned'}</span>
+                            <span className="muted">
+                              {order.status === 'pending' || order.status === 'placed' ? 'After the restaurant accepts' : 'Not assigned'}
+                            </span>
                           )}
                           {canAssignRider(order.status) && order.status !== 'picked_up' && (
                             <Button
@@ -131,6 +136,7 @@ export default function AdminOrdersPage() {
                       </td>
                       <td data-label="Status">
                         <AdminStatusBadge status={order.status} hasRider={Boolean(order.riderId)} />
+                        {order.status === 'pending' && <ApprovalButtons id={order.id} orderNo={order.orderNo} />}
                       </td>
                       {showTotals && (
                         <td data-label="Total" className="num">
@@ -157,9 +163,7 @@ export default function AdminOrdersPage() {
           orderNo={assigning.orderNo}
           currentRiderId={assigning.riderId}
           onClose={() => setAssigning(null)}
-          onDone={() =>
-            Promise.all(['admin-orders', 'admin-order', 'admin-live', 'admin-overview'].map((key) => client.invalidateQueries({ queryKey: [key] })))
-          }
+          onDone={refresh}
         />
       )}
     </div>

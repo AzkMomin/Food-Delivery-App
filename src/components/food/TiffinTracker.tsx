@@ -5,8 +5,8 @@ import { formatTime } from '../../lib/format.ts';
 import { t } from '../../lib/i18n.ts';
 
 const TIERS: { label: string; statuses: OrderStatus[] }[] = [
-  { label: t('Order placed'), statuses: ['placed'] },
-  { label: t('Accepted'), statuses: ['accepted'] },
+  { label: t('Order placed'), statuses: ['pending', 'placed'] },
+  { label: t('Confirmed'), statuses: ['accepted'] },
   { label: t('Cooking'), statuses: ['preparing', 'ready'] },
   { label: t('On the way'), statuses: ['picked_up'] },
   { label: t('Delivered'), statuses: ['delivered'] },
@@ -15,10 +15,12 @@ const TIERS: { label: string; statuses: OrderStatus[] }[] = [
 export function statusHeadline(order: OrderDetail): string {
   const rider = order.rider?.name.split(' ')[0];
   switch (order.status) {
+    case 'pending':
+      return t('Order received. We are checking it');
     case 'placed':
-      return t('Waiting for the restaurant to accept');
+      return t('Approved. Waiting for the restaurant to accept');
     case 'accepted':
-      return t('The restaurant accepted your order');
+      return t('Your order is confirmed');
     case 'preparing':
       return t('Your food is being cooked');
     case 'ready':
