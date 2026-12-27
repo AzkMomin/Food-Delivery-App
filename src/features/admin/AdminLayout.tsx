@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Banknote,
+  Building2,
   Bike,
   ChartColumn,
   ClipboardList,
@@ -50,6 +51,7 @@ export default function AdminLayout() {
               { to: '/owner/sales', label: 'Sales', icon: ChartColumn },
               { to: '/owner/payouts', label: 'Payouts', icon: HandCoins },
               { to: '/owner/staff', label: 'Staff', icon: ShieldCheck },
+              { to: '/owner/admin-access', label: 'Admin access', icon: Building2 },
               { to: '/owner/login-codes', label: 'Login codes', icon: KeyRound },
               { to: '/owner/settings', label: 'Settings', icon: Settings },
             ],

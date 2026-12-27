@@ -122,6 +122,11 @@ export interface Settings extends PublicSettings {
   serviceablePincodes: string[];
   /** An admin approves every new order before the restaurant gets it. */
   orderApproval: boolean;
+  /** Admins log in only at the office, or with a key from an owner. Changed under Owner > Admin access. */
+  officeLock: boolean;
+  officeLat: number | null;
+  officeLng: number | null;
+  officeRadiusMetres: number;
   termsText: string;
   privacyText: string;
   refundText: string;
@@ -562,6 +567,27 @@ export interface HandoverList extends Page<CashHandover> {
   /** For the filters. */
   riders: { id: number; name: string }[];
   approvers: { id: number; name: string }[];
+}
+
+interface AdminPlace {
+  id: number;
+  /** The admin's name. */
+  name: string;
+  device: string;
+  lat: number;
+  lng: number;
+  metresFromOffice: number | null;
+}
+
+/** An admin's login that waits for a key. Only owners see the key. */
+export interface AdminLoginRequest extends AdminPlace {
+  key: string;
+  expiresAt: string;
+}
+
+export interface AdminDevice extends AdminPlace {
+  approvedAt: string;
+  lastUsedAt: string;
 }
 
 export interface RiderDetails {

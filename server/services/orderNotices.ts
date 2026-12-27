@@ -90,11 +90,17 @@ export async function newOrder(db: Queryable, env: AppEnv, orderId: number): Pro
 }
 
 /** Rings for every admin and owner who turned alerts on. */
-export async function ringStaff(db: Queryable, env: AppEnv, message: { title: string; body: string; url: string; tag: string }): Promise<void> {
+export async function ringStaff(
+  db: Queryable,
+  env: AppEnv,
+  message: { title: string; body: string; url: string; tag: string },
+  roles: ('admin' | 'owner')[] = ['admin', 'owner'],
+): Promise<void> {
   if (!env.push) return;
   try {
     const staff = await db.query<{ id: number }>(
-      "SELECT id FROM users u WHERE role IN ('admin', 'owner') AND status = 'active' AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id)",
+      "SELECT id FROM users u WHERE role = ANY($1::text[]) AND status = 'active' AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id)",
+      [roles],
     );
     await Promise.all(staff.map(({ id }) => sendPush(db, env, id, { ...message, ring: true })));
   } catch (error) {

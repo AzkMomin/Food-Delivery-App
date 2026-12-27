@@ -75,6 +75,12 @@ only that rider, admins and owners can open them.
 once one is set. Admins and owners set new passwords for riders, restaurants and admins; only an owner
 can change an owner's. A reset logs that person out everywhere.
 
+**Admins log in at the office** (Owner > Admin access, off at first). While it is on, an admin's new device,
+or another place, needs a 20-character key. It is made for that login, only owners see it, and it works once,
+on that device, for 30 minutes. After that the device needs no key at the office or at that place. The rule
+is in `server/services/officeLogin.ts`. It checks the login, not where a logged-in admin goes afterwards, and
+a phone can be made to send a false location, so passwords still matter.
+
 **Cash.** A rider taps Earnings > Hand over cash and types the amount. An admin or owner counts it and
 approves it under Cash handovers; who approved it is saved, and the rider's cash in hand goes down.
 

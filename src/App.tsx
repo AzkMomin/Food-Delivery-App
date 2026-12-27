@@ -68,6 +68,7 @@ const AdminAccountPage = lazy(() => import("./features/admin/AccountPage.tsx"));
 
 const OwnerSalesPage = lazy(() => import("./features/owner/SalesPage.tsx"));
 const OwnerPayoutsPage = lazy(() => import("./features/owner/PayoutsPage.tsx"));
+const OwnerAdminAccessPage = lazy(() => import("./features/owner/AdminAccessPage.tsx"));
 const OwnerLoginCodesPage = lazy(() => import("./features/owner/LoginCodesPage.tsx"));
 const OwnerStaffPage = lazy(() => import("./features/owner/StaffPage.tsx"));
 const OwnerSettingsPage = lazy(
@@ -218,6 +219,7 @@ export function App() {
             <Route path="sales" element={<OwnerSalesPage />} />
             <Route path="payouts" element={<OwnerPayoutsPage />} />
             <Route path="staff" element={<OwnerStaffPage />} />
+            <Route path="admin-access" element={<OwnerAdminAccessPage />} />
             <Route path="login-codes" element={<OwnerLoginCodesPage />} />
             <Route path="settings" element={<OwnerSettingsPage />} />
             <Route path="*" element={<NotFound />} />

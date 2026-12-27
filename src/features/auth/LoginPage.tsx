@@ -2,7 +2,7 @@
 // number and an OTP (PhoneLogin.tsx), admins and owners with email and password.
 import { useMutation } from '@tanstack/react-query';
 import { Bike, ChefHat, ChevronRight, Crown, ShieldCheck, ShoppingBag, type LucideIcon } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { isPhoneRole, ROLE_LABELS, ROLES, type Role } from '../../../shared/constants.ts';
 import type { SessionUser } from '../../../shared/types.ts';
@@ -10,6 +10,8 @@ import { ApiError, api, errorMessage, fieldErrors } from '../../api/client.ts';
 import { loginPath, useSignOut } from '../../components/layout/AccountMenu.tsx';
 import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { FormError, PasswordField, TextField } from '../../components/ui/Form.tsx';
+import { currentPosition } from '../../lib/geo.ts';
+import { deviceId } from '../../lib/id.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
 import { APP_KIND, ROLES_HERE, riderWebAllowed } from '../../lib/platform.ts';
 import { useAuth } from '../../state/auth.tsx';
@@ -78,6 +80,10 @@ export default function LoginPage() {
   const role = ONLY_ROLE ?? asRole(params.get('role')) ?? asRole(roleForPage(next));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  /** Admins on a new device or away from the office type a key from the owner. */
+  const [needsKey, setNeedsKey] = useState(false);
+  const [key, setKey] = useState('');
+  const here = useRef<{ lat: number; lng: number } | null>(null);
   /** Where to go once logged in. */
   const [goTo, setGoTo] = useState<string | null>(null);
   const enter = (signedIn: SessionUser, path = pathAfterSignIn(signedIn.role, next)) => {
@@ -87,7 +93,27 @@ export default function LoginPage() {
   usePageTitle(role ? t('Log in as {0}', t(ROLE_LABELS[role]).toLowerCase()) : t('Log in'), settings.appName);
 
   const login = useMutation({
-    mutationFn: (body: { email: string; password: string; role: Role }) => api.post<{ user: SessionUser }>('/auth/login', body),
+    mutationFn: async (body: { email: string; password: string; role: Role }) => {
+      const send = (extra: object) => api.post<{ user: SessionUser }>('/auth/login', { ...body, ...extra });
+      if (body.role !== 'admin') return send({});
+      const place = { ...here.current, deviceId: deviceId(), ...(needsKey ? { key } : {}) };
+      try {
+        return await send(place);
+      } catch (error) {
+        // The office lock is on: the server wants to know where this device is.
+        if (!(error instanceof ApiError) || error.code !== 'location_needed') throw error;
+        here.current = await currentPosition();
+        return send({ ...place, ...here.current });
+      }
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError)) return;
+      if (error.code === 'key_needed') setNeedsKey(true);
+      if (error.code === 'key_expired') {
+        setNeedsKey(false);
+        setKey('');
+      }
+    },
     onSuccess: ({ user: signedIn }) => enter(signedIn),
   });
   const errors = fieldErrors(login.error);
@@ -191,6 +217,18 @@ export default function LoginPage() {
           error={errors.password}
           required
         />
+        {needsKey && role === 'admin' && (
+          <TextField
+            label="Key from the owner"
+            hint="20 letters and numbers. The owner sees it under Admin access. It works once, on this device, for 30 minutes."
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={30}
+            value={key}
+            onChange={(e) => setKey(e.target.value.toUpperCase())}
+          />
+        )}
         <FormError message={login.error && !Object.keys(errors).length ? errorMessage(login.error) : null} />
         {wrongRole && (!ROLES_HERE || ROLES_HERE.includes(wrongRole)) && (
           <Button type="button" variant="secondary" block onClick={() => switchTo(wrongRole)} loading={login.isPending}>
@@ -210,7 +248,9 @@ export default function LoginPage() {
         <p>{info.join}</p>
       )}
       <p className="muted small">
-        {settings.supportPhone ? t('Forgot your password? Contact support on {0}.', settings.supportPhone) : t('Forgot your password? Contact support.')}
+        {settings.supportPhone
+          ? t('Forgot your password? Contact support on {0}.', settings.supportPhone)
+          : t('Forgot your password? Contact support.')}
       </p>
 
       {demo && (

@@ -4,11 +4,26 @@ import { z } from 'zod';
 import type { User } from '../../shared/types.ts';
 import type { AppContext } from '../context.ts';
 import { conflict, notFound } from '../lib/errors.ts';
-import { idParam, rangeQuery, readJson, readQuery, zAmount, zEmail, zId, zName, zOptionalText, zPassword, zPhone } from '../lib/validate.ts';
+import {
+  idParam,
+  rangeQuery,
+  readJson,
+  readQuery,
+  zAmount,
+  zEmail,
+  zId,
+  zLat,
+  zLng,
+  zName,
+  zOptionalText,
+  zPassword,
+  zPhone,
+} from '../lib/validate.ts';
 import { assertMayChangeAccount, assertMayCreateAccounts, currentUser, requireRole } from '../middleware/auth.ts';
 import { addLedgerEntry, listLedger, payoutsSummary, resolveRange, salesCsv, salesReport } from '../services/reports.ts';
+import { adminAccess, removeAdminDevice } from '../services/officeLogin.ts';
 import { waitingCodes } from '../services/otp.ts';
-import { getSettings, saveSettings, settingsSchema } from '../services/settings.ts';
+import { getSettings, officeOf, saveSettings, settingsSchema } from '../services/settings.ts';
 import { createUser, findUserById, setPassword, toUser, type UserRow } from '../services/users.ts';
 
 export const ownerRoutes = new Hono<AppContext>();
@@ -58,10 +73,7 @@ ownerRoutes.get('/staff', async (c) => {
 
 ownerRoutes.post('/staff', async (c) => {
   assertMayCreateAccounts(c);
-  const input = await readJson(
-    c,
-    z.object({ role: z.enum(['admin', 'owner']), name: zName, email: zEmail, phone: zPhone, password: zPassword }),
-  );
+  const input = await readJson(c, z.object({ role: z.enum(['admin', 'owner']), name: zName, email: zEmail, phone: zPhone, password: zPassword }));
   const user = await createUser(c.var.db, input);
   return c.json({ id: user.id }, 201);
 });
@@ -79,9 +91,7 @@ ownerRoutes.patch('/staff/:id/status', async (c) => {
   if (user.id === currentUser(c).id) throw conflict('You cannot disable your own account.');
   await c.var.db.transaction(async (tx) => {
     await tx.query('UPDATE users SET status = $2 WHERE id = $1', [user.id, status]);
-    const [owners] = await tx.query<{ count: number }>(
-      "SELECT COUNT(*)::int AS count FROM users WHERE role = 'owner' AND status = 'active'",
-    );
+    const [owners] = await tx.query<{ count: number }>("SELECT COUNT(*)::int AS count FROM users WHERE role = 'owner' AND status = 'active'");
     if (!owners!.count) throw conflict('There must be at least one active owner.');
   });
   return c.json({ ok: true });
@@ -100,8 +110,43 @@ ownerRoutes.post('/staff/:id/password', async (c) => {
 ownerRoutes.get('/settings', async (c) => c.json({ settings: await getSettings(c.var.db) }));
 
 ownerRoutes.put('/settings', async (c) => {
-  const settings = await saveSettings(c.var.db, await readJson(c, settingsSchema));
+  const input = await readJson(c, settingsSchema);
+  const settings = await saveSettings(c.var.db, { ...input, ...officeOf(await getSettings(c.var.db)) });
   return c.json({ settings });
+});
+
+// ---------- Where admins may log in ----------
+
+const adminAccessResponse = async (c: Context<AppContext>) =>
+  c.json({ office: officeOf(await getSettings(c.var.db)), ...(await adminAccess(c.var.db)) });
+
+ownerRoutes.get('/admin-access', adminAccessResponse);
+
+ownerRoutes.put('/admin-access', async (c) => {
+  const office = await readJson(
+    c,
+    z
+      .object({
+        officeLock: z.boolean(),
+        officeLat: zLat,
+        officeLng: zLng,
+        officeRadiusMetres: z.number().int().min(50, 'Use at least 50 metres').max(2000),
+      })
+      .refine((v) => !v.officeLock || (v.officeLat !== null && v.officeLng !== null), {
+        message: 'Put the office on the map first',
+        path: ['officeLat'],
+      }),
+  );
+  const before = await getSettings(c.var.db);
+  await saveSettings(c.var.db, { ...before, ...office });
+  // Switching it on ends every admin's login, so the rule counts for everyone from now.
+  if (office.officeLock && !before.officeLock) await c.var.db.query("UPDATE users SET token_version = token_version + 1 WHERE role = 'admin'");
+  return adminAccessResponse(c);
+});
+
+ownerRoutes.delete('/admin-access/devices/:id', async (c) => {
+  await removeAdminDevice(c.var.db, idParam(c));
+  return adminAccessResponse(c);
 });
 
 // ---------- Clearing test data before launch ----------

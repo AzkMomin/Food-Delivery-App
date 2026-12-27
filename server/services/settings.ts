@@ -35,6 +35,11 @@ export const DEFAULT_SETTINGS: Settings = {
   serviceAreaKm: 6,
   serviceAreaCorners: BHIWANDI_ZONE,
   orderApproval: true,
+  // Off until an owner sets the office and switches it on.
+  officeLock: false,
+  officeLat: null,
+  officeLng: null,
+  officeRadiusMetres: 150,
   riderSelfAssign: false,
   referrerPoints: 50,
   friendPoints: 25,
@@ -86,6 +91,15 @@ export const settingsSchema = z.object({
   riderSelfAssign: z.boolean(),
   referrerPoints: z.number().int().min(0).max(1000).default(DEFAULT_SETTINGS.referrerPoints),
   friendPoints: z.number().int().min(0).max(1000).default(DEFAULT_SETTINGS.friendPoints),
+});
+
+/** The office lock has its own page and rules, so the Settings form never changes it. */
+export type OfficeSettings = Pick<Settings, 'officeLock' | 'officeLat' | 'officeLng' | 'officeRadiusMetres'>;
+export const officeOf = ({ officeLock, officeLat, officeLng, officeRadiusMetres }: Settings): OfficeSettings => ({
+  officeLock,
+  officeLat,
+  officeLng,
+  officeRadiusMetres,
 });
 
 export async function getSettings(db: Queryable): Promise<Settings> {

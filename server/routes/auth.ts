@@ -43,6 +43,7 @@ import { appKind, currentUser, endSession, isIosWeb, riderMayWorkHere, startSess
 import { checkOtp, createSignupTicket, findUserByPhone, readSignupTicket, sendOtp } from '../services/otp.ts';
 import { useReferralCode } from '../services/rewards.ts';
 import { createRestaurant } from '../services/restaurants.ts';
+import { assertAdminMayLogin } from '../services/officeLogin.ts';
 import { logRider } from '../services/riderDay.ts';
 import { getSettings } from '../services/settings.ts';
 import { createUser, findUserByEmail, findUserById, setPassword, toSessionUser, toUser, type UserRow } from '../services/users.ts';
@@ -263,6 +264,11 @@ authRoutes.post('/login', async (c) => {
       password: z.string().min(1, 'Enter your password').max(200),
       /** The role chosen on the login page. Optional, so older apps keep working. */
       role: z.enum(ROLES).optional(),
+      /** Admins, while the office lock is on: the device, where it is, and the owner's key. */
+      deviceId: z.string().min(32).max(100).optional(),
+      lat: z.number().min(-90).max(90).optional(),
+      lng: z.number().min(-180).max(180).optional(),
+      key: z.string().max(60).optional(),
     }),
   );
   const login = readLogin(input.email, input.role);
@@ -286,6 +292,8 @@ authRoutes.post('/login', async (c) => {
       role: user.role,
     });
   }
+
+  if (user.role === 'admin') await assertAdminMayLogin(c.var.db, c.var.env, user, input, deviceName(c));
 
   await clearRateLimit(c.var.db, limitKey);
   const session = await startSession(c, user.id, user.token_version);
