@@ -1,6 +1,6 @@
 // Texts that need translating but are not written as t('...') on a screen: words used with
 // numbers, shared labels, notifications, and messages from the server.
-import { ALERT_MEALS, MEALS, POLICIES, ROLE_LABELS, SPICE_LABELS, STATUS_LABELS, TASTES, VEHICLE_TYPES } from '../constants.ts';
+import { ALERT_MEALS, MEALS, POLICIES, RIDER_DOCUMENTS, ROLE_LABELS, SPICE_LABELS, STATUS_LABELS, TASTES, VEHICLE_TYPES } from '../constants.ts';
 import { SENTENCE_WORDS } from './translate.ts';
 
 /** Words passed to plural(). */
@@ -91,6 +91,8 @@ export const SERVER_MESSAGES = [
   'Enter a valid amount',
   'Please upload a JPG, PNG or WebP photo.',
   'Email or password is incorrect.',
+  'Mobile number or password is incorrect.',
+  'Enter your email or mobile number',
   'Your current password is not correct.',
   "Enter the rider's 4-digit code",
   'Choose 1 to 5 stars',
@@ -187,6 +189,7 @@ export const EXTRA_TEXTS: string[] = [
   ...TASTES.flatMap((taste) => [taste.label, taste.hint]),
   ...MEALS.filter((m) => ALERT_MEALS.includes(m.id) || m.id === 'latenight').map((m) => m.label),
   ...POLICIES.map((p) => p.title),
+  ...RIDER_DOCUMENTS.map((d) => d.label),
   ...VEHICLE_TYPES,
   ...vehicles,
   'Home',

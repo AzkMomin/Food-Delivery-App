@@ -243,25 +243,40 @@ authRoutes.put('/language', async (c) => {
 // Used to spend the same time on unknown emails as on wrong passwords.
 let dummyHash: Promise<string> | null = null;
 
+/** Reads what was typed in the login box: an email, or a mobile number (with the role chosen on the page). */
+function readLogin(typed: string, role?: Role): { email: string; phone?: undefined } | { phone: string; role: PhoneRole; email?: undefined } {
+  const phoneRole = role && isPhoneRole(role) && !typed.includes('@') ? role : null;
+  const result = (phoneRole ? zMobile : zEmail).safeParse(typed);
+  if (!result.success) {
+    const message = result.error.issues[0]!.message;
+    throw new HttpError(400, 'validation_failed', message, [{ field: 'email', message }]);
+  }
+  return phoneRole ? { phone: result.data, role: phoneRole } : { email: result.data };
+}
+
 authRoutes.post('/login', async (c) => {
   const input = await readJson(
     c,
     z.object({
-      email: zEmail,
+      /** An email, or the mobile number of a rider, restaurant or customer. */
+      email: z.string().trim().min(1, 'Enter your email or mobile number').max(120),
       password: z.string().min(1, 'Enter your password').max(200),
       /** The role chosen on the login page. Optional, so older apps keep working. */
       role: z.enum(ROLES).optional(),
     }),
   );
-  await rateLimit(c.var.db, `login:${input.email}`, 10, 900);
+  const login = readLogin(input.email, input.role);
+  const limitKey = `login:${login.phone ? `${login.role}:${login.phone}` : login.email}`;
+  await rateLimit(c.var.db, limitKey, 10, 900);
   if (c.var.ip !== 'unknown') await rateLimit(c.var.db, `login-ip:${c.var.ip}`, 60, 900);
 
-  const found = await findUserByEmail(c.var.db, input.email);
+  const found = login.phone ? await findUserByPhone(c.var.db, login.role, login.phone) : await findUserByEmail(c.var.db, login.email!);
   // Demo accounts only work while demo mode is on.
   const user = found && (c.var.env.demoAccounts || !isDemoEmail(found.email ?? '')) ? found : null;
   dummyHash ??= hashPassword('not-a-real-password');
   const passwordOk = await verifyPassword(input.password, user?.password_hash ?? (await dummyHash));
-  if (!user || !passwordOk) throw new HttpError(401, 'invalid_login', 'Email or password is incorrect.');
+  if (!user || !passwordOk)
+    throw new HttpError(401, 'invalid_login', login.phone ? 'Mobile number or password is incorrect.' : 'Email or password is incorrect.');
   if (user.status === 'disabled') throw forbidden('This account has been disabled. Please contact support.');
   // Checked only after the password, so it never tells strangers what an email is used for.
   await assertRightPlace(c, user.role);
@@ -272,7 +287,7 @@ authRoutes.post('/login', async (c) => {
     });
   }
 
-  await clearRateLimit(c.var.db, `login:${input.email}`);
+  await clearRateLimit(c.var.db, limitKey);
   const session = await startSession(c, user.id, user.token_version);
   if (user.role === 'rider') await logRider(c.var.db, user.id, 'login', deviceName(c));
   return c.json({ user: await toSessionUser(c.var.db, toUser(user)), ...session });
@@ -309,7 +324,7 @@ authRoutes.post('/password', async (c) => {
   const user = currentUser(c);
   const input = await readJson(c, z.object({ currentPassword: z.string().min(1, 'Enter your current password'), newPassword: zPassword }));
   await rateLimit(c.var.db, `password:${user.id}`, 10, 900);
-  const row = user.email ? await findUserByEmail(c.var.db, user.email) : null;
+  const [row] = await c.var.db.query<UserRow>('SELECT * FROM users WHERE id = $1', [user.id]);
   if (!row) throw unauthorized();
   if (!(await verifyPassword(input.currentPassword, row.password_hash))) throw badRequest('Your current password is not correct.');
   const tokenVersion = await setPassword(c.var.db, user.id, input.newPassword);

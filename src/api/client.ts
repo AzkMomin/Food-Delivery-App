@@ -40,7 +40,8 @@ interface Options {
   signal?: AbortSignal;
 }
 
-export async function request<T>(path: string, { method, body, file, signal }: Options = {}): Promise<T> {
+/** Who is asking: the same on every request. */
+function identify(): Record<string, string> {
   // The server refuses changes that lack this header (protects against forged requests).
   const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
   // iPhone riders use the website; this tells the server (iPads look like Macs otherwise).
@@ -51,6 +52,11 @@ export async function request<T>(path: string, { method, body, file, signal }: O
     const token = sessionToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
+  return headers;
+}
+
+export async function request<T>(path: string, { method, body, file, signal }: Options = {}): Promise<T> {
+  const headers = identify();
   let payload: BodyInit | undefined;
   if (file) {
     headers['Content-Type'] = file.type || 'application/octet-stream';
@@ -88,6 +94,17 @@ export async function request<T>(path: string, { method, body, file, signal }: O
   // Logging in, signing up and changing the password hand the apps a new token.
   if (APP_KIND && typeof (data as { token?: unknown }).token === 'string') await saveSession((data as { token: string }).token);
   return data as T;
+}
+
+/** A private picture, fetched with the login. */
+export async function requestBlob(path: string): Promise<Blob> {
+  const response = await fetch(`${API_ORIGIN}/api${path}`, { headers: identify(), credentials: APP_KIND ? 'omit' : 'same-origin' }).catch(() => null);
+  if (!response) throw new ApiError(0, 'network', 'No connection. Check your internet and try again.');
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(response.status, data?.error?.code ?? 'server_error', data?.error?.message ?? 'Something went wrong. Please try again.');
+  }
+  return response.blob();
 }
 
 export const api = {

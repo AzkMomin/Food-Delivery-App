@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../../components/ui/Modal.tsx';
 import { PageHeader } from '../../components/ui/Misc.tsx';
 import { plural } from '../../lib/format.ts';
 import { usePageTitle } from '../../lib/hooks.ts';
+import { ResetPasswordDialog } from '../shared/PersonDialogs.tsx';
 import { useConfig } from '../../state/config.tsx';
 
 export const RESTAURANT_STATUS: Record<RestaurantStatus, { label: string; tone: Tone }> = {
@@ -63,6 +64,7 @@ export default function AdminRestaurantsPage() {
   const query = useQuery({ queryKey: ['admin-restaurants'], queryFn: () => api.get<{ restaurants: ManagedRestaurant[] }>('/admin/restaurants') });
   const [search, setSearch] = useState('');
   const [asking, setAsking] = useState<{ restaurant: ManagedRestaurant; change: Change } | null>(null);
+  const [resetting, setResetting] = useState<ManagedRestaurant['partner']>(null);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
 
   async function apply({ restaurant, change }: NonNullable<typeof asking>) {
@@ -134,6 +136,11 @@ export default function AdminRestaurantsPage() {
                         />
                       </div>
                     )}
+                    {r.partner && (
+                      <Button size="sm" variant="secondary" onClick={() => setResetting(r.partner)}>
+                        Reset password
+                      </Button>
+                    )}
                     <Link className={buttonClass({ variant: 'secondary', size: 'sm' })} to={`/admin/restaurants/${r.id}/menu`}>
                       Menu
                     </Link>
@@ -145,6 +152,14 @@ export default function AdminRestaurantsPage() {
         }}
       </Loadable>
 
+      {resetting && (
+        <ResetPasswordDialog
+          name={resetting.name}
+          login={[resetting.phone, resetting.email].filter(Boolean).join(' or ')}
+          path={`/admin/users/${resetting.id}/password`}
+          onClose={() => setResetting(null)}
+        />
+      )}
       {asking && ask && (
         <ConfirmDialog
           title={ask.title}

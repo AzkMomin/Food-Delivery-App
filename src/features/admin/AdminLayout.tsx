@@ -67,6 +67,7 @@ export default function AdminLayout() {
         { to: '/admin/customers', label: 'Customers', icon: Users },
         { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
         { to: '/admin/reviews', label: 'Reviews', icon: MessageSquareText },
+        ...(owner ? [] : [{ to: '/admin/admins', label: 'Admins', icon: ShieldCheck }]),
         { to: '/admin/account', label: 'Account', icon: UserRound },
       ],
     },

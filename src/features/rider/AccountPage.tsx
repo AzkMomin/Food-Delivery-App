@@ -14,6 +14,7 @@ import { useAuth } from '../../state/auth.tsx';
 import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
 import { AccountSettings } from '../shared/AccountSettings.tsx';
+import { RiderDocuments, useRiderFile } from '../shared/RiderDocuments.tsx';
 import { DayPicker, RiderDayView } from '../shared/RiderDayView.tsx';
 import { useRiderContext } from './RiderLayout.tsx';
 import { RIDER_KEY, useRiderProfile } from './useRider.ts';
@@ -30,9 +31,50 @@ export default function RiderAccountPage() {
         subtitle={profile.data ? `${t(profile.data.profile.vehicleType)}, ${profile.data.profile.vehicleNumber || t('no number')}` : undefined}
       />
       {profile.data && <PhotoPanel photoUrl={profile.data.profile.photoUrl} />}
+      <PapersPanel />
       <AccountSettings />
       {!pending && <MyDay />}
     </div>
+  );
+}
+
+/** Photos of the rider's papers, and what the office has on file. Also open while waiting for approval. */
+function PapersPanel() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return (
+    <section className="panel stack" aria-labelledby="papers-title">
+      <h2 id="papers-title">{t('Your documents')}</h2>
+      <p className="muted small">{t('Take a clear photo of each one. Only you and the office can see them.')}</p>
+      <RiderDocuments riderId={user.id} />
+      <OfficeDetails riderId={user.id} />
+    </section>
+  );
+}
+
+function OfficeDetails({ riderId }: { riderId: number }) {
+  const file = useRiderFile(riderId).data?.file;
+  if (!file) return null;
+  const { details } = file;
+  const rows = [
+    [t('Driving licence number'), details.licenceNumber],
+    [t('Address'), details.address],
+    [t('Alternate mobile number'), details.alternatePhone],
+    [t('Bank account'), details.accountNumber && `${'•'.repeat(4)}${details.accountNumber.slice(-4)}, ${details.ifsc}`],
+  ].filter(([, value]) => value);
+  if (!rows.length) return null;
+  return (
+    <>
+      <dl className="bill">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="muted small">{t('Something wrong here? Ask the office to change it.')}</p>
+    </>
   );
 }
 

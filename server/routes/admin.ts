@@ -31,6 +31,7 @@ import { decideHandover, listHandovers } from '../services/handovers.ts';
 import { notifyCustomer, ringRestaurant, ringRider, sendHandoverAnswer } from '../services/orderNotices.ts';
 import { findUserByPhone } from '../services/otp.ts';
 import { logRider, riderDetail } from '../services/riderDay.ts';
+import { BANK_PROBLEM, bankIsComplete, riderDetailsFields, saveRiderDetails } from '../services/riderFile.ts';
 import { today } from '../services/reports.ts';
 import {
   createRestaurant,
@@ -177,6 +178,7 @@ adminRoutes.post('/orders/:id/assign', async (c) => {
 const USER_SELECT = `
   SELECT u.*, r.name AS restaurant_name, p.is_online, p.break_started_at, p.photo_url, p.vehicle_type, p.vehicle_number, p.lat, p.lng,
     (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = ANY($1::text[]))::int AS active_deliveries,
+    (SELECT COUNT(*) FROM rider_documents d WHERE d.rider_id = u.id)::int AS documents,
     (SELECT COUNT(*) FROM hidden_restaurants h WHERE h.customer_id = u.id)::int AS hidden_restaurants
   FROM users u
   LEFT JOIN restaurants r ON r.owner_user_id = u.id
@@ -193,6 +195,7 @@ type AdminUserRow = UserRow & {
   lng: number | null;
   active_deliveries: number;
   hidden_restaurants: number;
+  documents: number;
 };
 
 function toAdminUser(row: AdminUserRow): AdminUser {
@@ -212,6 +215,7 @@ function toAdminUser(row: AdminUserRow): AdminUser {
             lat: row.lat,
             lng: row.lng,
             activeDeliveries: row.active_deliveries,
+            documents: row.documents,
           }
         : null,
   };
@@ -240,12 +244,14 @@ adminRoutes.post('/users', async (c) => {
         role: z.enum(['customer', 'rider']),
         name: zName,
         phone: zMobile,
-        // People log in with their phone number and an OTP, so these are not needed.
-        email: zEmail.optional(),
-        password: zPassword.optional(),
+        // People log in with their phone number and an OTP; a password is an extra way in.
+        email: z.preprocess((v) => v || undefined, zEmail.optional()),
+        password: z.preprocess((v) => v || undefined, zPassword.optional()),
         vehicleType: z.enum(VEHICLE_TYPES).default('motorbike'),
         vehicleNumber: zOptionalText('Vehicle number', 20),
+        ...riderDetailsFields,
       })
+      .refine((v) => v.role !== 'rider' || bankIsComplete(v), BANK_PROBLEM)
       .refine((v) => v.role !== 'rider' || v.vehicleType === 'bicycle' || v.vehicleNumber.length >= 4, {
         message: 'Enter the vehicle number',
         path: ['vehicleNumber'],
@@ -261,6 +267,7 @@ adminRoutes.post('/users', async (c) => {
         input.vehicleType,
         input.vehicleNumber,
       ]);
+      await saveRiderDetails(tx, created.id, input);
     }
     return created;
   });
@@ -297,8 +304,24 @@ adminRoutes.patch('/users/:id/status', async (c) => {
   return c.json({ ok: true });
 });
 
+/** Admins, for the password page. Owners are managed only by owners. */
+adminRoutes.get('/admins', async (c) => {
+  const rows = await c.var.db.query<UserRow>("SELECT * FROM users WHERE role = 'admin' ORDER BY name");
+  return c.json({ admins: rows.map(toUser) });
+});
+
+/** Whose password staff may set: customers, riders, restaurants and other admins, but never an owner's or their own. */
+async function resetTarget(c: Context<AppContext>) {
+  const user = await findUserById(c.var.db, idParam(c));
+  if (!user) throw notFound('User');
+  if (user.role === 'owner') throw forbidden('Only an owner can change an owner account.');
+  if (user.id === currentUser(c).id) throw conflict('Change your own password from the Account page.');
+  assertMayChangeAccount(c, user);
+  return user;
+}
+
 adminRoutes.post('/users/:id/password', async (c) => {
-  const user = await managedUser(c);
+  const user = await resetTarget(c);
   const { password } = await readJson(c, z.object({ password: zPassword }));
   await setPassword(c.var.db, user.id, password);
   return c.json({ ok: true });

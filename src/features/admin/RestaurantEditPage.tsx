@@ -158,7 +158,7 @@ function PartnerPanel({ restaurant }: { restaurant: ManagedRestaurant }) {
             </Button>
           </div>
           {resetting && (
-            <ResetPasswordDialog name={restaurant.partner.name} path={`/admin/users/${restaurant.partner.id}/password`} onClose={() => setResetting(false)} />
+            <ResetPasswordDialog name={restaurant.partner.name} login={[restaurant.partner.phone, restaurant.partner.email].filter(Boolean).join(' or ')} path={`/admin/users/${restaurant.partner.id}/password`} onClose={() => setResetting(false)} />
           )}
         </>
       ) : (

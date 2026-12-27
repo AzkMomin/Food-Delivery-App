@@ -18,6 +18,7 @@ import { ownerRoutes } from './routes/owner.ts';
 import { partnerRoutes } from './routes/partner.ts';
 import { publicRoutes } from './routes/public.ts';
 import { pushRoutes } from './routes/push.ts';
+import { riderFileRoutes } from './routes/riderFiles.ts';
 import { riderRoutes } from './routes/rider.ts';
 import { uploadRoutes } from './routes/uploads.ts';
 import { ensureOwner } from './services/bootstrap.ts';
@@ -64,7 +65,8 @@ export function createApp({ db, env }: { db: Db; env: AppEnv }) {
   });
   app.use('*', requireAppHeader);
   app.use('*', (c, next) => {
-    if (c.req.path === '/api/uploads') return next(); // has its own, larger limit
+    // Photos have their own, larger limit.
+    if (c.req.path === '/api/uploads' || /^\/api\/rider-files\/\d+\/documents\//.test(c.req.path)) return next();
     return (c.req.path === '/api/owner/settings' ? settingsLimit : jsonLimit)(c, next);
   });
   app.use('*', loadUser);
@@ -77,6 +79,7 @@ export function createApp({ db, env }: { db: Db; env: AppEnv }) {
   app.route('/admin', adminRoutes);
   app.route('/owner', ownerRoutes);
   app.route('/uploads', uploadRoutes);
+  app.route('/rider-files', riderFileRoutes);
   app.route('/', publicRoutes);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Unknown API address.' } }, 404));

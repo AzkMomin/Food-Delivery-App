@@ -193,6 +193,15 @@ export const LIMITS = {
 export const RIDER_STATUSES = ['online', 'break', 'offline'] as const;
 export type RiderStatus = (typeof RIDER_STATUSES)[number];
 
+/** Papers the office keeps for each rider. */
+export const RIDER_DOCUMENTS = [
+  { kind: 'aadhaar', label: 'Aadhaar card' },
+  { kind: 'rc', label: 'Vehicle RC' },
+  { kind: 'pan', label: 'PAN card' },
+  { kind: 'licence', label: 'Driving licence' },
+] as const;
+export type RiderDocumentKind = (typeof RIDER_DOCUMENTS)[number]['kind'];
+
 /** What the app remembers about a rider's day, besides orders. */
 export const RIDER_ACTIVITY = ['login', 'logout', 'online', 'break', 'offline'] as const;
 export type RiderActivityKind = (typeof RIDER_ACTIVITY)[number];

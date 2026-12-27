@@ -13,6 +13,7 @@ import type {
   PolicySlug,
   RestaurantStatus,
   RiderActivityKind,
+  RiderDocumentKind,
   RiderStatus,
   Role,
   SpiceLevel,
@@ -563,6 +564,27 @@ export interface HandoverList extends Page<CashHandover> {
   approvers: { id: number; name: string }[];
 }
 
+export interface RiderDetails {
+  address: string;
+  alternatePhone: string;
+  licenceNumber: string;
+  accountName: string;
+  accountNumber: string;
+  ifsc: string;
+}
+
+/** What the office keeps about a rider: seen by that rider, admins and owners. */
+export interface RiderFile {
+  riderId: number;
+  name: string;
+  phone: string;
+  email: string;
+  vehicleType: VehicleType;
+  vehicleNumber: string;
+  details: RiderDetails;
+  documents: { kind: RiderDocumentKind; uploadedAt: string }[];
+}
+
 /** One moment in a rider's day. */
 export interface RiderMoment {
   at: string;
@@ -614,7 +636,7 @@ export interface AdminUser extends User {
   restaurantName: string | null;
   /** Customers: how many restaurants an admin has hidden from them. */
   hiddenRestaurants: number;
-  rider: (RiderProfile & { activeDeliveries: number }) | null;
+  rider: (RiderProfile & { activeDeliveries: number; documents: number }) | null;
 }
 
 export interface Page<T> {

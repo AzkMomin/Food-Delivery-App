@@ -66,6 +66,15 @@ Owner > Settings > Refer a friend (0 turns it off).
 the map, links to the exact place and road directions in Google Maps, what they are doing, and
 each day's logins, logouts, time online and order steps. Riders see their own day under Account.
 
+**A rider's papers.** Photos of the Aadhaar card, vehicle RC, PAN card and driving licence, plus licence
+number, address, second mobile number and bank account (Admin > Riders > Documents; riders add photos
+under Account). They are kept in `rider_documents` and `rider_details`, never among the public images:
+only that rider, admins and owners can open them.
+
+**Passwords.** Riders and restaurants log in with an OTP, or with mobile number (or email) and a password
+once one is set. Admins and owners set new passwords for riders, restaurants and admins; only an owner
+can change an owner's. A reset logs that person out everywhere.
+
 **Cash.** A rider taps Earnings > Hand over cash and types the amount. An admin or owner counts it and
 approves it under Cash handovers; who approved it is saved, and the rider's cash in hand goes down.
 

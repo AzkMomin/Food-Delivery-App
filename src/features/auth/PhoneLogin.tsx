@@ -170,9 +170,9 @@ function PhoneStep({
           {t('Send OTP')}
         </Button>
       </form>
-      {(!smsReady || demoAccounts) && (
+      {(role !== 'customer' || !smsReady || demoAccounts) && (
         <p className="muted small">
-          {t('Have a password from before?')} <Link to={`/login?role=${role}&with=password`}>{t('Log in with email and password')}</Link>
+          {t('Have a password?')} <Link to={`/login?role=${role}&with=password`}>{t('Log in with password')}</Link>
         </p>
       )}
     </AuthShell>

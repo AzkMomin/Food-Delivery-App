@@ -1,12 +1,12 @@
 // One rider, live: where they are and which way they are going, what they are doing, and their day.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, MapPin, Navigation, Phone } from 'lucide-react';
+import { ArrowLeft, FileText, MapPin, Navigation, Phone } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { LiveRider, RiderDetail } from '../../../shared/types.ts';
 import { api, ApiError } from '../../api/client.ts';
 import type { MapLine, MapPoint } from '../../components/map/LiveMap.tsx';
-import { buttonClass } from '../../components/ui/Button.tsx';
+import { Button, buttonClass } from '../../components/ui/Button.tsx';
 import { EmptyState, Loadable, Skeleton } from '../../components/ui/Feedback.tsx';
 import { StatTile } from '../../components/ui/Misc.tsx';
 import { PersonPhoto } from '../../components/ui/PersonPhoto.tsx';
@@ -15,6 +15,7 @@ import { distanceKm, routeUrl } from '../../lib/geo.ts';
 import { useNow, usePageTitle } from '../../lib/hooks.ts';
 import { useConfig, useMoney } from '../../state/config.tsx';
 import { DayPicker, RiderDayView } from '../shared/RiderDayView.tsx';
+import { RiderFileDialog } from './RiderFileDialog.tsx';
 import { isOldLocation, RIDER_STATUS, riderDoing, riderHere, riderTarget } from './RiderFacts.tsx';
 
 const LiveMap = lazy(() => import('../../components/map/LiveMap.tsx'));
@@ -80,6 +81,7 @@ function RiderNow({ data: { rider, trail } }: { data: RiderDetail }) {
   const target = riderTarget(rider);
   const old = isOldLocation(rider, now);
   const map = useMemo(() => mapOf(rider, old), [rider, old]);
+  const [filing, setFiling] = useState(false);
   const left = here && target ? distanceKm(here, target) : null;
   return (
     <section className="panel stack" aria-label="Now">
@@ -92,6 +94,10 @@ function RiderNow({ data: { rider, trail } }: { data: RiderDetail }) {
             {rider.vehicleNumber && <span className="muted">, {rider.vehicleNumber}</span>}
           </p>
         </div>
+        <Button size="sm" variant="secondary" icon={<FileText size={16} />} onClick={() => setFiling(true)}>
+          Documents and details
+        </Button>
+        {filing && <RiderFileDialog id={rider.id} name={rider.name} onClose={() => setFiling(false)} />}
         {rider.phone && (
           <a className={buttonClass({ variant: 'secondary', size: 'sm' })} href={`tel:${rider.phone}`}>
             <Phone size={16} aria-hidden="true" /> {rider.phone}

@@ -7,8 +7,8 @@ async function toBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-/** Shrinks a photo on the device (faster upload, less storage), then uploads it. */
-export async function uploadPhoto(file: File, maxSide = MAX_SIDE): Promise<string> {
+/** Shrinks a photo on the device: faster upload, less storage. */
+export async function shrinkPhoto(file: File, maxSide = MAX_SIDE): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error(t('Please choose a photo.'));
   let bitmap: ImageBitmap;
   try {
@@ -30,7 +30,12 @@ export async function uploadPhoto(file: File, maxSide = MAX_SIDE): Promise<strin
   let blob = await toBlob(canvas, 'image/webp', 0.82);
   if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, 'image/jpeg', 0.82); // older Safari
   if (!blob) throw new Error(t('Could not process the photo.'));
+  return blob;
+}
 
+/** Shrinks a photo, then uploads it as a public picture (dishes, restaurants, rider faces). */
+export async function uploadPhoto(file: File, maxSide = MAX_SIDE): Promise<string> {
+  const blob = await shrinkPhoto(file, maxSide);
   const { url } = await request<{ url: string }>('/uploads', { method: 'POST', file: blob });
   return url;
 }

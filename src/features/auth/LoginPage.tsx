@@ -175,8 +175,8 @@ export default function LoginPage() {
 
       <form onSubmit={submit} className="stack" noValidate>
         <TextField
-          label={t('Email')}
-          type="email"
+          label={isPhoneRole(role) ? t('Mobile number or email') : t('Email')}
+          type={isPhoneRole(role) ? 'text' : 'email'}
           autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

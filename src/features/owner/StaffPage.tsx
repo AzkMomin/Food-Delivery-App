@@ -110,7 +110,7 @@ export default function OwnerStaffPage() {
           }}
         />
       )}
-      {resetting && <ResetPasswordDialog name={resetting.name} path={`/owner/staff/${resetting.id}/password`} onClose={() => setResetting(null)} />}
+      {resetting && <ResetPasswordDialog name={resetting.name} login={resetting.email} path={`/owner/staff/${resetting.id}/password`} onClose={() => setResetting(null)} />}
       {disabling && (
         <ConfirmDialog
           title={`Disable ${disabling.name}?`}

@@ -1,8 +1,9 @@
 // Riders and customers: approve, pause, add and reset passwords.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { EyeOff, MapPin, Plus, Search } from 'lucide-react';
+import { EyeOff, FileText, MapPin, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { RIDER_DOCUMENTS } from '../../../shared/constants.ts';
 import type { AdminUser } from '../../../shared/types.ts';
 import { api } from '../../api/client.ts';
 import { PersonPhoto } from '../../components/ui/PersonPhoto.tsx';
@@ -14,6 +15,7 @@ import { formatDate, plural } from '../../lib/format.ts';
 import { useDebounced, usePageTitle } from '../../lib/hooks.ts';
 import { useConfig } from '../../state/config.tsx';
 import { useToast } from '../../state/toast.tsx';
+import { RiderFileDialog } from './RiderFileDialog.tsx';
 import { CustomerDialog } from './CustomerDialog.tsx';
 import { HideRestaurantsDialog } from './HideRestaurantsDialog.tsx';
 import { AddPersonDialog, ResetPasswordDialog } from '../shared/PersonDialogs.tsx';
@@ -29,6 +31,7 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
   const q = useDebounced(search.trim());
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [filing, setFiling] = useState<{ id: number; name: string } | null>(null);
   const [viewing, setViewing] = useState<AdminUser | null>(null);
   const [hiding, setHiding] = useState<AdminUser | null>(null);
   const [disabling, setDisabling] = useState<AdminUser | null>(null);
@@ -117,7 +120,12 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
                         Hide restaurants
                       </Button>
                     )}
-                    {user.hasPassword && (
+                    {role === 'rider' && (
+                      <Button size="sm" variant="secondary" icon={<FileText size={15} />} onClick={() => setFiling(user)}>
+                        Documents {user.rider?.documents ?? 0}/{RIDER_DOCUMENTS.length}
+                      </Button>
+                    )}
+                    {(user.hasPassword || role === 'rider') && (
                       <Button size="sm" variant="secondary" onClick={() => setResetting(user)}>
                         Reset password
                       </Button>
@@ -135,16 +143,29 @@ export default function AdminUsersPage({ role }: { role: 'rider' | 'customer' })
       {adding && (
         <AddPersonDialog
           title={`Add ${role}`}
-          vehicle={role === 'rider'}
+          rider={role === 'rider'}
           phoneOnly
           onClose={() => setAdding(false)}
-          onSave={async ({ name, phone, vehicleType, vehicleNumber }) => {
-            await api.post('/admin/users', { role, name, phone, vehicleType, vehicleNumber });
+          onSave={async (values) => {
+            const { id } = await api.post<{ id: number }>(
+              '/admin/users',
+              role === 'rider' ? { role, ...values } : { role, name: values.name, phone: values.phone },
+            );
             await refresh();
+            // Next: photos of the rider's papers.
+            if (role === 'rider') setFiling({ id, name: values.name });
           }}
         />
       )}
-      {resetting && <ResetPasswordDialog name={resetting.name} path={`/admin/users/${resetting.id}/password`} onClose={() => setResetting(null)} />}
+      {filing && <RiderFileDialog id={filing.id} name={filing.name} onClose={() => setFiling(null)} />}
+      {resetting && (
+        <ResetPasswordDialog
+          name={resetting.name}
+          login={[resetting.phone, resetting.email].filter(Boolean).join(' or ')}
+          path={`/admin/users/${resetting.id}/password`}
+          onClose={() => setResetting(null)}
+        />
+      )}
       {viewing && <CustomerDialog id={viewing.id} name={viewing.name} onClose={() => setViewing(null)} />}
       {hiding && <HideRestaurantsDialog customer={hiding} onClose={() => setHiding(null)} onSaved={refresh} />}
       {disabling && (
